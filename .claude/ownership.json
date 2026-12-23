@@ -1,0 +1,24 @@
+{
+  "about": "Which files each agent may change. The hook .claude/hooks/guard-files.mjs enforces it. A path that starts with ! is an exception. The lead is not listed and may change everything else. Which of these files belong to a task is in docs/plan/tasks.json, and task.mjs verify refuses a commit with others.",
+  "backend-engineer": [
+    "backend/**", "!backend/src/*/java/lk/vatmatch/matching/**", "!backend/src/*/java/lk/vatmatch/demo/generator/**",
+    "compose.yaml", "docs/schema.sql", "docs/learn/**"
+  ],
+  "matching-engineer": ["backend/src/*/java/lk/vatmatch/matching/**", "docs/learn/matching.md"],
+  "frontend-engineer": ["frontend/**", "!frontend/e2e/**"],
+  "qa-engineer": [
+    "backend/src/test/**", "!backend/src/test/java/lk/vatmatch/matching/**", "backend/src/main/java/lk/vatmatch/demo/generator/**",
+    "backend/pom.xml", "frontend/e2e/**", "frontend/playwright.config.ts", "frontend/package.json", "frontend/package-lock.json",
+    ".github/workflows/checks.yml", "docs/benchmarks/**", "docs/learn/evaluation.md"
+  ],
+  "platform-engineer": [
+    ".github/**", "deploy/**", "Dockerfile", ".dockerignore", "compose.yaml", "scripts/check-tests.mjs", "scripts/test/check-tests.test.mjs",
+    "docs/runbook.md"
+  ],
+  "reviewer": [],
+  "tries": {
+    "about": "Files that an agent may change for a moment, to take a protection away and watch a check fail. The change is put back with git restore and never committed.",
+    "qa-engineer": ["backend/src/main/**", "frontend/src/**"],
+    "platform-engineer": ["backend/**", "frontend/**", "docs/**"]
+  }
+}
