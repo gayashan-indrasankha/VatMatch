@@ -1,0 +1,181 @@
+-- VatMatch database, draft 1. When building starts, this becomes the first Flyway migration.
+-- The rules that matter most are constraints here, so a bug in the Java code cannot break them.
+-- Money is numeric(15,2), never floating point.
+
+CREATE TABLE app_user (
+    id            bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    username      text NOT NULL UNIQUE,
+    password_hash text NOT NULL,
+    display_name  text NOT NULL,
+    role          text NOT NULL CHECK (role IN ('PREPARER', 'APPROVER'))
+);
+
+-- Always one row. Every import and approval locks it first, so they take turns.
+CREATE TABLE company (
+    id          smallint PRIMARY KEY CHECK (id = 1),
+    tin         text NOT NULL CHECK (tin ~ '^[0-9]{9}$'),
+    name        text NOT NULL,
+    current_run integer NOT NULL DEFAULT 0
+);
+
+CREATE TABLE supplier (
+    tin  text PRIMARY KEY CHECK (tin ~ '^[0-9]{9}$'),
+    name text NOT NULL
+);
+
+-- Ids below come from sequences in blocks of 50, so Hibernate can save many rows in one batch.
+CREATE SEQUENCE file_import_seq INCREMENT BY 50;
+CREATE SEQUENCE import_problem_seq INCREMENT BY 50;
+CREATE SEQUENCE purchase_seq INCREMENT BY 50;
+CREATE SEQUENCE supplier_invoice_seq INCREMENT BY 50;
+CREATE SEQUENCE credit_note_seq INCREMENT BY 50;
+CREATE SEQUENCE approval_seq INCREMENT BY 50;
+
+CREATE TABLE file_import (
+    id          bigint PRIMARY KEY,
+    kind        text NOT NULL CHECK (kind IN ('PURCHASES', 'SUPPLIER_DOCUMENTS')),
+    claim_month date,                       -- first day of the month, for purchases only
+    file_name   text NOT NULL,
+    run_number  integer NOT NULL,           -- the run this import started
+    added       integer NOT NULL,
+    changed     integer NOT NULL,
+    removed     integer NOT NULL,
+    repeated    integer NOT NULL,
+    rejected    integer NOT NULL,
+    imported_by bigint NOT NULL REFERENCES app_user,
+    imported_at timestamptz NOT NULL DEFAULT now(),
+    CHECK ((kind = 'PURCHASES') = (claim_month IS NOT NULL))
+);
+
+CREATE TABLE import_problem (
+    id        bigint PRIMARY KEY,
+    import_id bigint NOT NULL REFERENCES file_import,
+    place     text NOT NULL,                -- "line 14", or the file's name inside the zip
+    problem   text NOT NULL
+);
+CREATE INDEX import_problem_import ON import_problem (import_id);
+
+CREATE TABLE purchase (
+    id             bigint PRIMARY KEY,
+    record_ref     text NOT NULL UNIQUE,    -- the company's own reference, such as a voucher number
+    claim_month    date NOT NULL CHECK (extract(day FROM claim_month) = 1),
+    supplier_tin   text NOT NULL REFERENCES supplier,
+    invoice_number text NOT NULL,           -- as the company typed it
+    invoice_date   date NOT NULL,
+    net            numeric(15,2) NOT NULL CHECK (net > 0),
+    vat            numeric(15,2) NOT NULL CHECK (vat > 0),
+    import_id      bigint NOT NULL REFERENCES file_import
+);
+CREATE INDEX purchase_month ON purchase (claim_month);
+CREATE INDEX purchase_supplier ON purchase (supplier_tin);
+
+CREATE TABLE supplier_invoice (
+    id           bigint PRIMARY KEY,
+    supplier_tin text NOT NULL REFERENCES supplier,
+    number       text NOT NULL,
+    issue_date   date NOT NULL,
+    net          numeric(15,2) NOT NULL CHECK (net > 0),
+    vat          numeric(15,2) NOT NULL CHECK (vat > 0),
+    import_id    bigint NOT NULL REFERENCES file_import,
+    UNIQUE (supplier_tin, number)
+);
+
+CREATE TABLE credit_note (
+    id             bigint PRIMARY KEY,
+    supplier_tin   text NOT NULL REFERENCES supplier,
+    number         text NOT NULL,
+    invoice_number text NOT NULL,           -- the invoice it reduces, which may arrive later
+    issue_date     date NOT NULL,
+    net            numeric(15,2) NOT NULL CHECK (net > 0),
+    vat            numeric(15,2) NOT NULL CHECK (vat > 0),
+    import_id      bigint NOT NULL REFERENCES file_import,
+    UNIQUE (supplier_tin, number)
+);
+CREATE INDEX credit_note_invoice ON credit_note (supplier_tin, invoice_number);
+
+-- What is left to claim on each supplier invoice after its credit notes.
+CREATE VIEW invoice_balance AS
+SELECT i.id AS invoice_id, i.supplier_tin, i.number, i.issue_date, i.net, i.vat,
+       i.net - coalesce(c.net, 0) AS net_left,
+       i.vat - coalesce(c.vat, 0) AS vat_left
+FROM supplier_invoice i
+LEFT JOIN (SELECT supplier_tin, invoice_number, sum(net) AS net, sum(vat) AS vat
+           FROM credit_note
+           GROUP BY supplier_tin, invoice_number) c
+       ON c.supplier_tin = i.supplier_tin AND c.invoice_number = i.number;
+
+-- One result for each purchase record.
+CREATE TABLE match_result (
+    purchase_id    bigint PRIMARY KEY REFERENCES purchase ON DELETE CASCADE,
+    result         text NOT NULL,
+    reason         text NOT NULL,
+    invoice_id     bigint REFERENCES supplier_invoice,
+    net_left       numeric(15,2),           -- the invoice's amounts when this result was decided
+    vat_left       numeric(15,2),
+    changed_in_run integer NOT NULL,        -- the last run that changed this result
+    CHECK ((result, reason) IN (
+        ('MATCHED', 'SAME_NUMBER'),
+        ('MATCHED', 'SHORT_NUMBER'),
+        ('MATCHED', 'MISTYPED_NUMBER'),
+        ('AMOUNT_DIFFERS', 'AMOUNTS_DIFFER'),
+        ('AMOUNT_DIFFERS', 'CREDIT_NOTE_NOT_DEDUCTED'),
+        ('POSSIBLE_DUPLICATE', 'INVOICE_ALREADY_USED'),
+        ('UNCLEAR', 'SEVERAL_INVOICES_FIT'),
+        ('UNCLEAR', 'SEVERAL_RECORDS_FIT'),
+        ('UNCLEAR', 'NUMBER_AND_AMOUNT_DISAGREE'),
+        ('UNCLEAR', 'OTHER_SUPPLIER_FITS'),
+        ('UNCLEAR', 'ONLY_AMOUNT_FITS'),
+        ('NOT_REPORTED', 'NOTHING_FOUND'))),
+    CHECK ((result IN ('UNCLEAR', 'NOT_REPORTED')) = (invoice_id IS NULL)),
+    CHECK ((invoice_id IS NULL) = (net_left IS NULL) AND (invoice_id IS NULL) = (vat_left IS NULL))
+);
+CREATE INDEX match_result_invoice ON match_result (invoice_id);
+-- An invoice can be matched to only one purchase record.
+CREATE UNIQUE INDEX one_match_per_invoice ON match_result (invoice_id) WHERE result = 'MATCHED';
+
+-- For an unclear record: the invoices it could be.
+CREATE TABLE match_candidate (
+    purchase_id bigint NOT NULL REFERENCES match_result ON DELETE CASCADE,
+    invoice_id  bigint NOT NULL REFERENCES supplier_invoice,
+    PRIMARY KEY (purchase_id, invoice_id)
+);
+CREATE INDEX match_candidate_invoice ON match_candidate (invoice_id);
+
+CREATE TABLE approval (
+    id           bigint PRIMARY KEY,
+    request_key  uuid NOT NULL UNIQUE,      -- sent by the browser, so a repeated click is recognised
+    request_hash text NOT NULL,             -- shows whether the repeated request asks for the same thing
+    viewed_run   integer NOT NULL,
+    approved_by  bigint NOT NULL REFERENCES app_user,
+    approved_at  timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE approval_item (
+    purchase_id bigint PRIMARY KEY REFERENCES purchase,              -- a record is approved only once
+    invoice_id  bigint NOT NULL UNIQUE REFERENCES supplier_invoice,  -- an invoice is claimed only once
+    approval_id bigint NOT NULL REFERENCES approval,
+    net         numeric(15,2) NOT NULL,     -- the invoice's amounts at the moment of approval
+    vat         numeric(15,2) NOT NULL
+);
+CREATE INDEX approval_item_approval ON approval_item (approval_id);
+
+CREATE TABLE audit_event (
+    id          bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    happened_at timestamptz NOT NULL DEFAULT now(),
+    actor       text NOT NULL,
+    action      text NOT NULL CHECK (action IN ('PURCHASES_IMPORTED', 'DOCUMENTS_IMPORTED',
+                                                'APPROVED', 'APPROVAL_REFUSED', 'DEMO_RESET')),
+    details     jsonb NOT NULL
+);
+
+-- Approvals and history can be added to, but not changed or deleted row by row.
+CREATE FUNCTION refuse_change() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+    RAISE EXCEPTION 'rows in % cannot be changed or deleted', TG_TABLE_NAME;
+END $$;
+CREATE TRIGGER approval_is_final BEFORE UPDATE OR DELETE ON approval
+    FOR EACH ROW EXECUTE FUNCTION refuse_change();
+CREATE TRIGGER approval_item_is_final BEFORE UPDATE OR DELETE ON approval_item
+    FOR EACH ROW EXECUTE FUNCTION refuse_change();
+CREATE TRIGGER audit_event_is_final BEFORE UPDATE OR DELETE ON audit_event
+    FOR EACH ROW EXECUTE FUNCTION refuse_change();
