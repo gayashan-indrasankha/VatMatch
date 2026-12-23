@@ -1,0 +1,20 @@
+# Secrets and personal settings
+.env
+.claude/settings.local.json
+CLAUDE.local.md
+
+# Worktrees of the agents
+.claude/worktrees/
+
+# Build results
+target/
+node_modules/
+dist/
+reports/
+
+# Editors and systems
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db
