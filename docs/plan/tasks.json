@@ -1,0 +1,559 @@
+{
+  "about": "The only list of tasks. After a change, run: node scripts/task.mjs render",
+  "sizes": { "S": 15, "M": 35, "L": 70 },
+  "gates": [
+    { "id": "G0", "decides": "Gayashan", "day": 0, "title": "The plan is approved" },
+    { "id": "G1", "decides": "lead", "day": 1, "title": "The foundation holds" },
+    { "id": "G2", "decides": "lead", "day": 3, "title": "Files become results" },
+    { "id": "G3", "decides": "lead", "day": 4, "title": "Approvals are safe" },
+    { "id": "G4", "decides": "Gayashan", "day": 5, "title": "Features are frozen" },
+    { "id": "G5", "decides": "Gayashan", "day": 6, "title": "Ready for the public" },
+    { "id": "G6", "decides": "Gayashan", "day": 7, "title": "Version 1.0.0" }
+  ],
+  "checks": {
+    "docs": { "dir": ".", "run": "node scripts/check-docs.mjs" },
+    "scripts": { "dir": ".", "run": "node --test \"scripts/**/*.test.mjs\"" },
+    "unit": { "dir": "backend", "run": "mvnw -B -ntp test", "reports": ["target/surefire-reports"] },
+    "backend": { "dir": "backend", "run": "mvnw -B -ntp verify", "reports": ["target/surefire-reports", "target/failsafe-reports"] },
+    "mutation": { "dir": "backend", "run": "mvnw -B -ntp test-compile org.pitest:pitest-maven:mutationCoverage" },
+    "evaluate": { "dir": "backend", "run": "mvnw -B -ntp verify -Pevaluate" },
+    "frontend": { "dir": "frontend", "run": "npm ci --no-audit --no-fund && npm run check", "reports": ["reports"] },
+    "browser": { "dir": "frontend", "run": "npm ci --no-audit --no-fund && npm run e2e", "reports": ["reports"] },
+    "image": { "dir": ".", "run": "node deploy/check-image.mjs" },
+    "staging": { "dir": ".", "run": "node deploy/smoke.mjs staging" },
+    "production": { "dir": ".", "run": "node deploy/smoke.mjs production" }
+  },
+  "ci": {
+    "Policy": "VM-04", "Secrets": "VM-04", "Dependencies": "VM-04", "Backend": "VM-04", "Matching": "VM-04", "Frontend": "VM-04",
+    "Image": "VM-19", "Browser": "VM-28"
+  },
+  "tasks": [
+    {
+      "id": "VM-01", "title": "Add the development plan", "kind": "docs", "epic": "Foundation", "day": 0,
+      "agent": "lead", "size": "S", "after": [], "covers": [],
+      "files": ["docs/**", "scripts/**", ".claude/**", ".githooks/**", ".github/**", "CLAUDE.md", "README.md", ".gitattributes", ".gitignore", ".gitleaksignore"],
+      "read": ["docs/plan/roadmap.md#day-0-before-the-seven-days", "docs/delivery.md#who-appears-on-github"],
+      "deliver": "The approved plan and agent setup on main, a PC that passes the preflight, and proof of who GitHub shows",
+      "accept": [
+        "Requirements, design and decisions say that they are approved, with the date",
+        "The preflight shows no failed line, which includes the tests of the scripts and hooks on this PC",
+        "On GitHub, the author and committer of every commit in the first pull request are Gayashan, there is no trailer, and no app is named"
+      ],
+      "tests": [], "verify": ["scripts", "docs"],
+      "approval": "Pasting the master prompt approves the plan (G0)"
+    },
+    {
+      "id": "VM-02", "title": "Create the backend skeleton", "kind": "feature", "epic": "Foundation", "day": 1,
+      "agent": "backend-engineer", "size": "M", "after": ["VM-01"], "covers": [],
+      "files": ["backend/**", "compose.yaml"],
+      "read": ["docs/design.md#technology", "docs/design.md#parts-of-the-application", "docs/schema.sql"],
+      "deliver": "A Spring Boot application that starts, creates the tables and answers /api/info",
+      "accept": [
+        "Every library and build plugin in the design's technology table is in the build, so later tasks do not change it",
+        "PIT is set up with its JUnit plugin, only for the matching package, and fails below 85%",
+        "The first migration creates exactly what docs/schema.sql describes, and a test compares the two",
+        "A test fails when a package uses another one that the design does not allow",
+        "The formatter runs in the build, and the health check answers without touching the database",
+        "compose.yaml starts PostgreSQL 18 with a made-up password, open to this computer only, and mvnw spring-boot:run finds it through the profile local, without any setting"
+      ],
+      "tests": ["ArchitectureTest", "SchemaDocumentIT", "InfoIT"], "verify": ["backend"]
+    },
+    {
+      "id": "VM-03", "title": "Create the frontend skeleton", "kind": "feature", "epic": "Foundation", "day": 1,
+      "agent": "frontend-engineer", "size": "M", "after": ["VM-01"], "covers": ["R20"],
+      "files": ["frontend/**"],
+      "read": ["docs/design.md#screens", "docs/api.yaml"],
+      "deliver": "The page frame with navigation, the honesty line and the sign-in screen, working on made-up server answers",
+      "accept": [
+        "The types come from docs/api.yaml with one command, and the check fails if they are out of date",
+        "Every screen shows the honesty line, and the test for it has [R20] in its title",
+        "The result labels have an icon, a word and the measured colours",
+        "One command runs the linter, the type check, the tests and the build, and writes the test results as JUnit XML to frontend/reports"
+      ],
+      "tests": ["AppFrame.test.tsx", "SignInScreen.test.tsx"], "verify": ["frontend"]
+    },
+    {
+      "id": "VM-04", "title": "Run every check on each push", "kind": "build", "epic": "Foundation", "day": 1,
+      "agent": "platform-engineer", "size": "M", "after": ["VM-02", "VM-03"], "covers": ["Q4", "Q7"],
+      "files": [".github/**", "scripts/check-tests.mjs", "scripts/test/check-tests.test.mjs"],
+      "read": ["docs/delivery.md#checks-on-every-pull-request", "docs/quality.md#which-test-covers-what"],
+      "deliver": "A GitHub Actions workflow with one job for each kind of check",
+      "accept": [
+        "Every check has been seen failing on a bad example, on the PC or on a branch that was deleted, and the pull request lists how",
+        "Actions are pinned to an exact commit, and the token can only read",
+        "The jobs have the names under \"ci\" in this list. A job with nothing to check in a pull request is skipped, and a run takes less than 10 minutes",
+        "The test check fails when a merged task covers an R or T number that no test names. It does not ask for Q numbers, because those are measured",
+        "The same checks run on main as soon as the repository is public"
+      ],
+      "tests": [], "verify": ["scripts", "docs"]
+    },
+    {
+      "id": "VM-05", "title": "Compare invoice numbers and amounts", "kind": "feature", "epic": "Matching", "day": 1,
+      "agent": "matching-engineer", "size": "M", "after": ["VM-02"], "covers": ["R6"],
+      "packages": ["matching"], "files": ["docs/learn/matching.md"],
+      "read": ["docs/design.md#1-tidy-the-numbers", "docs/design.md#2-compare-two-numbers"],
+      "deliver": "InvoiceNumber and Amounts, which say whether two numbers are the same, a short form or one slip apart, and whether amounts agree",
+      "accept": [
+        "Every example in the design's table is a test",
+        "Comparing is never slower than the length of the numbers, and works for letters outside A to Z",
+        "Amounts never agree with an invoice that has nothing left",
+        "The learning note explains the slip check with a drawing"
+      ],
+      "tests": ["InvoiceNumberTest", "AmountsTest"], "verify": ["unit"], "learn": "docs/learn/matching.md"
+    },
+    {
+      "id": "VM-06", "title": "Add sign-in and roles", "kind": "feature", "epic": "Access", "day": 2,
+      "agent": "backend-engineer", "size": "L", "after": ["VM-02"], "covers": ["R17", "T15"],
+      "packages": ["security", "common"], "files": [],
+      "read": ["docs/design.md#when-the-application-starts", "docs/security.md#who-may-do-what", "docs/api.yaml"],
+      "deliver": "Sign-in with a session cookie, the two accounts, the role table, one error format, and a test that holds the server to the contract",
+      "accept": [
+        "Everything is refused unless a rule allows it",
+        "A wrong name and a wrong password get the same answer",
+        "An empty database gets its company and both accounts from the settings, with demo mode and without it. Switching demo mode off closes the demo accounts. If a setting is missing, the application stops and says which",
+        "A path, parameter, status code or field that differs from docs/api.yaml fails the build",
+        "The address of a screen still opens after a reload, and an unknown address below /api is refused in the error format and never gets the page"
+      ],
+      "tests": ["SignInIT", "StartupIT", "ContractIT", "ScreenAddressIT"], "verify": ["backend"]
+    },
+    {
+      "id": "VM-07", "title": "Match records in three rounds", "kind": "feature", "epic": "Matching", "day": 2,
+      "agent": "matching-engineer", "size": "L", "after": ["VM-05"], "covers": ["R6", "R7", "R8", "R9"],
+      "packages": ["matching"], "files": ["docs/learn/matching.md"],
+      "read": ["docs/design.md#matching-rules-r6-to-r9"],
+      "deliver": "The whole matcher, from records and invoices to one result with a reason for each record",
+      "accept": [
+        "All worked examples in the design are tests, and every line of the leftover table has its own",
+        "For 1,000 made-up small months, any order gives the same answer and no invoice is used twice",
+        "An unclear record names the first 20 invoices it could be and counts all of them, and the invoices that are not in the records are worked out from all of them",
+        "PIT finds at least 85% of its changes",
+        "5,000 records of one supplier with one amount take less than 1 second"
+      ],
+      "tests": ["MatcherExamplesTest", "MatcherRulesTest", "MatcherPropertiesTest"], "verify": ["unit", "mutation"], "learn": "docs/learn/matching.md"
+    },
+    {
+      "id": "VM-08", "title": "Keep a history of who did what", "kind": "feature", "epic": "Access", "day": 2,
+      "agent": "backend-engineer", "size": "M", "after": ["VM-06"], "covers": ["R18"],
+      "packages": ["history", "security"], "files": [],
+      "read": ["docs/api.yaml", "docs/security.md#who-may-do-what"],
+      "deliver": "History events that any part of the application can save, and that both roles can read",
+      "accept": [
+        "An event is saved together with the change it describes, or not at all. The event of a refusal is saved on its own",
+        "A refusal because of the role is written with the user's name. A missing CSRF token is not",
+        "The newest events come first, page by page, and their details have the fields of the contract"
+      ],
+      "tests": ["HistoryIT"], "verify": ["backend"]
+    },
+    {
+      "id": "VM-09", "title": "Read purchase files", "kind": "feature", "epic": "Imports", "day": 2,
+      "agent": "backend-engineer", "size": "M", "after": ["VM-02"], "covers": ["R1", "R2"],
+      "packages": ["imports/purchases"], "files": [],
+      "read": ["docs/design.md#purchase-records-r1-r2"],
+      "deliver": "A reader for the CSV contract, and a plan that says what an upload would add, change, remove and reject",
+      "accept": [
+        "Each rule in the CSV table has a test with a good and a bad value",
+        "Every rejected row has its line number and a reason in plain words",
+        "What refuses the whole file follows the design: a wrong header, another encoding, or more than 10,000 rows",
+        "The plan is worked out without a database, and uploading the same file twice gives an empty plan",
+        "A file with only the header plans to empty the month, and good rows dated in another month are counted"
+      ],
+      "tests": ["PurchaseFileReaderTest", "ImportPlanTest"], "verify": ["unit"]
+    },
+    {
+      "id": "VM-10", "title": "Read supplier files safely", "kind": "feature", "epic": "Imports", "day": 2,
+      "agent": "backend-engineer", "size": "L", "after": ["VM-02"], "covers": ["R3", "R4", "T1", "T2", "T3", "T4", "T5", "T6", "T7"],
+      "packages": ["imports/documents"], "files": ["docs/learn/xml.md"],
+      "read": ["docs/design.md#supplier-documents-r3-r4-r5", "docs/security.md#reading-xml-safely"],
+      "deliver": "A reader for one XML file or a zip, with the parser settings from the security document",
+      "accept": [
+        "All samples in docs/samples are read, and they pass the official UBL 2.1 schema in a test",
+        "Every attack in T1 to T7 is refused, and a local web server receives no request",
+        "What refuses the whole upload and what rejects only one file follows the table in the design",
+        "Each attack test was seen failing with the protection switched off"
+      ],
+      "tests": ["SupplierDocumentReaderTest", "XmlAttackTest", "ZipAttackTest"], "verify": ["unit"], "learn": "docs/learn/xml.md"
+    },
+    {
+      "id": "VM-11", "title": "Show a month and its records", "kind": "feature", "epic": "Review", "day": 2,
+      "agent": "frontend-engineer", "size": "L", "after": ["VM-03"], "covers": ["R10", "R11"],
+      "files": ["frontend/src/**"],
+      "read": ["docs/design.md#screens", "docs/api.yaml"],
+      "deliver": "The Month and Records screens on made-up server answers",
+      "accept": [
+        "Every number on the Month screen links to the records behind it",
+        "Filters, search, sorting and the page are in the address, so a link can be shared and Back works",
+        "Loading, empty, error and data are shown and tested for both screens",
+        "Everything works with the keyboard"
+      ],
+      "tests": ["MonthScreen.test.tsx", "RecordsScreen.test.tsx"], "verify": ["frontend"]
+    },
+    {
+      "id": "VM-12", "title": "Save purchase files and match again", "kind": "feature", "epic": "Imports", "day": 3,
+      "agent": "backend-engineer", "size": "L", "after": ["VM-07", "VM-08", "VM-09"], "covers": ["R1", "R2", "R18", "R22", "T8"],
+      "packages": ["imports", "runs"], "files": ["docs/learn/imports.md"],
+      "read": ["docs/design.md#importing-step-by-step-r1-to-r6-r22", "docs/api.yaml"],
+      "deliver": "The upload of purchase records, from the file to saved results, in one transaction",
+      "accept": [
+        "Uploading the same file twice changes nothing, and does not start a new run",
+        "If any step fails, nothing is saved except the refused import in the history",
+        "A record that changed gets one row with everything before and after it, and a first import of 5,000 records writes none",
+        "Records are only removed after the preparer confirmed their number",
+        "The history has the number of records for each result. The third upload at the same time gets 503"
+      ],
+      "tests": ["ImportPurchasesIT", "RecordChangeIT", "UploadLimitIT"], "verify": ["backend"], "learn": "docs/learn/imports.md"
+    },
+    {
+      "id": "VM-13", "title": "Save supplier documents and credit notes", "kind": "feature", "epic": "Imports", "day": 3,
+      "agent": "backend-engineer", "size": "M", "after": ["VM-10", "VM-12"], "covers": ["R3", "R4", "R5", "R18"],
+      "packages": ["imports"], "files": ["docs/learn/imports.md"],
+      "read": ["docs/design.md#supplier-documents-r3-r4-r5", "docs/design.md#importing-step-by-step-r1-to-r6-r22", "docs/api.yaml"],
+      "deliver": "The upload of supplier documents, and results that follow every credit note",
+      "accept": [
+        "purchases.csv and supplier-documents.zip from docs/samples give the twelve results in the design, uploaded in either order",
+        "A credit note that arrives before its invoice counts once the invoice is there",
+        "Files in any order give the same results",
+        "A repeated document is counted and ignored, and two files that contradict each other are both rejected"
+      ],
+      "tests": ["ImportDocumentsIT", "CreditNoteIT"], "verify": ["backend"], "learn": "docs/learn/imports.md"
+    },
+    {
+      "id": "VM-14", "title": "Answer the Month and Records screens", "kind": "feature", "epic": "Review", "day": 3,
+      "agent": "backend-engineer", "size": "M", "after": ["VM-06"], "covers": ["R10", "R11", "T10"],
+      "packages": ["review"], "files": [],
+      "read": ["docs/api.yaml", "docs/design.md#api"],
+      "deliver": "The months, the overview, the suppliers, the records, and the ids behind Select all",
+      "accept": [
+        "The numbers in the overview equal the lists behind them",
+        "Sorting picks from a fixed list, and a search with SQL in it finds nothing and breaks nothing",
+        "The run number is read before the rows",
+        "Select all returns exactly the records that an approval would accept, and their VAT to claim",
+        "A page of 50 from 5,000 records takes less than 200 ms in the test"
+      ],
+      "tests": ["OverviewIT", "RecordSearchIT"], "verify": ["backend"]
+    },
+    {
+      "id": "VM-15", "title": "Answer the Record and Imports screens", "kind": "feature", "epic": "Review", "day": 3,
+      "agent": "backend-engineer", "size": "M", "after": ["VM-14"], "covers": ["R5", "R7", "R11", "R22"],
+      "packages": ["review"], "files": [],
+      "read": ["docs/api.yaml", "docs/design.md#api"],
+      "deliver": "One record with its history, past uploads and their problems, unrecorded invoices and waiting credit notes",
+      "accept": [
+        "One record shows both sides with the credit notes, the reason, its notes and its earlier versions",
+        "The earlier versions are still found by reference after the record was removed",
+        "An unclear record shows at most 20 invoices it could be, and how many there are",
+        "Unrecorded invoices and waiting credit notes are complete, page by page"
+      ],
+      "tests": ["ReviewApiIT"], "verify": ["backend"]
+    },
+    {
+      "id": "VM-16", "title": "Upload files in the browser", "kind": "feature", "epic": "Review", "day": 3,
+      "agent": "frontend-engineer", "size": "M", "after": ["VM-11"], "covers": ["R2", "R20"],
+      "files": ["frontend/src/**"],
+      "read": ["docs/design.md#screens", "docs/api.yaml"],
+      "deliver": "The two upload dialogs, and the Imports screen",
+      "accept": [
+        "Removing records needs a confirmation that repeats the number",
+        "Rejected rows and files show their line or name and the reason",
+        "If good rows are dated in another month, the answer says how many",
+        "The dialogs ask for made-up data only"
+      ],
+      "tests": ["UploadDialog.test.tsx", "ImportsScreen.test.tsx"], "verify": ["frontend"]
+    },
+    {
+      "id": "VM-17", "title": "Show one record and the history", "kind": "feature", "epic": "Review", "day": 3,
+      "agent": "frontend-engineer", "size": "M", "after": ["VM-16"], "covers": ["R7", "R18", "R22"],
+      "files": ["frontend/src/**"],
+      "read": ["docs/design.md#screens", "docs/api.yaml"],
+      "deliver": "The Record and History screens, and all screens so far against the real server",
+      "accept": [
+        "One record shows both sides next to each other, the reason and earlier versions",
+        "Searching the history for a reference shows the earlier versions of a record that was removed",
+        "Every screen so far was tried with the real server, for everything that is merged"
+      ],
+      "tests": ["RecordScreen.test.tsx", "HistoryScreen.test.tsx"], "verify": ["frontend"]
+    },
+    {
+      "id": "VM-18", "title": "Make test months with known answers", "kind": "test", "epic": "Proof", "day": 3,
+      "agent": "qa-engineer", "size": "M", "after": ["VM-02"], "covers": ["Q6"],
+      "packages": ["demo/generator"], "files": [],
+      "read": ["docs/quality.md#made-up-months-with-known-answers"],
+      "deliver": "A generator that turns a seed into purchase records, supplier documents and the right answers",
+      "accept": [
+        "The same seed gives the same files, byte for byte",
+        "Every case in the table appears at its rate, within what chance allows",
+        "It does not use the matching package, and its XML passes the official UBL 2.1 schema"
+      ],
+      "tests": ["SampleMonthTest"], "verify": ["unit"]
+    },
+    {
+      "id": "VM-19", "title": "Put everything in one image", "kind": "build", "epic": "Delivery", "day": 3,
+      "agent": "platform-engineer", "size": "M", "after": ["VM-04"], "covers": [],
+      "files": ["Dockerfile", ".dockerignore", "deploy/**", ".github/workflows/**", "compose.yaml"],
+      "read": ["docs/delivery.md#the-image"],
+      "deliver": "One image with the screens inside the application, built and started once by CI, and not published yet",
+      "accept": [
+        "It runs as a normal user and starts with only environment settings",
+        "It starts within 60 seconds with half a processor core and 1 GB of memory",
+        "/api/info shows the commit it was built from",
+        "The new job is called Image, and it has been seen failing on an image that does not start"
+      ],
+      "tests": [], "verify": ["image"]
+    },
+    {
+      "id": "VM-20", "title": "Approve records in bulk", "kind": "feature", "epic": "Approvals", "day": 4,
+      "agent": "backend-engineer", "size": "L", "after": ["VM-13"], "covers": ["R13", "R14", "R15"],
+      "packages": ["approvals"], "files": ["docs/learn/approvals.md"],
+      "read": ["docs/design.md#approving-step-by-step-r13-to-r16", "docs/decisions.md#2-one-lock-and-a-run-number"],
+      "deliver": "The approval endpoint with the lock, the run number and the idempotency key",
+      "accept": [
+        "5,000 records are approved in one request, and the saved total is the VAT to claim that the list showed",
+        "One changed record refuses the whole request, and the answer names it",
+        "The same key gives the first answer, and a different request with that key is refused",
+        "Refused approvals are in the history"
+      ],
+      "tests": ["ApprovalIT"], "verify": ["backend"], "learn": "docs/learn/approvals.md"
+    },
+    {
+      "id": "VM-21", "title": "Add notes, the supplier list and late changes", "kind": "feature", "epic": "Review", "day": 4,
+      "agent": "backend-engineer", "size": "M", "after": ["VM-15", "VM-20"], "covers": ["R12", "R16", "R21", "T9"],
+      "packages": ["review"], "files": [],
+      "read": ["docs/api.yaml", "docs/security.md#threats"],
+      "deliver": "Notes on mismatches, what each supplier has to check with a CSV download, and approved records that changed later",
+      "accept": [
+        "A note never changes a result, and says whether the result changed since",
+        "The supplier list has no records where only the company forgot a credit note, and can be limited to one supplier",
+        "Formulas in names and numbers arrive harmless in the CSV",
+        "A credit note after approval lists the record, for one month or for all, and leaves the approval as it was"
+      ],
+      "tests": ["ReviewNoteIT", "SupplierListCsvTest", "ChangedLaterIT", "ReviewApiIT"], "verify": ["backend"]
+    },
+    {
+      "id": "VM-22", "title": "Try to break approvals", "kind": "test", "epic": "Approvals", "day": 4,
+      "agent": "qa-engineer", "size": "L", "after": ["VM-20", "VM-21"], "covers": ["R13", "R14", "R15", "R18", "T12", "T16", "T17"],
+      "files": ["backend/src/test/java/lk/vatmatch/approvals/ApprovalConcurrencyIT.java", "backend/src/test/java/lk/vatmatch/DatabaseRulesIT.java", "backend/src/test/java/lk/vatmatch/support/**"],
+      "read": ["docs/quality.md#approving-at-the-same-time"],
+      "deliver": "Tests for C1 to C12 and C14, written from the documents and not from the code",
+      "accept": [
+        "No test sleeps. They wait until PostgreSQL says that the second request is waiting",
+        "20 runs in a row pass",
+        "Without the lock, C3 and C7 fail, and the pull request shows it"
+      ],
+      "tests": ["ApprovalConcurrencyIT", "DatabaseRulesIT"], "verify": ["backend"]
+    },
+    {
+      "id": "VM-23", "title": "Select and approve in the browser", "kind": "feature", "epic": "Approvals", "day": 4,
+      "agent": "frontend-engineer", "size": "M", "after": ["VM-17"], "covers": ["R13", "R14", "R15"],
+      "files": ["frontend/src/**"],
+      "read": ["docs/design.md#screens", "docs/design.md#approving-step-by-step-r13-to-r16"],
+      "deliver": "Selecting on one page or everywhere, the confirmation, and a clear refusal",
+      "accept": [
+        "The dialog repeats the number of records and the VAT to claim, added in whole cents",
+        "A retry uses the same key, and a new selection gets a new one",
+        "After a refusal the changed records come first, each with its reason",
+        "A list from another run clears the selection and says so"
+      ],
+      "tests": ["ApproveDialog.test.tsx", "Selection.test.tsx"], "verify": ["frontend"]
+    },
+    {
+      "id": "VM-24", "title": "Show suppliers, notes and late changes", "kind": "feature", "epic": "Review", "day": 4,
+      "agent": "frontend-engineer", "size": "M", "after": ["VM-23"], "covers": ["R12", "R16", "R21"],
+      "files": ["frontend/src/**"],
+      "read": ["docs/design.md#screens", "docs/api.yaml"],
+      "deliver": "The Suppliers screen, notes on a record, and the list of approved records that need an adjustment",
+      "accept": [
+        "The download has the same rows as the screen",
+        "Only a preparer sees the form for notes",
+        "The Month screen links to late changes"
+      ],
+      "tests": ["SuppliersScreen.test.tsx", "Notes.test.tsx"], "verify": ["frontend"]
+    },
+    {
+      "id": "VM-25", "title": "Compare four matching methods", "kind": "test", "epic": "Proof", "day": 4,
+      "agent": "qa-engineer", "size": "L", "after": ["VM-07", "VM-18"], "covers": ["Q1", "Q2", "Q6"],
+      "files": ["backend/src/test/java/lk/vatmatch/evaluation/**", "backend/pom.xml", "docs/benchmarks/matching.md", "docs/benchmarks/matching.json"],
+      "read": ["docs/quality.md#matching-evaluation-q1-q2-q6"],
+      "deliver": "A small evaluation in every build, and the full one with a report",
+      "accept": [
+        "All four methods follow their definitions, and see exactly the same data",
+        "A second full run gives the same counts",
+        "The report shows the upper limit for wrong matches, and every case separately",
+        "The final seeds are run after the reviewer has passed the code, and the commit with their results changes nothing else"
+      ],
+      "tests": ["EvaluationTest"], "verify": ["unit", "evaluate"], "learn": "docs/learn/evaluation.md"
+    },
+    {
+      "id": "VM-26", "title": "Add the public demo", "kind": "feature", "epic": "Demo", "day": 5,
+      "agent": "backend-engineer", "size": "M", "after": ["VM-13", "VM-18", "VM-20"], "covers": ["R19", "T21"],
+      "packages": ["demo"], "files": [],
+      "read": ["docs/requirements.md#public-demo", "docs/design.md#resetting-the-demo-step-by-step-r19", "docs/security.md#threats"],
+      "deliver": "A sample month, sample files to download, limits, and the reset",
+      "accept": [
+        "Demo mode is off unless it is switched on, and then nothing of it answers",
+        "A reset during a review makes the open list refuse approvals (C13), because the run counter and the ids go on counting",
+        "The demo resets itself at the start if the last reset is more than a day old, and only then",
+        "Uploads above the limits are refused with a plain sentence"
+      ],
+      "tests": ["DemoIT", "DemoLimitIT"], "verify": ["backend"]
+    },
+    {
+      "id": "VM-27", "title": "Attack the running application", "kind": "test", "epic": "Proof", "day": 5,
+      "agent": "qa-engineer", "size": "L", "after": ["VM-21", "VM-26"], "covers": ["R17", "Q7", "T12", "T13", "T14", "T18", "T19", "T22"],
+      "files": ["backend/src/test/java/lk/vatmatch/security/**"],
+      "read": ["docs/security.md#threats", "docs/security.md#who-may-do-what"],
+      "deliver": "Security tests against the whole application",
+      "accept": [
+        "Every endpoint is called as nobody, preparer and approver, and a new endpoint without a line in the table fails the test",
+        "The contract test now also fails when docs/api.yaml has an endpoint that the server does not have",
+        "No error answer has SQL, a path or a stack trace",
+        "The log has no password, TIN, amount or file content after a full round of requests",
+        "Each test for a High threat was seen failing without its protection"
+      ],
+      "tests": ["RoleMatrixIT", "ContractIT", "CsrfIT", "ErrorFormatIT", "LogContentIT", "SecurityHeadersIT"], "verify": ["backend"]
+    },
+    {
+      "id": "VM-28", "title": "Test the application in a browser", "kind": "test", "epic": "Proof", "day": 5,
+      "agent": "qa-engineer", "size": "L", "after": ["VM-19", "VM-21", "VM-24", "VM-26"], "covers": ["R10", "R11", "R19", "R20", "Q5", "T11"],
+      "files": ["frontend/e2e/**", "frontend/playwright.config.ts", "frontend/package.json", "frontend/package-lock.json", ".github/workflows/checks.yml"],
+      "read": ["docs/quality.md#kinds-of-tests", "docs/requirements.md#user-stories", "docs/delivery.md#checks-on-every-pull-request"],
+      "deliver": "Browser tests that follow the user stories from sign-in to approval, also in CI",
+      "accept": [
+        "The main story runs from reset to approval and its refusal, with both roles",
+        "Every screen passes the accessibility check and can be used with the keyboard alone",
+        "A script hidden in a supplier name, a file name or a note is shown as text",
+        "CI has a job called Browser that runs them against the image, and it has been seen failing"
+      ],
+      "tests": ["demo.spec.ts", "month.spec.ts", "records.spec.ts", "honesty.spec.ts", "xss.spec.ts", "accessibility.spec.ts"], "verify": ["browser"]
+    },
+    {
+      "id": "VM-29", "title": "Set up staging on Azure", "kind": "build", "epic": "Delivery", "day": 5,
+      "agent": "platform-engineer", "size": "M", "after": ["VM-19"], "covers": [],
+      "files": [".github/workflows/**", "deploy/**", "docs/runbook.md"],
+      "read": ["docs/delivery.md#azure-and-neon", "docs/delivery.md#releasing"],
+      "deliver": "A staging copy, and the workflow that updates staging after every merge and production after a yes",
+      "accept": [
+        "Staging answers, started from this PC with the image of the newest main, and /api/info shows its commit",
+        "A release that does not become healthy leaves the old version running, tried on staging",
+        "The identity for GitHub can change the two container apps and nothing else, and no password is stored for it",
+        "A cost alert exists, and the free limits were read again in the portal"
+      ],
+      "tests": [], "verify": ["staging"],
+      "approval": "Creating the Azure resources and the Neon project, and publishing the image, which makes the compiled application public before the source"
+    },
+    {
+      "id": "VM-30", "title": "Measure the speed", "kind": "test", "epic": "Proof", "day": 5, "alone": true,
+      "agent": "qa-engineer", "size": "S", "after": ["VM-20", "VM-25"], "covers": ["Q3"],
+      "files": ["backend/src/test/java/lk/vatmatch/speed/**", "backend/pom.xml", "docs/benchmarks/speed.md"],
+      "read": ["docs/quality.md#speed-q3"],
+      "deliver": "Measured times on the development PC, with the computer and the commit",
+      "accept": [
+        "Nothing else ran on the PC at the time",
+        "The numbers are medians of five runs after two to warm up",
+        "A missed target is reported as missed"
+      ],
+      "tests": [], "verify": ["docs"]
+    },
+    {
+      "id": "VM-31", "title": "Review the whole code base", "kind": "docs", "epic": "Release", "day": 6,
+      "agent": "reviewer", "size": "L", "after": ["VM-22", "VM-25", "VM-27", "VM-28", "VM-30"], "covers": [],
+      "files": ["docs/status/findings.md"],
+      "read": ["docs/security.md", "docs/design.md", "docs/quality.md"],
+      "deliver": "A list of findings with file, line, level and an example of what goes wrong",
+      "accept": [
+        "Three reviewers each took one part: files and matching; approvals, access and history; screens, demo and delivery",
+        "Together they name every package, threat and requirement, and say what was not looked at",
+        "Each finding has a level, an owner, and steps that show it",
+        "The lead saved the three reports as one list, because a reviewer changes nothing"
+      ],
+      "tests": [], "verify": ["docs"]
+    },
+    {
+      "id": "VM-32", "title": "Fix what the review found", "kind": "fix", "epic": "Release", "day": 6,
+      "agent": "backend-engineer", "size": "M", "after": ["VM-31"], "covers": [],
+      "files": ["backend/**"],
+      "read": ["docs/quality.md#gates", "docs/security.md#when-something-is-found"],
+      "deliver": "Fixes for every High and Medium finding in the backend, each with a test that failed first",
+      "accept": [
+        "No High finding is open in the backend",
+        "A finding in another part has its own small task for the owner of that file",
+        "Every open Medium finding is in the table of accepted risks, with a reason Gayashan agreed to"
+      ],
+      "tests": [], "verify": ["backend", "browser"]
+    },
+    {
+      "id": "VM-33", "title": "Write the README and the runbook", "kind": "docs", "epic": "Release", "day": 6,
+      "agent": "lead", "size": "M", "after": ["VM-25", "VM-29", "VM-30"], "covers": [],
+      "files": ["README.md", "docs/runbook.md", "docs/images/**"],
+      "read": ["docs/plan/interview.md#what-to-say-and-what-not-to-say", "docs/delivery.md#when-something-breaks"],
+      "deliver": "A README that a recruiter understands in two minutes, and a runbook for running, restoring and rolling back",
+      "accept": [
+        "Every number comes from docs/benchmarks and names its commit",
+        "It says how the project was built, including the use of AI agents",
+        "A stranger can start it with the commands as written, tried on a clean copy"
+      ],
+      "tests": [], "verify": ["docs"]
+    },
+    {
+      "id": "VM-34", "title": "Go live", "kind": "build", "epic": "Release", "day": 6,
+      "agent": "platform-engineer", "size": "M", "after": ["VM-29", "VM-32", "VM-33"], "covers": ["R19"],
+      "files": [".github/workflows/**", "deploy/**", "docs/runbook.md"],
+      "read": ["docs/delivery.md#releasing", "docs/delivery.md#watching-it-run"],
+      "deliver": "The public address, running the image that staging tested",
+      "accept": [
+        "Production runs the image that staging runs, started by the workflow that is already on main, and /api/info shows its commit",
+        "Going back to the version before was tried and timed, and the time is in the runbook",
+        "A backup was restored into an empty database and checked",
+        "The main story works on the public address, and a workflow checks the address once a day",
+        "The repository is public. GitHub refuses a push to main, and asks for a pull request with green checks"
+      ],
+      "tests": [], "verify": ["production"],
+      "approval": "Making the repository public, and the public deployment (G5)"
+    },
+    {
+      "id": "VM-35", "title": "Compare the documents with the code", "kind": "docs", "epic": "Release", "day": 7,
+      "agent": "lead", "size": "S", "after": ["VM-33", "VM-34"], "covers": [],
+      "files": ["docs/**", "README.md"],
+      "read": ["docs/quality.md#gates"],
+      "deliver": "Documents that say what the released application does",
+      "accept": [
+        "Every statement about behaviour was checked against the code or the running application",
+        "Nothing that is only planned reads as if it were finished"
+      ],
+      "tests": [], "verify": ["docs"]
+    },
+    {
+      "id": "VM-36", "title": "Write the video script", "kind": "docs", "epic": "Release", "day": 7,
+      "agent": "lead", "size": "S", "after": ["VM-34"], "covers": [],
+      "files": ["docs/demo-script.md"],
+      "read": ["docs/requirements.md#user-stories"],
+      "deliver": "A three-minute script that Gayashan can record in one take",
+      "accept": [
+        "Following it on the public address works, step by step",
+        "It says that the data is made up"
+      ],
+      "tests": [], "verify": ["docs"]
+    },
+    {
+      "id": "VM-37", "title": "Release version 1.0.0", "kind": "docs", "epic": "Release", "day": 7,
+      "agent": "lead", "size": "S", "after": ["VM-35", "VM-36"], "covers": [],
+      "files": ["CHANGELOG.md", "docs/status/**"],
+      "read": ["docs/quality.md#gates", "docs/delivery.md#releasing"],
+      "deliver": "The release notes and the final status in the log, ready to be tagged",
+      "accept": [
+        "The notes say what version 1.0.0 can do, what it cannot do, and where the measured numbers are",
+        "Every line of the last gate has its proof, except the ones about the release itself. Those are shown after the merge"
+      ],
+      "tests": [], "verify": ["docs", "production"],
+      "approval": "The final release (G6)"
+    },
+    {
+      "id": "VM-38", "title": "Simulate a tax portal", "kind": "feature", "epic": "Later", "day": 8, "optional": true,
+      "agent": "backend-engineer", "size": "L", "after": ["VM-37"], "covers": [],
+      "files": ["portal/**"],
+      "read": ["docs/requirements.md#what-could-come-next"],
+      "deliver": "A small separate service that sometimes fails, and safe retries towards it",
+      "accept": ["Its own requirements are written and approved first"],
+      "tests": [], "verify": ["backend"],
+      "approval": "Starting it at all"
+    }
+  ]
+}
