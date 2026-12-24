@@ -26,17 +26,37 @@ export function NotesList({ notes }: { notes: Note[] }) {
   );
 }
 
-/** What differs between two versions of a record, in words and figures. */
+const REASON_WORD: Record<RecordVersion['reason'], string> = {
+  SAME_NUMBER: 'same number',
+  SHORT_NUMBER: 'short form of the number',
+  MISTYPED_NUMBER: 'one slip in the number',
+  AMOUNTS_DIFFER: 'amounts differ',
+  CREDIT_NOTE_NOT_DEDUCTED: 'credit note not deducted',
+  INVOICE_ALREADY_USED: 'invoice already used',
+  SEVERAL_INVOICES_FIT: 'several invoices fit',
+  SEVERAL_RECORDS_FIT: 'several records fit',
+  NUMBER_AND_AMOUNT_DISAGREE: 'number and amount disagree',
+  OTHER_SUPPLIER_FITS: 'another supplier fits',
+  ONLY_AMOUNT_FITS: 'only the amount fits',
+  NOTHING_FOUND: 'nothing found',
+};
+
+/** What differs between two versions of a record, field by field, so that no change goes unsaid. */
 function differences(before: RecordVersion, after: RecordVersion): string[] {
   const lines: string[] = [];
+  const money = (value: string | null) => (value === null ? 'none' : formatMoney(value));
+  const text = (value: string | null) => (value === null ? 'none' : value);
+  const diff = (value: Difference | null) => (value === null ? 'none' : DIFFERENCE_WORD[value]);
+  if (before.supplierTin !== after.supplierTin) lines.push(`Supplier TIN ${before.supplierTin} became ${after.supplierTin}`);
   if (before.invoiceNumber !== after.invoiceNumber) lines.push(`Invoice number ${before.invoiceNumber} became ${after.invoiceNumber}`);
   if (before.invoiceDate !== after.invoiceDate) lines.push(`Date ${formatDate(before.invoiceDate)} became ${formatDate(after.invoiceDate)}`);
   if (before.net !== after.net) lines.push(`Net ${formatMoney(before.net)} became ${formatMoney(after.net)}`);
   if (before.vat !== after.vat) lines.push(`VAT ${formatMoney(before.vat)} became ${formatMoney(after.vat)}`);
-  if (before.vatLeft !== after.vatLeft) {
-    const left = (value: string | null) => (value === null ? 'none' : formatMoney(value));
-    lines.push(`VAT left on the supplier's invoice ${left(before.vatLeft)} became ${left(after.vatLeft)}`);
-  }
+  if (before.difference !== after.difference) lines.push(`Difference in ${diff(before.difference)} became ${diff(after.difference)}`);
+  if (before.reason !== after.reason) lines.push(`Reason "${REASON_WORD[before.reason]}" became "${REASON_WORD[after.reason]}"`);
+  if (before.matchedNumber !== after.matchedNumber) lines.push(`Supplier's invoice ${text(before.matchedNumber)} became ${text(after.matchedNumber)}`);
+  if (before.netLeft !== after.netLeft) lines.push(`Net left on the supplier's invoice ${money(before.netLeft)} became ${money(after.netLeft)}`);
+  if (before.vatLeft !== after.vatLeft) lines.push(`VAT left on the supplier's invoice ${money(before.vatLeft)} became ${money(after.vatLeft)}`);
   return lines;
 }
 
@@ -57,7 +77,7 @@ function Change({ change }: { change: RecordChange }) {
       <p className="font-medium">Run {change.run}: {title}</p>
       <p className="flex flex-wrap items-center gap-2 text-sm">
         {resultLine(before)}
-        {after && after.result !== before.result ? <><span aria-hidden="true">to</span><span className="sr-only">became</span>{resultLine(after)}</> : null}
+        {after && (after.result !== before.result || after.difference !== before.difference) ? <><span aria-hidden="true">to</span><span className="sr-only">became</span>{resultLine(after)}</> : null}
         {removed ? <span>Last version before it was removed: net {formatMoney(before.net)}, VAT {formatMoney(before.vat)}, invoice {before.invoiceNumber}.</span> : null}
       </p>
       {lines.length > 0 ? <ul className="mt-1 list-disc pl-5 text-sm">{lines.map((line) => <li key={line}>{line}</li>)}</ul> : null}

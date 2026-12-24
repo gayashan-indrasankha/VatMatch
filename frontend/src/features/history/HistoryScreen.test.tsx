@@ -9,9 +9,9 @@ import { HONESTY_LINE } from '../../ui/HonestyLine';
 
 const event = (id: number, patch: Partial<HistoryEvent> = {}): HistoryEvent => ({
   id, happenedAt: '2026-10-31T10:05:00Z', actor: 'nimal', action: 'PURCHASES_IMPORTED',
-  summary: 'Uploaded october.csv for October 2026: 4,821 added.', details: { importId: id }, ...patch,
+  summary: 'nimal imported purchase records.', details: { importId: id, added: 4821, changed: 2, removed: 0, repeated: 3, rejected: 1, creditNotes: 0, results: [{ result: 'MATCHED', records: 4412 }, { result: 'AMOUNT_DIFFERS', records: 120 }] }, ...patch,
 });
-const events = [event(2, { actor: 'kamala', action: 'APPROVED', summary: 'Approved 4,412 records with VAT to claim Rs 31,204,118.20.', happenedAt: '2026-10-31T12:00:00Z' }), event(1)];
+const events = [event(2, { actor: 'kamala', action: 'APPROVED', summary: 'kamala approved 4412 records.', details: { records: 4412 }, happenedAt: '2026-10-31T12:00:00Z' }), event(1)];
 const pageOf = (items: HistoryEvent[], patch: object = {}) => HttpResponse.json({ page: 0, size: 50, total: items.length, items, ...patch });
 
 const removed: RecordHistory = {
@@ -50,14 +50,46 @@ describe('HistoryScreen', () => {
     renderApp('/history');
     const table = await screen.findByRole('table', { name: 'History, newest first' });
     const rows = within(table).getAllByRole('row').slice(1);
-    expect(rows[0]).toHaveTextContent('31 Oct 2026, 12:00 UTCkamalaApproved. Approved 4,412 records with VAT to claim Rs 31,204,118.20.');
-    expect(rows[1]).toHaveTextContent('31 Oct 2026, 10:05 UTCnimalPurchase records uploaded. Uploaded october.csv');
+    expect(rows[0]).toHaveTextContent('31 Oct 2026, 12:00 UTCkamalaApproved. kamala approved 4412 records.');
+    expect(rows[1]).toHaveTextContent('31 Oct 2026, 10:05 UTCnimalPurchase records uploaded. nimal imported purchase records.');
   });
 
   it('[R18] says what to do when nothing has happened yet', async () => {
     serve(() => pageOf([]));
     renderApp('/history');
     expect(await screen.findByText(/Nothing has happened yet/)).toBeVisible();
+  });
+
+  it('[R18] shows how many records each import added, changed and rejected, how many credit notes it added, and the results', async () => {
+    serve(() => pageOf([event(1, { action: 'DOCUMENTS_IMPORTED', details: { importId: 1, added: 7, creditNotes: 2, results: [{ result: 'UNCLEAR', records: 5 }] } }), events[1] as HistoryEvent]));
+    renderApp('/history');
+    const rows = within(await screen.findByRole('table', { name: 'History, newest first' })).getAllByRole('row').slice(1);
+    expect(rows[0]).toHaveTextContent('7 added.Credit notes added: 2.Records waiting for each result, all months: Unclear 5.');
+    expect(rows[1]).toHaveTextContent('4,821 added, 2 changed, 0 removed, 3 already known, 1 rejected.');
+    expect(rows[1]).toHaveTextContent('Matched 4,412, Amount differs 120');
+  });
+
+  it('[R18] does not tell an approver to upload when nothing has happened', async () => {
+    serve(() => pageOf([]));
+    server.use(http.get('/api/me', () => HttpResponse.json({ username: 'kamala', displayName: 'Kamala', role: 'APPROVER' })));
+    renderApp('/history');
+    expect(await screen.findByText(/A preparer has to upload the files first/)).toBeVisible();
+    expect(screen.queryByText(/Upload purchase records on the Imports screen/)).toBeNull();
+  });
+
+  it('[R22] sends a reference with special characters unchanged, so that the server finds the exact one', async () => {
+    const asked = serve();
+    renderApp('/history?ref=' + encodeURIComponent('A+B&C#1'));
+    await screen.findByText(/This record was removed/);
+    expect(asked).toEqual(['A+B&C#1']);
+  });
+
+  it('[R22] passes a reference of more than 40 characters on unchanged and shows the refusal', async () => {
+    const long = 'X'.repeat(41);
+    const asked = serve(undefined, () => HttpResponse.json({ title: 'Bad request', status: 400, code: 'BAD_REQUEST' }, { status: 400, headers: { 'Content-Type': 'application/problem+json' } }));
+    renderApp('/history?ref=' + long);
+    expect(await screen.findByText(/A reference has at most 40 characters/)).toBeVisible();
+    expect(asked).toEqual([long]);
   });
 
   it('[R18] offers a retry when the history cannot be loaded', async () => {
@@ -110,6 +142,22 @@ describe('HistoryScreen', () => {
     renderApp('/history?ref=PV-9');
     expect(await screen.findByText(/Nothing is known about a record with the reference PV-9. Write the whole reference/)).toBeVisible();
     expect(screen.getByRole('table', { name: 'History, newest first' })).toBeVisible();
+  });
+
+  it('[R22] says what changed when only the supplier TIN changed, and when the supplier invoice was switched', async () => {
+    const v = (patch: object = {}) => ({ ...removed.changes[0]?.before, result: 'MATCHED', reason: 'SAME_NUMBER', difference: null, ...patch });
+    const change = (run: number, kind: string, before: object, after: object) => ({ run, kind, before, after, fileName: `f${run}.csv`, by: 'nimal', at: '2026-11-02T09:00:00Z' });
+    serve(undefined, () => HttpResponse.json({
+      recordRef: 'PV-7', recordId: 7, notes: [], changes: [
+        change(20, 'VALUES_CHANGED', v({ result: 'AMOUNT_DIFFERS', difference: 'NET', reason: 'AMOUNTS_DIFFER' }), v({ result: 'AMOUNT_DIFFERS', difference: 'BOTH', reason: 'AMOUNTS_DIFFER', supplierTin: '999100002' })),
+        change(21, 'RESULT_CHANGED', v({ matchedNumber: 'INV-1' }), v({ matchedNumber: 'INV-2', netLeft: '100.00' })),
+      ],
+    }));
+    renderApp('/history?ref=PV-7');
+    expect(await screen.findByText('Supplier TIN 999100001 became 999100002')).toBeVisible();
+    expect(screen.getByText('Difference in net became net and VAT')).toBeVisible();
+    expect(screen.getByText("Supplier's invoice INV-1 became INV-2")).toBeVisible();
+    expect(screen.getByText("Net left on the supplier's invoice Rs 35,000.00 became Rs 100.00")).toBeVisible();
   });
 
   it('[R22] clears the search', async () => {

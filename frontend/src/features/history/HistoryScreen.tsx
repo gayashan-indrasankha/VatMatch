@@ -1,9 +1,10 @@
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useSearchParams } from 'react-router';
+import { useMe } from '../../app/session';
 import { ApiError, getRecordHistory, listHistory } from '../../api/client';
 import type { HistoryEvent } from '../../api/types';
-import { formatDateTime, plural } from '../../ui/money';
+import { formatCount, formatDateTime, plural } from '../../ui/money';
 import { Pager } from '../../ui/Pager';
 import { Screen } from '../../ui/Screen';
 import { Empty, Loading, QueryError } from '../../ui/states';
@@ -12,6 +13,24 @@ import { ChangesList, NotesList } from '../../ui/Versions';
 const SIZE = 50;
 const control = 'rounded border border-slate-500 bg-white px-2 py-1';
 const secondary = 'rounded border border-slate-500 bg-white px-3 py-1 hover:bg-slate-100';
+
+const RESULT_WORD = { MATCHED: 'Matched', AMOUNT_DIFFERS: 'Amount differs', POSSIBLE_DUPLICATE: 'Possible duplicate', NOT_REPORTED: 'Not reported by supplier', UNCLEAR: 'Unclear' } as const;
+
+/** The counts of an import (R18): what it did, how many credit notes it added, and how many records have each result. */
+function ImportCounts({ event }: { event: HistoryEvent }) {
+  if (event.action !== 'PURCHASES_IMPORTED' && event.action !== 'DOCUMENTS_IMPORTED') return null;
+  const d = event.details;
+  const counted: [string, number | undefined][] = [['added', d.added], ['changed', d.changed], ['removed', d.removed], ['already known', d.repeated], ['rejected', d.rejected]];
+  const did = counted.flatMap(([word, n]) => (n === undefined ? [] : [`${formatCount(n)} ${word}`]));
+  const results = d.results?.map((entry) => `${RESULT_WORD[entry.result]} ${formatCount(entry.records)}`) ?? [];
+  return (
+    <span className="mt-0.5 block text-slate-700">
+      {did.length > 0 ? <span className="block">{did.join(', ')}.</span> : null}
+      {d.creditNotes !== undefined ? <span className="block">Credit notes added: {formatCount(d.creditNotes)}.</span> : null}
+      {results.length > 0 ? <span className="block">Records waiting for each result, all months: {results.join(', ')}.</span> : null}
+    </span>
+  );
+}
 
 const ACTION_WORD: Record<HistoryEvent['action'], string> = {
   PURCHASES_IMPORTED: 'Purchase records uploaded',
@@ -27,11 +46,12 @@ const ACTION_WORD: Record<HistoryEvent['action'], string> = {
 function RecordSearch({ recordRef }: { recordRef: string }) {
   const query = useQuery({ queryKey: ['record-history', recordRef], queryFn: () => getRecordHistory(recordRef), retry: false });
   const notFound = query.error instanceof ApiError && query.error.status === 404;
+  const refused = query.error instanceof ApiError && query.error.status === 400;
   return (
     <section aria-labelledby="ref-heading" className="space-y-2">
       <h2 id="ref-heading" className="text-base font-semibold">Record {recordRef}</h2>
       {query.isPending ? <Loading what="the record history" /> : null}
-      {notFound ? <Empty>Nothing is known about a record with the reference {recordRef}. Write the whole reference exactly as in the file.</Empty> : query.isError ? <QueryError error={query.error} what="The record history" onRetry={() => void query.refetch()} /> : null}
+      {refused ? <Empty>The server refused this reference. A reference has at most 40 characters. Write the whole reference exactly as in the file.</Empty> : notFound ? <Empty>Nothing is known about a record with the reference {recordRef}. Write the whole reference exactly as in the file.</Empty> : query.isError ? <QueryError error={query.error} what="The record history" onRetry={() => void query.refetch()} /> : null}
       {query.data ? (
         <>
           <p className="text-sm">
@@ -48,6 +68,7 @@ function RecordSearch({ recordRef }: { recordRef: string }) {
 }
 
 function Events() {
+  const me = useMe();
   const [params, setParams] = useSearchParams();
   const asked = Number(params.get('page') ?? '0');
   const page = Number.isInteger(asked) && asked > 0 ? asked : 0;
@@ -65,7 +86,7 @@ function Events() {
           <button type="button" onClick={() => goTo(pages - 1)} className={`mt-2 ${secondary}`}>Go to the last page</button>
         </Empty>
       ) : null}
-      {list.data && list.data.total === 0 ? <Empty>Nothing has happened yet. Upload purchase records on the Imports screen to start.</Empty> : null}
+      {list.data && list.data.total === 0 ? <Empty>Nothing has happened yet. {me.data?.role === 'PREPARER' ? 'Upload purchase records on the Imports screen to start.' : 'A preparer has to upload the files first.'}</Empty> : null}
       {list.data && list.data.items.length > 0 ? (
         <>
           <div className="overflow-x-auto">
@@ -85,6 +106,7 @@ function Events() {
                     <td className="px-2">{event.actor}</td>
                     <td className="px-2">
                       <span className="font-medium">{ACTION_WORD[event.action]}.</span> {event.summary}
+                      <ImportCounts event={event} />
                     </td>
                   </tr>
                 ))}
@@ -101,7 +123,7 @@ function Events() {
 /** The History screen (R18, R22): who did what and when, and a search for the earlier versions of a record. */
 export function HistoryScreen() {
   const [params, setParams] = useSearchParams();
-  const recordRef = (params.get('ref') ?? '').slice(0, 40);
+  const recordRef = params.get('ref') ?? '';
   const [text, setText] = useState(recordRef);
   const [seen, setSeen] = useState(recordRef);
   if (seen !== recordRef) {
@@ -126,7 +148,7 @@ export function HistoryScreen() {
       >
         <label className="flex flex-col gap-0.5">
           Record reference
-          <input type="search" value={text} maxLength={40} onChange={(event) => setText(event.target.value)} placeholder="for example PV-1006" className={`${control} w-56`} />
+          <input type="search" value={text} onChange={(event) => setText(event.target.value)} placeholder="for example PV-1006" className={`${control} w-56`} />
         </label>
         <button type="submit" className="rounded bg-blue-800 px-3 py-1 font-medium text-white hover:bg-blue-900">Search the record</button>
         {recordRef ? <button type="button" className={secondary} onClick={() => setParams(new URLSearchParams())}>Clear the search</button> : null}

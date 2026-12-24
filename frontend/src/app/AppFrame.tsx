@@ -63,7 +63,7 @@ function Frame({ name, role }: { name: string; role: string }) {
           <Link to="/" className="text-lg font-bold text-blue-900">VatMatch</Link>
           <p className="text-sm">
             <span>{role}: {name}</span>
-            {info.data?.demo ? <span> (demo)</span> : null}
+            {info.data?.demo && !name.endsWith('(demo)') ? <span> (demo)</span> : null}
           </p>
           <div className="flex gap-2">
             <button type="button" onClick={() => void signOut()} className="rounded border border-slate-500 px-3 py-1 text-sm hover:bg-slate-100">

@@ -21,6 +21,14 @@ describe('AppFrame', () => {
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
   });
 
+  it('[R19] writes (demo) once when the display name already ends in it', async () => {
+    server.use(...signedInHandlers(true));
+    server.use(http.get('/api/me', () => HttpResponse.json({ username: 'demo-preparer', displayName: 'Nimal (demo)', role: 'PREPARER' })));
+    renderApp('/');
+    const who = (await screen.findByText('Preparer: Nimal (demo)')).parentElement;
+    expect(who?.textContent).toBe('Preparer: Nimal (demo)');
+  });
+
   it('[R20] shows the honesty line on the sign-in screen', async () => {
     server.use(http.get('/api/me', notSignedIn), ...signedInHandlers());
     renderApp('/months/2026-10');
