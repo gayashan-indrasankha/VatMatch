@@ -308,6 +308,14 @@ class PurchaseFileReaderTest {
   }
 
   @Test
+  void refusesAQuoteThatOpensInTheEndOfALineThatIsLongerThanWhatIsKept() {
+    var text = "PV-1,999100001," + "é".repeat(9_000) + ",\"open\n" + GOOD.replace("PV-1", "PV-7");
+
+    assertThatThrownBy(() -> read(text))
+        .isInstanceOfSatisfying(FileRefusedException.class, e -> assertThat(e.line()).isEqualTo(2));
+  }
+
+  @Test
   void aQuoteInsideAValueRejectsOnlyThatRow() {
     var file =
         read(
