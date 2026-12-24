@@ -5,7 +5,9 @@ import static lk.vatmatch.matching.InvoiceNumber.Kind.MISTYPED;
 import static lk.vatmatch.matching.InvoiceNumber.Kind.SAME;
 import static lk.vatmatch.matching.InvoiceNumber.Kind.SHORT_FORM;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 
+import java.time.Duration;
 import java.util.List;
 import lk.vatmatch.matching.InvoiceNumber.Kind;
 import org.junit.jupiter.api.Tag;
@@ -242,15 +244,40 @@ class InvoiceNumberTest {
 
   // Speed: linear in the length
 
+  /**
+   * The limit is about ten times what the linear code needs on a slow computer. Work that grows
+   * with the square of the length would need minutes for these sizes.
+   */
+  private static final Duration LIMIT = Duration.ofSeconds(2);
+
   @Test
-  void aVeryLongNumberIsComparedInOnePass() {
-    String digits = "1".repeat(200_000);
-    InvoiceNumber a = InvoiceNumber.tidy("A-" + digits + "2");
-    InvoiceNumber b = InvoiceNumber.tidy("A-" + digits + "3");
-    assertThat(a.kindAgainst(b)).isEqualTo(MISTYPED);
-    String manyGroups = "A1".repeat(100_000);
-    InvoiceNumber c = InvoiceNumber.tidy(manyGroups);
-    assertThat(InvoiceNumber.tidy("1").kindAgainst(c)).isEqualTo(SHORT_FORM);
-    assertThat(c.kindAgainst(c)).isEqualTo(SAME);
+  void aVeryLongGroupWithOneSlipIsComparedInTimeThatGrowsWithItsLength() {
+    String digits = "1".repeat(1_000_000);
+    assertTimeoutPreemptively(
+        LIMIT,
+        () -> {
+          InvoiceNumber a = InvoiceNumber.tidy("A-" + digits + "2");
+          InvoiceNumber b = InvoiceNumber.tidy("A-" + digits + "3");
+          assertThat(a.kindAgainst(b)).isEqualTo(MISTYPED);
+          InvoiceNumber shorter = InvoiceNumber.tidy("A-" + digits);
+          InvoiceNumber longer = InvoiceNumber.tidy("A-" + digits + "1");
+          assertThat(shorter.kindAgainst(longer)).isEqualTo(MISTYPED);
+        });
+  }
+
+  @Test
+  void aShortFormAndASameNumberWithManyGroupsAreComparedInTimeThatGrowsWithTheirLength() {
+    // 100,000 groups in the invoice, and 50,000 in the record
+    String invoiceText = "A1".repeat(50_000);
+    String recordText = "A1".repeat(25_000);
+    String otherText = "B1".repeat(25_000);
+    assertTimeoutPreemptively(
+        LIMIT,
+        () -> {
+          InvoiceNumber invoice = InvoiceNumber.tidy(invoiceText);
+          assertThat(InvoiceNumber.tidy(recordText).kindAgainst(invoice)).isEqualTo(SHORT_FORM);
+          assertThat(InvoiceNumber.tidy(otherText).kindAgainst(invoice)).isEqualTo(DIFFERENT);
+          assertThat(invoice.kindAgainst(invoice)).isEqualTo(SAME);
+        });
   }
 }
