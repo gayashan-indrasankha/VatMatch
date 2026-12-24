@@ -1,0 +1,124 @@
+package lk.vatmatch.matching;
+
+import java.math.BigDecimal;
+import java.math.BigInteger;
+import java.math.RoundingMode;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * The invoices, looked up by key so that no record is compared with every invoice ("Keeping it
+ * fast" in docs/design.md). Every list is in plain character order of the number, then by supplier
+ * TIN. That order is the {@code rank} of an invoice, and no id is used anywhere.
+ */
+final class InvoiceIndex {
+
+  /** An invoice with its tidied number and its place in the order. */
+  record Known(InvoiceLine line, InvoiceNumber number, int rank) {}
+
+  private record Key(String first, String second) {}
+
+  private static final Comparator<InvoiceLine> BY_NUMBER_THEN_TIN =
+      Comparator.comparing(InvoiceLine::number).thenComparing(InvoiceLine::supplierTin);
+
+  private final List<Known> all = new ArrayList<>();
+  private final Map<Key, List<Known>> byLastGroup = new HashMap<>();
+  private final Map<Key, List<Known>> byVatRupee = new HashMap<>();
+  private final Map<String, List<Known>> byWholeNumber = new HashMap<>();
+  private final Map<Key, List<Known>> agreeingCache = new HashMap<>();
+
+  InvoiceIndex(List<InvoiceLine> invoices) {
+    List<InvoiceLine> sorted = new ArrayList<>(invoices);
+    sorted.sort(BY_NUMBER_THEN_TIN);
+    for (InvoiceLine line : sorted) {
+      Known known = new Known(line, InvoiceNumber.tidy(line.number()), all.size());
+      all.add(known);
+      String last = known.number().lastGroup();
+      if (last != null) {
+        add(byLastGroup, new Key(line.supplierTin(), last), known);
+        byWholeNumber
+            .computeIfAbsent(wholeNumber(known.number()), k -> new ArrayList<>())
+            .add(known);
+      }
+      add(byVatRupee, new Key(line.supplierTin(), rupees(line.vatLeft()).toString()), known);
+    }
+  }
+
+  private static void add(Map<Key, List<Known>> map, Key key, Known known) {
+    map.computeIfAbsent(key, k -> new ArrayList<>()).add(known);
+  }
+
+  private static String wholeNumber(InvoiceNumber number) {
+    return String.join("|", number.groups());
+  }
+
+  private static BigInteger rupees(BigDecimal amount) {
+    return amount.setScale(0, RoundingMode.FLOOR).toBigIntegerExact();
+  }
+
+  List<Known> all() {
+    return all;
+  }
+
+  /** The invoices of one supplier whose last number group is this one. */
+  List<Known> withLastGroup(String supplierTin, String lastGroup) {
+    return byLastGroup.getOrDefault(new Key(supplierTin, lastGroup), List.of());
+  }
+
+  /** The invoices of every supplier whose tidied number is this one. */
+  List<Known> withWholeNumber(InvoiceNumber number) {
+    if (number.groups().isEmpty()) {
+      return List.of();
+    }
+    return byWholeNumber.getOrDefault(wholeNumber(number), List.of());
+  }
+
+  /**
+   * The invoices of one supplier whose number is the same as, or a short form of, this number,
+   * whatever the amounts and whether used or not.
+   */
+  List<Known> numberFits(String supplierTin, InvoiceNumber number) {
+    String last = number.lastGroup();
+    if (last == null) {
+      return List.of();
+    }
+    List<Known> fits = new ArrayList<>();
+    for (Known known : withLastGroup(supplierTin, last)) {
+      InvoiceNumber.Kind kind = number.kindAgainst(known.number());
+      if (kind == InvoiceNumber.Kind.SAME || kind == InvoiceNumber.Kind.SHORT_FORM) {
+        fits.add(known);
+      }
+    }
+    return fits;
+  }
+
+  /**
+   * The invoices of one supplier whose amounts agree with these, whatever their numbers and whether
+   * used or not. The VAT left is looked up by whole rupees, one rupee either side. Records with the
+   * same amounts share one answer.
+   */
+  List<Known> agreeing(String supplierTin, BigDecimal net, BigDecimal vat) {
+    Key cacheKey = new Key(supplierTin, net.toPlainString() + "/" + vat.toPlainString());
+    List<Known> cached = agreeingCache.get(cacheKey);
+    if (cached != null) {
+      return cached;
+    }
+    BigInteger rupees = rupees(vat);
+    List<Known> found = new ArrayList<>();
+    for (int step = -1; step <= 1; step++) {
+      Key key = new Key(supplierTin, rupees.add(BigInteger.valueOf(step)).toString());
+      for (Known known : byVatRupee.getOrDefault(key, List.of())) {
+        InvoiceLine line = known.line();
+        if (Amounts.agree(net, vat, line.netLeft(), line.vatLeft())) {
+          found.add(known);
+        }
+      }
+    }
+    found.sort(Comparator.comparingInt(Known::rank));
+    agreeingCache.put(cacheKey, found);
+    return found;
+  }
+}
