@@ -91,18 +91,18 @@ The question is not "how many records can be matched", but "how many can be matc
 
 ### Four methods on the same data
 
-They are defined here, before any result is known, so nobody can tune a method to lose.
+They are defined here, before any result is known, so nobody can tune a method to lose. In every method an invoice is used once. If several records fit it equally well, the earliest one (by invoice date, then reference) gets it.
 
 | Method | It matches a record when |
 |---|---|
 | Exact | The supplier, the number as text, net and VAT are all equal |
 | Normalized | The supplier and the tidied number are equal, and the amounts agree within Rs 1.00 |
-| Broad heuristic | Among the supplier's free invoices, the best score is at least 0.6. The score is 60% similar number (one minus edit distance divided by length, on tidied text) and 40% close net amount (one minus the relative difference). Best scores are taken first |
+| Broad heuristic | Among the supplier's free invoices, the best score is at least 0.6. The score is 60% similar number (one minus the edit distance divided by the length of the longer text, both tidied) and 40% close net amount (one minus the difference divided by the larger amount). Best scores are taken first |
 | VatMatch's rules | The rules in [design.md](design.md#matching-rules-r6-to-r9). Everything doubtful goes to a person |
 
 ### Made-up months with known answers
 
-A generator makes each month from a seed, so the same seed always gives the same month. It writes down the right answer for every record. It is written by the `qa-engineer` and not by the `matching-engineer` ([decision 21](decisions.md)), and it includes mistakes the rules cannot solve.
+A generator makes each month from a seed, the calendar month and the number of records, so the same input always gives the same month. Its suppliers never have a TIN from [the samples](samples/purchases.csv), because the demo shows both. It writes down the right answer for every record. It is written by the `qa-engineer` and not by the `matching-engineer` ([decision 21](decisions.md)), and it includes mistakes the rules cannot solve.
 
 Each month has 40 suppliers, and one kind of case for each record:
 
@@ -136,7 +136,7 @@ On top of that: one record in five is off by up to 60 cents, 3% of supplier invo
 | Results for each case | How often each case above got each result |
 | Always true | One result each, no invoice used twice, the same answer in any order, and approving half changes nothing else |
 
-A low number of mistakes means little on a small sample. If no mistake is seen in *n* matches, the real rate can still be up to about 3 divided by *n*. The final evaluation therefore uses 64 months of 5,000 records, 16 for each column of the table above, about 320,000 records in all. It prints that upper limit next to the result.
+A low number of mistakes means little on a small sample. If no mistake is seen in *n* matches, the real rate can still be up to about 3 divided by *n*. The final evaluation therefore uses 64 months of 5,000 records, 16 for each column of the table above, about 320,000 records in all. Q1 and Q2 are decided on all 64 months together, and every column is printed too, because the messy ones will be worse. Next to the measured rate of wrong matches stands the highest real rate that would still fit it (the exact 95% limit for the number of mistakes that were seen).
 
 **Fair play.** Seeds 1 to 100 are for building and tuning. Seeds 9001 to 9064 are for the final numbers. Nobody runs them before the reviewer has passed the rules and the evaluation at the end of VM-25. The results are then the last commit of that task, and it changes nothing else. From then on the rules are frozen. If Q1 or Q2 is missed, Gayashan hears it the same day and decides: change the rules and use new seeds, or publish the number as it is. If they change after that, the final run uses new seeds, and the log says why. Repeating the final run is always allowed, because it has to give the same counts.
 
@@ -151,7 +151,7 @@ mvnw verify -Pevaluate -Dfinal the full evaluation on the final seeds, written t
 
 The result files name the commit, the seeds, the Java version and the computer. The README quotes only these files.
 
-The small evaluation notices when a change breaks the rules. It fails above 3 wrong matches in 1,000 or below 95% recall. These limits are wider than Q1 and Q2, because a few thousand records vary too much by chance. Only the full evaluation decides about Q1 and Q2.
+The small evaluation notices when a change breaks the rules. It fails above 3 wrong matches in 1,000 or below 95% recall, counted over its 8 months together. These limits are wider than Q1 and Q2, because a few thousand records vary too much by chance. Only the full evaluation decides about Q1 and Q2.
 
 ## Approving at the same time
 

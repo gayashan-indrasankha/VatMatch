@@ -113,7 +113,7 @@ Each person has only one of these roles, so nobody approves records they uploade
 
 | No. | What | Target |
 |---|---|---|
-| Q1 | Wrong matches | At most 1 in every 1,000 automatic matches, on test data with known answers |
+| Q1 | Wrong matches | At most 1 in every 1,000 automatic matches, on made-up months of 5,000 records with known answers |
 | Q2 | Missed matches | At least 97% of the true matches are found, on the same data. Records whose number no longer shows which invoice is meant are not counted, because R8 leaves them to a person. They are reported separately |
 | Q3 | Speed on the development PC | 5,000 supplier files imported and matched in under 15 seconds, and 5,000 records approved in under 2 seconds |
 | Q4 | Tests | Every requirement above has at least one automatic test, and these tests run on every push |

@@ -150,7 +150,7 @@ The whole matcher, from records and invoices to one result with a reason for eac
   - For 1,000 made-up small months, any order gives the same answer and no invoice is used twice
   - An unclear record names the first 20 invoices it could be and counts all of them, and the invoices that are not in the records are worked out from all of them
   - PIT finds at least 85% of its changes
-  - 5,000 records of one supplier with one amount take less than 1 second
+  - 5,000 records of one supplier with one amount end within 5 seconds in the test, which leaves room for a slow CI computer. The real target is measured in VM-30
 
 ## VM-08 Keep a history of who did what
 
@@ -306,7 +306,8 @@ A generator that turns a seed into purchase records, supplier documents and the 
 - **Tests that must exist and pass:** `SampleMonthTest`
 - **Checked with:** `mvnw -B -ntp test`
 - **Accepted when:**
-  - The same seed gives the same files, byte for byte
+  - The same seed, calendar month and number of records give the same files, byte for byte
+  - Its suppliers never have a TIN from docs/samples, because the demo shows both
   - Every case in the table appears at its rate, within what chance allows
   - It does not use the matching package, and its XML passes the official UBL 2.1 schema
 
@@ -405,7 +406,7 @@ A small evaluation in every build, and the full one with a report.
 - **Accepted when:**
   - All four methods follow their definitions, and see exactly the same data
   - A second full run gives the same counts
-  - The report shows the upper limit for wrong matches, and every case separately
+  - The report decides Q1 and Q2 on all months together. It also shows each column, each case, and the 95% limit for wrong matches
   - The final seeds are run after the reviewer has passed the code, and the commit with their results changes nothing else
 
 ## VM-26 Add the public demo
