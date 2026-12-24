@@ -49,18 +49,28 @@ class HistoryIT extends DatabaseTestBase {
     SecurityContextHolder.getContext().setAuthentication(authentication);
   }
 
+  private static HistoryDetails marker(String marker) {
+    return marker(marker, null);
+  }
+
+  /** The record reference is free text in the details, so it can carry a name for the test. */
+  private static HistoryDetails marker(String marker, Integer records) {
+    return new HistoryDetails(
+        null, null, null, null, null, null, null, null, null, null, null, null, marker, null, null,
+        null, records, null, null, null, null);
+  }
+
   private long count(String marker) {
     return jdbc.queryForObject(
-        "SELECT count(*) FROM audit_event WHERE details->>'marker' = ?", Long.class, marker);
+        "SELECT count(*) FROM audit_event WHERE details->>'recordRef' = ?", Long.class, marker);
   }
 
   @Test
   void savesTheEventWithTheChangeAndKeepsBothOrNeither() {
     actAs("preparer");
-    transaction.executeWithoutResult(
-        s -> history.record(Action.DEMO_RESET, Map.of("marker", "committed")));
+    transaction.executeWithoutResult(s -> history.record(Action.DEMO_RESET, marker("committed")));
     transaction.executeWithoutResult(s -> {
-      history.record(Action.DEMO_RESET, Map.of("marker", "rolled-back"));
+      history.record(Action.DEMO_RESET, marker("rolled-back"));
       s.setRollbackOnly();
     });
 
@@ -72,7 +82,7 @@ class HistoryIT extends DatabaseTestBase {
   void refusesToSaveAnEventWithoutTheTransactionOfItsChange() {
     actAs("preparer");
 
-    assertThatThrownBy(() -> history.record(Action.DEMO_RESET, Map.of("marker", "no-tx")))
+    assertThatThrownBy(() -> history.record(Action.DEMO_RESET, marker("no-tx")))
         .isInstanceOf(org.springframework.transaction.IllegalTransactionStateException.class);
     assertThat(count("no-tx")).isZero();
   }
@@ -81,7 +91,7 @@ class HistoryIT extends DatabaseTestBase {
   void keepsTheEventOfARefusalWhenTheRefusedTransactionIsUndone() {
     actAs("approver");
     transaction.executeWithoutResult(s -> {
-      history.recordRefusal(Action.APPROVAL_REFUSED, Map.of("marker", "refusal"));
+      history.recordRefusal(Action.APPROVAL_REFUSED, marker("refusal"));
       s.setRollbackOnly();
     });
 
@@ -181,8 +191,7 @@ class HistoryIT extends DatabaseTestBase {
     actAs("preparer");
     for (int i = 1; i <= 3; i++) {
       int n = i;
-      transaction.executeWithoutResult(
-          s -> history.record(Action.APPROVED, Map.of("marker", "page", "records", n)));
+      transaction.executeWithoutResult(s -> history.record(Action.APPROVED, marker("page", n)));
     }
     MockHttpSession approver = signIn("approver", APPROVER_PASSWORD);
 

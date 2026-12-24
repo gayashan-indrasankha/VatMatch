@@ -1,12 +1,11 @@
 package lk.vatmatch.security;
 
 import jakarta.servlet.http.HttpServletRequest;
-import java.util.LinkedHashMap;
-import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import lk.vatmatch.history.Action;
 import lk.vatmatch.history.History;
+import lk.vatmatch.history.HistoryDetails;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
@@ -33,9 +32,8 @@ class RefusalHistory {
       return;
     }
     String path = request.getRequestURI();
-    Map<String, Object> details = new LinkedHashMap<>();
-    details.put("code", "WRONG_ROLE");
     Action action;
+    String month = null;
     if (path.equals("/api/approvals")) {
       action = Action.APPROVAL_REFUSED;
     } else if (path.equals("/api/supplier-documents")) {
@@ -46,10 +44,10 @@ class RefusalHistory {
         return;
       }
       action = Action.IMPORT_REFUSED;
-      details.put("month", purchases.group(1));
+      month = purchases.group(1);
     }
     try {
-      history.recordRefusal(action, details);
+      history.recordRefusal(action, HistoryDetails.refusal("WRONG_ROLE", month));
     } catch (RuntimeException e) {
       // The answer is still 403. A lost event is logged and must not turn it into a 500.
       log.error("The history event of a refused request could not be saved", e);

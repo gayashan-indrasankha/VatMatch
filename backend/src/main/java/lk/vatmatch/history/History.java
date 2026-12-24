@@ -1,6 +1,5 @@
 package lk.vatmatch.history;
 
-import java.util.Map;
 import lk.vatmatch.common.SignedIn;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
@@ -30,7 +29,7 @@ public class History {
    * refuses to run without one, because an event that outlives its change would be a lie.
    */
   @Transactional(propagation = Propagation.MANDATORY)
-  public void record(Action action, Map<String, Object> details) {
+  public void record(Action action, HistoryDetails details) {
     insert(action, details);
   }
 
@@ -39,11 +38,11 @@ public class History {
    * own, which commits whatever happens to the caller's transaction.
    */
   @Transactional(propagation = Propagation.REQUIRES_NEW)
-  public void recordRefusal(Action action, Map<String, Object> details) {
+  public void recordRefusal(Action action, HistoryDetails details) {
     insert(action, details);
   }
 
-  private void insert(Action action, Map<String, Object> details) {
+  private void insert(Action action, HistoryDetails details) {
     jdbc.update(
         "INSERT INTO audit_event (actor, action, details) VALUES (?, ?, ?::jsonb)",
         signedIn.require().username(),

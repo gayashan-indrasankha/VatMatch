@@ -1,7 +1,6 @@
 package lk.vatmatch.history;
 
 import java.time.OffsetDateTime;
-import java.util.Map;
 
 /** The schema HistoryEvent of docs/api.yaml. */
 public record HistoryEvent(
@@ -10,4 +9,4 @@ public record HistoryEvent(
     String actor,
     Action action,
     String summary,
-    Map<String, Object> details) {}
+    HistoryDetails details) {}
