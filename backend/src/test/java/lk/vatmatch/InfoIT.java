@@ -29,7 +29,6 @@ class InfoIT extends DatabaseTestBase {
   }
 
   @Test
-  @Tag("T13")
   void refusesAPathThatHasNoRuleWithoutSigningIn() throws Exception {
     mvc.perform(get("/api/records")).andExpect(status().isForbidden());
   }
