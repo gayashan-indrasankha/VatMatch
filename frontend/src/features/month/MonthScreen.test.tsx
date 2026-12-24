@@ -79,7 +79,7 @@ describe('MonthScreen', () => {
     expect(kind(/^both 97$/)).toBe(base + 'result=AMOUNT_DIFFERS&approved=false&difference=BOTH');
     expect(kind(/Approved, changed later: 0/)).toBe(base + 'approved=true');
     expect(kind(/Not in your records: 38 invoices/)).toBe('/unrecorded');
-    expect(kind(/Credit notes waiting: 2/)).toBe('/unrecorded');
+    expect(kind(/Credit notes waiting: 2/)).toBe('/unrecorded#credit-notes');
     expect(kind(/october.csv/)).toBe('/imports');
   });
 
@@ -102,6 +102,32 @@ describe('MonthScreen', () => {
     link.focus();
     await user.keyboard('{Enter}');
     expect(router.state.location.pathname).toBe('/months/2026-10/records');
+  });
+
+  it('[R2] gives a preparer links that open the upload dialogs of this month, and an approver none', async () => {
+    serve(() => HttpResponse.json(overview));
+    const user = userEvent.setup();
+    const router = renderApp('/months/2026-10');
+    await user.click(await screen.findByRole('link', { name: 'Upload purchase records' }));
+    expect(router.state.location.pathname).toBe('/imports');
+    const dialog = await screen.findByRole('dialog', { name: 'Upload purchase records' });
+    expect(within(dialog).getByLabelText(/Month of these records/)).toHaveValue('2026-10');
+  });
+
+  it('[R2] opens the dialog of the supplier invoices from its link', async () => {
+    serve(() => HttpResponse.json(overview));
+    const user = userEvent.setup();
+    renderApp('/months/2026-10');
+    await user.click(await screen.findByRole('link', { name: 'Upload supplier invoices' }));
+    expect(await screen.findByRole('dialog', { name: 'Upload supplier invoices' })).toBeVisible();
+  });
+
+  it('[R2] shows an approver no upload links', async () => {
+    serve(() => HttpResponse.json(overview));
+    server.use(http.get('/api/me', () => HttpResponse.json({ username: 'kamala', displayName: 'Kamala', role: 'APPROVER' })));
+    renderApp('/months/2026-10');
+    await screen.findByText('List from run 17');
+    expect(screen.queryByRole('link', { name: /Upload/ })).toBeNull();
   });
 
   it('shows a loading state', async () => {

@@ -16,6 +16,21 @@ export function formatCents(cents: number): string {
 
 export const formatMoney = (amount: string) => formatCents(toCents(amount));
 
+/** A whole number with thousands separators, as `4,412`. */
+export const formatCount = (n: number) => n.toLocaleString('en-US');
+
+const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/** "2026-10-05" as "5 Oct 2026". Anything else is shown as it came. */
+export function formatDate(date: string): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(date);
+  const name = match ? MONTH_NAMES[Number(match[2]) - 1] : undefined;
+  return match && name ? `${Number(match[3])} ${name} ${match[1]}` : date;
+}
+
+/** "1 file" or "3 files". */
+export const plural = (n: number, one: string, many: string) => `${formatCount(n)} ${n === 1 ? one : many}`;
+
 const MONTH = /^(20\d{2})-(0[1-9]|1[0-2])$/;
 
 /** Whether text fits the Month pattern of the contract. */

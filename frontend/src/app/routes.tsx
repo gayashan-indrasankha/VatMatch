@@ -1,6 +1,8 @@
 import { Navigate, type RouteObject, useParams } from 'react-router';
+import { ImportsScreen } from '../features/imports/ImportsScreen';
 import { Home } from '../features/month/Home';
 import { MonthScreen } from '../features/month/MonthScreen';
+import { NotInYourRecordsScreen } from '../features/unrecorded/NotInYourRecordsScreen';
 import { RecordsScreen } from '../features/records/RecordsScreen';
 import { SignInScreen } from '../features/sign-in/SignInScreen';
 import { Placeholder } from '../ui/Placeholder';
@@ -22,8 +24,8 @@ export const routes: RouteObject[] = [
       { path: '/months/:month/records', element: <RecordsScreen /> },
       { path: '/months/:month/records/:id', element: <ForMonth name="Record" /> },
       { path: '/months/:month/suppliers', element: <ForMonth name="Suppliers" /> },
-      { path: '/unrecorded', element: <Placeholder title="Not in your records" /> },
-      { path: '/imports', element: <Placeholder title="Imports" /> },
+      { path: '/unrecorded', element: <NotInYourRecordsScreen /> },
+      { path: '/imports', element: <ImportsScreen /> },
       { path: '/history', element: <Placeholder title="History" /> },
       { path: '*', element: <Navigate to="/" replace /> },
     ],
