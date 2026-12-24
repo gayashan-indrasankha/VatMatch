@@ -22,16 +22,16 @@ One bad file rejects only that file. A damaged zip or a limit of the whole uploa
 
 ## Walk through the code
 
-1. `SupplierDocumentReader.java:43` wraps the upload in a counting stream. It stops at 20 MB, whatever the zip says about itself.
-2. `SupplierDocumentReader.java:49` looks at the first four bytes. A zip is a zip because of `PK`, not because of its name.
-3. `SupplierDocumentReader.java:69` and `:78` count the files and the unzipped bytes while reading. `readEntry` (line 101) keeps at most 1 MB of an entry, and counts the rest, so a 200 MB entry is noticed but never held in memory.
-4. `XmlParsers.java:29` and `:33` are the two settings that matter most: no DOCTYPE at all, and a depth limit. It is the only class that makes a parser.
+1. `SupplierDocumentReader.java:46` reads the upload through a counting stream. It stops at 20 MB, whatever the zip says about itself.
+2. `SupplierDocumentReader.java:48` looks at the first four bytes. A zip is a zip because of `PK`, not because of its name.
+3. `SupplierDocumentReader.java:72` and `:79` count the files and the unzipped bytes while reading, folders included, because unpacking a folder costs the same. `readEntry` (line 118) keeps at most 1 MB of an entry, and counts the rest, so a 200 MB entry is noticed but never held in memory. Line 93 compares the entries that were read with the number that the end of the zip declares. `ZipInputStream` stops without complaint at bytes that are not an entry, so a cut zip would otherwise lose files silently.
+4. `XmlParsers.java:34` and `:38` are the two settings that matter most: no DOCTYPE at all, and a depth limit. It is the only class that makes a parser, a new one for each file, from `newDefaultInstance()` so that a library on the class path cannot replace the JDK parser.
 5. `DocumentContract.java:117` finds a field by walking one child at a time. `ID` is also inside the invoice lines, so searching for the name would find the wrong one.
-6. `SupplierDocumentReader.java:183` compares files of one upload, so two files that disagree are both rejected whatever their order in the zip.
+6. `SupplierDocumentReader.java:192` compares files of one upload, so two files that disagree are both rejected whatever their order in the zip.
 
 ## What could go wrong
 
-A beginner turns on `FEATURE_SECURE_PROCESSING` and thinks it is done. It limits some things, but it does not refuse a DOCTYPE. Another mistake is to trust `entry.getSize()` from the zip, which the file's author wrote. `XmlAttackTest` has the attacks with a local web server that must receive no request, and `ZipAttackTest` has a 100 KB zip that unpacks to 101 MB. A third mistake is to make a second parser somewhere else with the default settings. `onlyXmlParsersMakesParsers` fails then.
+A beginner turns on `FEATURE_SECURE_PROCESSING` and thinks it is done. It limits some things, but it does not refuse a DOCTYPE. Another mistake is to trust `entry.getSize()` from the zip, which the file's author wrote. `XmlAttackTest` has the attacks with a local web server that must receive no request, and `ZipAttackTest` has a 100 KB zip that unpacks to 101 MB. `noClassOfImportsUsesTheFileSystem` fails if any class in `imports` uses `Files`, `Path` or `File`, which is how "nothing is written under an uploaded name" is enforced. A third mistake is to make a second parser somewhere else with the default settings. `onlyXmlParsersMakesParsers` fails then.
 
 ## What was not chosen
 
