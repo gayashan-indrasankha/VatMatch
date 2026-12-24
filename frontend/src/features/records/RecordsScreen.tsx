@@ -60,7 +60,7 @@ function Row({ row, month }: { row: RecordRow; month: string }) {
   const outcome = row.approved ? 'APPROVED' : row.result;
   return (
     <tr className="border-t border-slate-200 align-top">
-      <th scope="row" className="py-1.5 pr-2 text-left font-medium">
+      <th scope="row" className="py-1.5 pr-2 text-left font-medium whitespace-nowrap">
         <Link to={`/months/${month}/records/${row.id}`} className={link}>{row.recordRef}</Link>
       </th>
       <td className="px-2">{row.supplierName}</td>

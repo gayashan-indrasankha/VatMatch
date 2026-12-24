@@ -18,14 +18,16 @@ const count = (n: number) => n.toLocaleString('en-US');
 function Row({ label, to, records, vat, note }: { label: React.ReactNode; to: string; records: number; vat: string; note?: React.ReactNode }) {
   return (
     <tr className="border-t border-slate-200">
-      <th scope="row" className="py-1.5 pr-3 text-left font-normal">{label}</th>
-      <td className="px-3 text-right tabular-nums">
+      <th scope="row" className="py-1.5 pr-3 text-left font-normal">
+        {label}
+        {note ? <span className="mt-0.5 block text-sm text-slate-700">{note}</span> : null}
+      </th>
+      <td className="px-2 text-right tabular-nums">
         <Link to={to} className={link}>
           {count(records)} <span className="sr-only">records</span>
         </Link>
       </td>
-      <td className="px-3"><Money amount={vat} /></td>
-      <td className="pl-3 text-sm text-slate-700">{note}</td>
+      <td className="pl-2"><Money amount={vat} /></td>
     </tr>
   );
 }
@@ -33,14 +35,13 @@ function Row({ label, to, records, vat, note }: { label: React.ReactNode; to: st
 function Table({ caption, vatHeading, children }: { caption: string; vatHeading: string; children: React.ReactNode }) {
   return (
     <div className="overflow-x-auto">
-      <table className="w-full min-w-96 text-sm">
+      <table className="w-full text-sm">
         <caption className="pb-1 text-left text-base font-semibold">{caption}</caption>
         <thead className="text-left text-slate-700">
           <tr>
             <th scope="col" className="py-1 font-medium"><span className="sr-only">Group</span></th>
-            <th scope="col" className="px-3 text-right font-medium">Records</th>
-            <th scope="col" className="px-3 text-right font-medium">{vatHeading}</th>
-            <th scope="col" className="pl-3 font-medium"><span className="sr-only">Detail</span></th>
+            <th scope="col" className="px-2 text-right font-medium">Records</th>
+            <th scope="col" className="pl-2 text-right font-medium">{vatHeading}</th>
           </tr>
         </thead>
         <tbody>{children}</tbody>
