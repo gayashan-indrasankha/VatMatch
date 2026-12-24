@@ -67,10 +67,10 @@ These need Gayashan, because they need an account, a password or a decision.
 1. **Get the plan.** In PowerShell, in `D:\VatMatch`:
 
    ```powershell
-   git fetch origin
+   git fetch --prune origin
    git switch main
    git reset --keep origin/main
-   git switch --no-track -c docs/VM-01-add-the-development-plan origin/zinema/project-thread-5jb9to
+   git switch docs/VM-01-add-the-development-plan
    node scripts/preflight.mjs --setup
    ```
 

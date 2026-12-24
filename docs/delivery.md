@@ -16,7 +16,7 @@ Draft 2, 24 December 2026. The first half says how work reaches GitHub. The seco
 
 Three limits of the platform, stated openly instead of worked around:
 
-- **Sessions of Claude on the web** reach GitHub through the Claude GitHub App. GitHub shows that app's badge on pull requests and comments made there, and nothing can switch it off. Such a session may push a branch with the right author. It never opens, comments on or merges a pull request.
+- **Sessions of Claude on the web** reach GitHub through the Claude GitHub App. GitHub shows that app's badge on pull requests and comments made there, and nothing can switch it off. Such a session may push a branch with the right author and a name that follows the rule below, not the name it was given. It never opens, comments on or merges a pull request.
 - **A merge on GitHub** gets GitHub itself as its technical committer, as for everyone who uses the merge button. The author is Gayashan, and that is what the pages show.
 - **Commits show an email address.** Once the repository is public, anyone can read it. To hide it, switch Git to GitHub's no-reply address before Day 1. The first commit keeps the old one.
 

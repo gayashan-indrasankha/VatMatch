@@ -32,8 +32,8 @@ defend every core part in an interview, so the learning notes are part of the wo
       "reviewer", and the pull request. Before you merge this first one, show me
       its link and who GitHub names as author and committer, and wait until I
       have looked.
-   d. Merge it, delete the branch "zinema/project-thread-5jb9to" on GitHub, and
-      record gate G0 with my decisions, the usage numbers and the Azure regions.
+   d. Merge it, and record gate G0 with my decisions, the usage numbers and the
+      Azure regions.
 3. Then work through docs/plan/tasks.json. "node scripts/task.mjs" shows what can
    start. Give each task to the agent it names, in the background and in its own
    worktree. At most two engineers and one reviewer run at the same time, and only
