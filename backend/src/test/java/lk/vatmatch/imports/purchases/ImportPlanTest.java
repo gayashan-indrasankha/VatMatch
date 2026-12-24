@@ -172,13 +172,53 @@ class ImportPlanTest {
 
   @Test
   void rowsWithNoGoodOnesChangeNothingInTheMonth() {
-    var existing = List.of(saved("A", OCT, false, "10.00"));
+    var existing = List.of(saved("B", OCT, false, "10.00"));
 
+    // The bad row has a reference that is not saved, so only the "no good row" rule keeps B.
     var plan =
-        ImportPlan.of(OCT, file(line("A", "999100001", "S", "05/10/2026", "10.00")), existing);
+        ImportPlan.of(OCT, file(line("X", "999100001", "S", "05/10/2026", "10.00")), existing);
 
     assertThat(plan.rejected()).hasSize(1);
+    assertThat(plan.removals()).isEmpty();
     assertThat(plan.changesNothing()).isTrue();
+  }
+
+  @Test
+  void theFileOfAnotherMonthChangesNothingInThisMonth() {
+    var existing =
+        List.of(
+            saved("A", YearMonth.of(2026, 10), false, "10.00"),
+            saved("N1", YearMonth.of(2026, 11), false, "10.00"));
+
+    var plan = ImportPlan.of(YearMonth.of(2026, 11), file(row("A", "10.00")), existing);
+
+    assertThat(plan.rejected()).hasSize(1);
+    assertThat(plan.removals()).isEmpty();
+  }
+
+  @Test
+  void aFileWhoseOnlyRowChangesAnApprovedRecordRemovesNothing() {
+    var existing = List.of(saved("A", OCT, true, "10.00"), saved("B", OCT, false, "10.00"));
+
+    var plan = ImportPlan.of(OCT, file(row("A", "99.00")), existing);
+
+    assertThat(plan.rejected()).hasSize(1);
+    assertThat(plan.removals()).isEmpty();
+  }
+
+  @Test
+  void aRowRejectedForBadQuotesOrLengthKeepsItsSavedRecord() {
+    var existing = List.of(saved("A", OCT, false, "10.00"), saved("B", OCT, false, "10.00"));
+    var file =
+        file(
+            "A,999100001,\"Sample\"x,INV-A,2026-10-05,10.00,1.00",
+            "B,999100001," + "x".repeat(3_000),
+            row("C", "1.00"));
+
+    var plan = ImportPlan.of(OCT, file, existing);
+
+    assertThat(plan.rejected()).hasSize(2);
+    assertThat(plan.removals()).isEmpty();
   }
 
   @Test

@@ -86,8 +86,11 @@ public record ImportPlan(
     file.problems().forEach(p -> rejectedRefs.add(p.recordRef()));
     rejected.forEach(p -> rejectedRefs.add(p.recordRef()));
 
-    // Rows that were all bad (for example dates rewritten by a spreadsheet) change nothing.
-    boolean nothingGood = file.rowCount() > 0 && file.rows().isEmpty();
+    // A good row is one that is added, changed or repeated. If there are rows and none is good (for
+    // example dates rewritten by a spreadsheet, or the file of another month), the month stays as
+    // it is.
+    boolean nothingGood =
+        file.rowCount() > 0 && added.isEmpty() && changed.isEmpty() && repeated == 0;
     var removals = new ArrayList<String>();
     if (!nothingGood) {
       existing.stream()

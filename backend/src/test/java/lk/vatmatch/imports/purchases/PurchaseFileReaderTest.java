@@ -267,6 +267,74 @@ class PurchaseFileReaderTest {
   }
 
   @Test
+  void aRejectedRowStillSaysWhichRecordRefItHad() {
+    var file =
+        read(
+            "PV-1,999100001,\"Sample\"x,INV-1,2026-10-05,10.00,1.80\n"
+                + "PV-2,999100001,"
+                + "x".repeat(5_000));
+
+    assertThat(file.problems()).extracting(RowProblem::recordRef).containsExactly("PV-1", "PV-2");
+  }
+
+  @Test
+  void refusesALongQuotedCellThatRunsOverSeveralLines() {
+    var text =
+        "PV-1,999100001,\""
+            + "x".repeat(3_000)
+            + "\n"
+            + GOOD.replace("PV-1", "PV-7")
+            + "\n"
+            + "y".repeat(3_000)
+            + "\",INV,2026-10-05,1.00,1.00";
+
+    assertThatThrownBy(() -> read(text))
+        .isInstanceOfSatisfying(FileRefusedException.class, e -> assertThat(e.line()).isEqualTo(2));
+  }
+
+  @Test
+  void aQuoteInsideAValueRejectsOnlyThatRow() {
+    var file =
+        read(
+            "PV-1,999100001,Sam\"s Ltd,INV-1,2026-10-05,10.00,1.80\n"
+                + GOOD.replace("PV-1", "PV-2"));
+
+    assertThat(file.rows()).extracting(PurchaseRow::recordRef).containsExactly("PV-2");
+    assertThat(file.problems()).hasSize(1);
+    assertThat(file.problems().get(0).problem())
+        .isEqualTo("A quote may only stand around a whole value");
+    assertThat(file.problems().get(0).recordRef()).isEqualTo("PV-1");
+  }
+
+  @Test
+  void aControlCharacterRejectsOnlyThatRow() {
+    var file = read(with(2, "Sample\u0000Ltd") + "\n" + GOOD.replace("PV-1", "PV-2"));
+
+    assertThat(file.rows()).extracting(PurchaseRow::recordRef).containsExactly("PV-2");
+    assertThat(file.problems().get(0).problem()).contains("control character");
+  }
+
+  @Test
+  void aTabIsASpace() {
+    var file = read("\tPV-1\t,999100001,Sample Ltd,INV-1,2026-10-05,10.00,1.80");
+
+    assertThat(file.problems()).isEmpty();
+    assertThat(file.rows().get(0).recordRef()).isEqualTo("PV-1");
+  }
+
+  @org.junit.jupiter.params.ParameterizedTest(name = "bad byte after {0} is named on line 3")
+  @org.junit.jupiter.params.provider.ValueSource(strings = {"\n", "\r", "\r\n"})
+  void namesTheLineOfABadByteAtTheStartOfALine(String lineBreak) {
+    byte[] start = (HEADER + GOOD + lineBreak).getBytes(StandardCharsets.UTF_8);
+    byte[] all = java.util.Arrays.copyOf(start, start.length + 2);
+    all[start.length] = (byte) 0xE9;
+    all[start.length + 1] = 'x';
+
+    assertThatThrownBy(() -> reader.read(new ByteArrayInputStream(all)))
+        .isInstanceOfSatisfying(FileRefusedException.class, e -> assertThat(e.line()).isEqualTo(3));
+  }
+
+  @Test
   void aFileWithOnlyTheHeaderHasNoRows() {
     var file = reader.read(HEADER);
 
