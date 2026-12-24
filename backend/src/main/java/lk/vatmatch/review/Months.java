@@ -45,6 +45,31 @@ final class Months {
     return Integer.parseInt(text);
   }
 
+  /** The page of a list, counted from 0. */
+  static int page(String text) {
+    return number(text, 0);
+  }
+
+  /** The size of a page, 1 to 200, as docs/api.yaml says. */
+  static int size(String text) {
+    int size = number(text, 50);
+    if (size < 1 || size > 200) {
+      throw bad();
+    }
+    return size;
+  }
+
+  /** true or false from the request. A missing parameter is no filter, an empty one is refused. */
+  static Boolean flag(String text) {
+    if (text == null) {
+      return null;
+    }
+    if (text.equals("true") || text.equals("false")) {
+      return Boolean.valueOf(text);
+    }
+    throw bad();
+  }
+
   static String search(String search) {
     // PostgreSQL text cannot hold a NUL character, so it would end as a 500 and not as a refusal.
     if (search != null && (search.length() > 40 || search.indexOf('\u0000') >= 0)) {

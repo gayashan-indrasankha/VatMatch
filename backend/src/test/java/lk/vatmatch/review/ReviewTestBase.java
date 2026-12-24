@@ -76,4 +76,18 @@ abstract class ReviewTestBase extends DatabaseTestBase {
   protected JsonNode records(String query) throws Exception {
     return read(asPreparer("/api/months/2026-10/records" + query));
   }
+
+  /** Another connection, outside the application's pool, that commits at once. */
+  protected void otherConnection(String sql) {
+    try (var connection =
+        java.sql.DriverManager.getConnection(
+            POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword())) {
+      connection.setAutoCommit(true);
+      new JdbcTemplate(
+              new org.springframework.jdbc.datasource.SingleConnectionDataSource(connection, true))
+          .update(sql);
+    } catch (java.sql.SQLException e) {
+      throw new IllegalStateException(e);
+    }
+  }
 }

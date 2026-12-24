@@ -1,7 +1,11 @@
 package lk.vatmatch.review;
 
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.math.BigDecimal;
 import java.sql.Date;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
@@ -36,7 +40,7 @@ class RecordController {
           "invoiceDate", "p.invoice_date, p.record_ref COLLATE \"C\"",
           "-invoiceDate", "p.invoice_date DESC, p.record_ref COLLATE \"C\"");
 
-  private static final String FROM =
+  static final String FROM =
       " FROM purchase p JOIN supplier s ON s.tin = p.supplier_tin"
           + " JOIN match_result m ON m.purchase_id = p.id"
           + " LEFT JOIN supplier_invoice i ON i.id = m.invoice_id"
@@ -68,6 +72,57 @@ class RecordController {
 
   /** A WHERE clause made of fixed pieces, and the values that go with its question marks. */
   private record Where(String sql, List<Object> values) {}
+
+  /** The columns of one row of the table, and of the Record screen. */
+  static final String ROW_COLUMNS =
+      "p.id, p.record_ref, p.supplier_tin, s.name AS supplier_name, p.invoice_number,"
+          + " p.invoice_date, p.net, p.vat, m.result, m.reason, m.differs, m.net_left,"
+          + " m.vat_left, i.number AS matched_number, i.net AS invoice_net,"
+          + " i.vat AS invoice_vat, ai.vat AS approved_vat,"
+          + " ai.purchase_id IS NOT NULL AS approved, m.changed_in_run,"
+          + " (SELECT p2.record_ref FROM match_result m2 JOIN purchase p2"
+          + "   ON p2.id = m2.purchase_id WHERE m2.invoice_id = m.invoice_id"
+          + "   AND m2.result = 'MATCHED' AND m2.purchase_id <> p.id LIMIT 1) AS other_record,"
+          + " (SELECT n.decision FROM review_note n WHERE n.record_ref = p.record_ref"
+          + "   ORDER BY n.id DESC LIMIT 1) AS latest_decision";
+
+  static Row row(ResultSet rs, int rowNumber) throws SQLException {
+    String reason = rs.getString("reason");
+    String differs = rs.getString("differs");
+    BigDecimal net = rs.getBigDecimal("net");
+    BigDecimal vat = rs.getBigDecimal("vat");
+    String matched = rs.getString("matched_number");
+    Messages.Invoice invoice =
+        matched == null
+            ? null
+            : new Messages.Invoice(
+                matched,
+                rs.getBigDecimal("net_left"),
+                rs.getBigDecimal("vat_left"),
+                rs.getBigDecimal("invoice_net"),
+                rs.getBigDecimal("invoice_vat"));
+    String latest = rs.getString("latest_decision");
+    boolean isMatched = "MATCHED".equals(rs.getString("result"));
+    BigDecimal saved = rs.getBigDecimal("approved_vat");
+    return new Row(
+        rs.getLong("id"),
+        rs.getString("record_ref"),
+        rs.getString("supplier_tin"),
+        rs.getString("supplier_name"),
+        rs.getString("invoice_number"),
+        rs.getObject("invoice_date", LocalDate.class),
+        Amounts.text(net),
+        Amounts.text(vat),
+        isMatched ? Amounts.text(saved != null ? saved : rs.getBigDecimal("vat_left")) : null,
+        Result.valueOf(rs.getString("result")),
+        Reason.valueOf(reason),
+        differs == null ? null : Difference.valueOf(differs),
+        Messages.of(reason, differs, net, vat, invoice, rs.getString("other_record")),
+        matched,
+        rs.getBoolean("approved"),
+        rs.getInt("changed_in_run"),
+        latest == null ? null : Decision.valueOf(latest));
+  }
 
   private final JdbcTemplate jdbc;
 
@@ -118,12 +173,19 @@ class RecordController {
       @PathVariable String month,
       @RequestParam(required = false) List<String> result,
       @RequestParam(required = false) String difference,
-      @RequestParam(required = false) Boolean approved,
+      @Parameter(schema = @Schema(type = "boolean")) @RequestParam(required = false)
+          String approved,
       @RequestParam(required = false) String supplier,
       @RequestParam(required = false) String search,
       @RequestParam(required = false) String sort,
-      @RequestParam(name = "page", required = false) String pageNumber,
-      @RequestParam(name = "size", required = false) String pageSize) {
+      @Parameter(schema = @Schema(type = "integer", minimum = "0", defaultValue = "0"))
+          @RequestParam(name = "page", required = false)
+          String pageNumber,
+      @Parameter(
+              schema =
+                  @Schema(type = "integer", minimum = "1", maximum = "200", defaultValue = "50"))
+          @RequestParam(name = "size", required = false)
+          String pageSize) {
     LocalDate first = Months.first(month);
     // An empty value is refused, not replaced by the default, as docs/api.yaml has no empty value.
     String order = ORDER.get(sort == null ? "-vat" : sort);
@@ -141,7 +203,13 @@ class RecordController {
       throw Months.bad();
     }
     Where filter =
-        where(first, result, difference, approved, Months.tin(supplier), Months.search(search));
+        where(
+            first,
+            result,
+            difference,
+            Months.flag(approved),
+            Months.tin(supplier),
+            Months.search(search));
 
     int run = currentRun();
 
@@ -160,60 +228,14 @@ class RecordController {
     values.add((long) page * size);
     List<Row> items =
         jdbc.query(
-            "SELECT p.id, p.record_ref, p.supplier_tin, s.name AS supplier_name, p.invoice_number,"
-                + " p.invoice_date, p.net, p.vat, m.result, m.reason, m.differs, m.net_left,"
-                + " m.vat_left, i.number AS matched_number, i.net AS invoice_net,"
-                + " i.vat AS invoice_vat, ai.vat AS approved_vat,"
-                + " ai.purchase_id IS NOT NULL AS approved, m.changed_in_run,"
-                + " (SELECT p2.record_ref FROM match_result m2 JOIN purchase p2"
-                + "   ON p2.id = m2.purchase_id WHERE m2.invoice_id = m.invoice_id"
-                + "   AND m2.result = 'MATCHED' AND m2.purchase_id <> p.id LIMIT 1) AS other_record,"
-                + " (SELECT n.decision FROM review_note n WHERE n.record_ref = p.record_ref"
-                + "   ORDER BY n.id DESC LIMIT 1) AS latest_decision"
+            "SELECT "
+                + ROW_COLUMNS
                 + FROM
                 + filter.sql()
                 + " ORDER BY "
                 + order
                 + " LIMIT ? OFFSET ?",
-            (rs, row) -> {
-              String reason = rs.getString("reason");
-              String differs = rs.getString("differs");
-              BigDecimal net = rs.getBigDecimal("net");
-              BigDecimal vat = rs.getBigDecimal("vat");
-              String matched = rs.getString("matched_number");
-              Messages.Invoice invoice =
-                  matched == null
-                      ? null
-                      : new Messages.Invoice(
-                          matched,
-                          rs.getBigDecimal("net_left"),
-                          rs.getBigDecimal("vat_left"),
-                          rs.getBigDecimal("invoice_net"),
-                          rs.getBigDecimal("invoice_vat"));
-              String latest = rs.getString("latest_decision");
-              boolean isMatched = "MATCHED".equals(rs.getString("result"));
-              BigDecimal saved = rs.getBigDecimal("approved_vat");
-              return new Row(
-                  rs.getLong("id"),
-                  rs.getString("record_ref"),
-                  rs.getString("supplier_tin"),
-                  rs.getString("supplier_name"),
-                  rs.getString("invoice_number"),
-                  rs.getObject("invoice_date", LocalDate.class),
-                  Amounts.text(net),
-                  Amounts.text(vat),
-                  isMatched
-                      ? Amounts.text(saved != null ? saved : rs.getBigDecimal("vat_left"))
-                      : null,
-                  Result.valueOf(rs.getString("result")),
-                  Reason.valueOf(reason),
-                  differs == null ? null : Difference.valueOf(differs),
-                  Messages.of(reason, differs, net, vat, invoice, rs.getString("other_record")),
-                  matched,
-                  rs.getBoolean("approved"),
-                  rs.getInt("changed_in_run"),
-                  latest == null ? null : Decision.valueOf(latest));
-            },
+            RecordController::row,
             values.toArray());
 
     return new Page(
