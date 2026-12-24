@@ -1,6 +1,6 @@
 # VatMatch: requirements
 
-Draft 2, 24 December 2026. **Waiting for Gayashan's approval.** How it will be built is in [design.md](design.md). What changed since draft 1 is listed [at the end](#what-changed-in-draft-2).
+Draft 2, 24 December 2026. **Approved by Gayashan on 24 December 2026.** How it will be built is in [design.md](design.md). What changed since draft 1 is listed [at the end](#what-changed-in-draft-2).
 
 VatMatch is a web app that checks a company's purchase records against the VAT invoices its suppliers have reported. It explains every mismatch, and lets an approver approve the safe records in bulk.
 

@@ -1,6 +1,6 @@
 # VatMatch: decisions
 
-Each entry says what was chosen, why, and what it costs. Decisions 1 to 9 were made in draft 1. Decisions 10 to 27 are new in draft 2 and count as accepted when Gayashan approves the plan.
+Each entry says what was chosen, why, and what it costs. Decisions 1 to 9 were made in draft 1. Decisions 10 to 27 are new in draft 2. Gayashan approved them with the plan on 24 December 2026.
 
 To change one, add a new entry that names the old one, and update the document it affects in the same pull request. Never edit the reason of an accepted decision afterwards. Agents may propose a decision, but only Gayashan accepts one that changes the scope, the architecture, the cost or the release.
 

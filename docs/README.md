@@ -1,6 +1,6 @@
 # VatMatch: all documents
 
-Draft 2, 24 December 2026. **The plan waits for Gayashan's approval. No application code exists yet.**
+Draft 2, 24 December 2026. **Approved by Gayashan on 24 December 2026.** No application code exists yet.
 
 If you have half an hour, read in this order: this page, [the requirements](requirements.md), [risks and decisions](plan/risks.md), [the seven days](plan/roadmap.md).
 

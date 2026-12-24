@@ -1,6 +1,6 @@
 # VatMatch: design
 
-Draft 2, 24 December 2026. **Waiting for Gayashan's approval.** This covers everything in [requirements.md](requirements.md). Numbers such as R14 and Q1 refer to it. What changed since draft 1 is listed [at the end](#what-changed-in-draft-2).
+Draft 2, 24 December 2026. **Approved by Gayashan on 24 December 2026.** This covers everything in [requirements.md](requirements.md). Numbers such as R14 and Q1 refer to it. What changed since draft 1 is listed [at the end](#what-changed-in-draft-2).
 
 | For | Read |
 |---|---|
