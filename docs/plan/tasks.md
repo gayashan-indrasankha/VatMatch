@@ -250,7 +250,7 @@ The upload of supplier documents, and results that follow every credit note.
 
 The months, the overview, the suppliers, the records, and the ids behind Select all.
 
-- **Who and where:** backend-engineer, on `feature/VM-14-answer-the-month-and-records-screens`, in `backend/src/main/java/lk/vatmatch/review/**`, `backend/src/test/java/lk/vatmatch/review/**`
+- **Who and where:** backend-engineer, on `feature/VM-14-answer-the-month-and-records-screens`, in `backend/src/main/java/lk/vatmatch/review/**`, `backend/src/test/java/lk/vatmatch/review/**`, `backend/src/test/java/lk/vatmatch/security/ContractComparer.java`, `backend/src/test/java/lk/vatmatch/security/ContractComparerTest.java`
 - **Read first:** [api.yaml](../api.yaml), [design.md, api](../design.md#api)
 - **Tests that must exist and pass:** `OverviewIT`, `RecordSearchIT`
 - **Checked with:** `mvnw -B -ntp verify`

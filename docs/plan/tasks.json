@@ -226,7 +226,7 @@
     {
       "id": "VM-14", "title": "Answer the Month and Records screens", "kind": "feature", "epic": "Review", "day": 3,
       "agent": "backend-engineer", "size": "M", "after": ["VM-06"], "covers": ["R10", "R11", "T10"],
-      "packages": ["review"], "files": [],
+      "packages": ["review"], "files": ["backend/src/test/java/lk/vatmatch/security/ContractComparer.java", "backend/src/test/java/lk/vatmatch/security/ContractComparerTest.java"],
       "read": ["docs/api.yaml", "docs/design.md#api"],
       "deliver": "The months, the overview, the suppliers, the records, and the ids behind Select all",
       "accept": [

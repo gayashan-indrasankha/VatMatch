@@ -127,4 +127,15 @@ class ContractComparerTest {
             + SAME.substring(request + thing.length());
     assertThat(compare(server)).anyMatch(d -> d.contains("takes the fields"));
   }
+
+  @Test
+  @Tag("R17")
+  void readsAnyOfWithNullAsTheOtherAlternative() {
+    Map<String, Object> document = yaml(CONTRACT);
+    Map<String, Object> nullable =
+        yaml("anyOf: [{ $ref: '#/components/schemas/Role' }, { type: 'null' }]");
+
+    assertThat(ContractComparer.shape(document, nullable))
+        .isEqualTo(ContractComparer.shape(document, yaml("$ref: '#/components/schemas/Role'")));
+  }
 }
