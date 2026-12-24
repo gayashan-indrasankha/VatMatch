@@ -10,7 +10,7 @@ Sizes are estimates of the agents' time from start to merge, with checks, review
 |---|---|---|---|---|---|---|
 | [VM-01](#vm-01-add-the-development-plan) | Add the development plan | lead | S | 0 | - | - |
 | [VM-02](#vm-02-create-the-backend-skeleton) | Create the backend skeleton | backend-engineer | M | 1 | VM-01 | - |
-| [VM-03](#vm-03-create-the-frontend-skeleton) | Create the frontend skeleton | frontend-engineer | M | 1 | VM-01 | R20 |
+| [VM-03](#vm-03-create-the-frontend-skeleton) | Create the frontend skeleton | frontend-engineer | M | 1 | VM-01 | R19, R20 |
 | [VM-04](#vm-04-run-every-check-on-each-push) | Run every check on each push | platform-engineer | M | 1 | VM-02, VM-03 | Q4, Q7 |
 | [VM-05](#vm-05-compare-invoice-numbers-and-amounts) | Compare invoice numbers and amounts | matching-engineer | M | 1 | VM-02 | R6 |
 | [VM-06](#vm-06-add-sign-in-and-roles) | Add sign-in and roles | backend-engineer | L | 2 | VM-02 | R17, T15 |
@@ -23,15 +23,15 @@ Sizes are estimates of the agents' time from start to merge, with checks, review
 | [VM-13](#vm-13-save-supplier-documents-and-credit-notes) | Save supplier documents and credit notes | backend-engineer | M | 3 | VM-10, VM-12 | R3, R4, R5, R18 |
 | [VM-14](#vm-14-answer-the-month-and-records-screens) | Answer the Month and Records screens | backend-engineer | M | 3 | VM-06 | R10, R11, T10 |
 | [VM-15](#vm-15-answer-the-record-and-imports-screens) | Answer the Record and Imports screens | backend-engineer | M | 3 | VM-14 | R5, R7, R11, R22 |
-| [VM-16](#vm-16-upload-files-in-the-browser) | Upload files in the browser | frontend-engineer | M | 3 | VM-11 | R2, R20 |
-| [VM-17](#vm-17-show-one-record-and-the-history) | Show one record and the history | frontend-engineer | M | 3 | VM-16 | R7, R18, R22 |
+| [VM-16](#vm-16-upload-files-in-the-browser) | Upload files in the browser | frontend-engineer | M | 3 | VM-11 | R2, R5, R7, R19, R20 |
+| [VM-17](#vm-17-show-one-record-and-the-history) | Show one record and the history | frontend-engineer | M | 3 | VM-16 | R18, R22 |
 | [VM-18](#vm-18-make-test-months-with-known-answers) | Make test months with known answers | qa-engineer | M | 3 | VM-02 | Q6 |
 | [VM-19](#vm-19-put-everything-in-one-image) | Put everything in one image | platform-engineer | M | 3 | VM-04 | - |
 | [VM-20](#vm-20-approve-records-in-bulk) | Approve records in bulk | backend-engineer | L | 4 | VM-13 | R13, R14, R15 |
 | [VM-21](#vm-21-add-notes-the-supplier-list-and-late-changes) | Add notes, the supplier list and late changes | backend-engineer | M | 4 | VM-15, VM-20 | R12, R16, R21, T9 |
 | [VM-22](#vm-22-try-to-break-approvals) | Try to break approvals | qa-engineer | L | 4 | VM-20, VM-21 | R13, R14, R15, R18, T12, T16, T17 |
 | [VM-23](#vm-23-select-and-approve-in-the-browser) | Select and approve in the browser | frontend-engineer | M | 4 | VM-17 | R13, R14, R15 |
-| [VM-24](#vm-24-show-suppliers-notes-and-late-changes) | Show suppliers, notes and late changes | frontend-engineer | M | 4 | VM-23 | R12, R16, R21 |
+| [VM-24](#vm-24-show-suppliers-notes-and-late-changes) | Show suppliers, notes and late changes | frontend-engineer | M | 4 | VM-23 | R12, R16, R19, R21 |
 | [VM-25](#vm-25-compare-four-matching-methods) | Compare four matching methods | qa-engineer | L | 4 | VM-07, VM-18 | Q1, Q2, Q6 |
 | [VM-26](#vm-26-add-the-public-demo) | Add the public demo | backend-engineer | M | 5 | VM-13, VM-18, VM-20 | R19, T21 |
 | [VM-27](#vm-27-attack-the-running-application) | Attack the running application | qa-engineer | L | 5 | VM-21, VM-26 | R17, Q7, T12, T13, T14, T18, T19, T22 |
@@ -87,8 +87,10 @@ The page frame with navigation, the honesty line and the sign-in screen, working
 - **Accepted when:**
   - The types come from docs/api.yaml with one command, and the check fails if they are out of date
   - Every screen shows the honesty line, and the test for it has [R20] in its title
+  - The sign-in screen has a form, and in demo mode also one button for each role
   - The result labels have an icon, a word and the measured colours
   - One command runs the linter, the type check, the tests and the build, and writes the test results as JUnit XML to frontend/reports
+  - Every library that the design and the test strategy name for the screens is installed, except Playwright and axe, so later tasks do not change package.json
 
 ## VM-04 Run every check on each push
 
@@ -269,17 +271,18 @@ One record with its history, past uploads and their problems, unrecorded invoice
 
 ## VM-16 Upload files in the browser
 
-The two upload dialogs, and the Imports screen.
+The two upload dialogs, and the screens Imports and Not in your records.
 
 - **Who and where:** frontend-engineer, on `feature/VM-16-upload-files-in-the-browser`, in `frontend/src/**`
 - **Read first:** [design.md, screens](../design.md#screens), [api.yaml](../api.yaml)
-- **Tests that must exist and pass:** `UploadDialog.test.tsx`, `ImportsScreen.test.tsx`
+- **Tests that must exist and pass:** `UploadDialog.test.tsx`, `ImportsScreen.test.tsx`, `NotInYourRecordsScreen.test.tsx`
 - **Checked with:** `npm ci --no-audit --no-fund && npm run check`
 - **Accepted when:**
   - Removing records needs a confirmation that repeats the number
   - Rejected rows and files show their line or name and the reason
   - If good rows are dated in another month, the answer says how many
-  - The dialogs ask for made-up data only
+  - The links on the Month screen lead to the supplier invoices that fit no record, and to the credit notes that wait for their invoice
+  - The dialogs ask for made-up data only, and in demo mode they offer the sample files
 
 ## VM-17 Show one record and the history
 
@@ -345,7 +348,7 @@ Notes on mismatches, what each supplier has to check with a CSV download, and ap
 - **Checked with:** `mvnw -B -ntp verify`
 - **Accepted when:**
   - A note never changes a result, and says whether the result changed since
-  - The supplier list has no records where only the company forgot a credit note, and can be limited to one supplier
+  - The supplier list has no records where only the company forgot a credit note, and can be limited to one supplier. Its sentences speak to the supplier, and it shows the invoice number as the supplier wrote it
   - Formulas in names and numbers arrive harmless in the CSV
   - A credit note after approval lists the record, for one month or for all, and leaves the approval as it was
 
@@ -378,16 +381,17 @@ Selecting on one page or everywhere, the confirmation, and a clear refusal.
 
 ## VM-24 Show suppliers, notes and late changes
 
-The Suppliers screen, notes on a record, and the list of approved records that need an adjustment.
+The Suppliers screen, notes on a record, the list of approved records that need an adjustment, and the reset button of the demo.
 
 - **Who and where:** frontend-engineer, on `feature/VM-24-show-suppliers-notes-and-late-changes`, in `frontend/src/**`
 - **Read first:** [design.md, screens](../design.md#screens), [api.yaml](../api.yaml)
-- **Tests that must exist and pass:** `SuppliersScreen.test.tsx`, `Notes.test.tsx`
+- **Tests that must exist and pass:** `SuppliersScreen.test.tsx`, `Notes.test.tsx`, `DemoReset.test.tsx`
 - **Checked with:** `npm ci --no-audit --no-fund && npm run check`
 - **Accepted when:**
   - The download has the same rows as the screen
   - Only a preparer sees the form for notes
   - The Month screen links to late changes
+  - In demo mode every page has the reset button. It asks once, says that everybody's uploads go, and then opens the Month screen. Without demo mode it is not there
 
 ## VM-25 Compare four matching methods
 

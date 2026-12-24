@@ -60,15 +60,17 @@
     },
     {
       "id": "VM-03", "title": "Create the frontend skeleton", "kind": "feature", "epic": "Foundation", "day": 1,
-      "agent": "frontend-engineer", "size": "M", "after": ["VM-01"], "covers": ["R20"],
+      "agent": "frontend-engineer", "size": "M", "after": ["VM-01"], "covers": ["R19", "R20"],
       "files": ["frontend/**"],
       "read": ["docs/design.md#screens", "docs/api.yaml"],
       "deliver": "The page frame with navigation, the honesty line and the sign-in screen, working on made-up server answers",
       "accept": [
         "The types come from docs/api.yaml with one command, and the check fails if they are out of date",
         "Every screen shows the honesty line, and the test for it has [R20] in its title",
+        "The sign-in screen has a form, and in demo mode also one button for each role",
         "The result labels have an icon, a word and the measured colours",
-        "One command runs the linter, the type check, the tests and the build, and writes the test results as JUnit XML to frontend/reports"
+        "One command runs the linter, the type check, the tests and the build, and writes the test results as JUnit XML to frontend/reports",
+        "Every library that the design and the test strategy name for the screens is installed, except Playwright and axe, so later tasks do not change package.json"
       ],
       "tests": ["AppFrame.test.tsx", "SignInScreen.test.tsx"], "verify": ["frontend"]
     },
@@ -247,21 +249,22 @@
     },
     {
       "id": "VM-16", "title": "Upload files in the browser", "kind": "feature", "epic": "Review", "day": 3,
-      "agent": "frontend-engineer", "size": "M", "after": ["VM-11"], "covers": ["R2", "R20"],
+      "agent": "frontend-engineer", "size": "M", "after": ["VM-11"], "covers": ["R2", "R5", "R7", "R19", "R20"],
       "files": ["frontend/src/**"],
       "read": ["docs/design.md#screens", "docs/api.yaml"],
-      "deliver": "The two upload dialogs, and the Imports screen",
+      "deliver": "The two upload dialogs, and the screens Imports and Not in your records",
       "accept": [
         "Removing records needs a confirmation that repeats the number",
         "Rejected rows and files show their line or name and the reason",
         "If good rows are dated in another month, the answer says how many",
-        "The dialogs ask for made-up data only"
+        "The links on the Month screen lead to the supplier invoices that fit no record, and to the credit notes that wait for their invoice",
+        "The dialogs ask for made-up data only, and in demo mode they offer the sample files"
       ],
-      "tests": ["UploadDialog.test.tsx", "ImportsScreen.test.tsx"], "verify": ["frontend"]
+      "tests": ["UploadDialog.test.tsx", "ImportsScreen.test.tsx", "NotInYourRecordsScreen.test.tsx"], "verify": ["frontend"]
     },
     {
       "id": "VM-17", "title": "Show one record and the history", "kind": "feature", "epic": "Review", "day": 3,
-      "agent": "frontend-engineer", "size": "M", "after": ["VM-16"], "covers": ["R7", "R18", "R22"],
+      "agent": "frontend-engineer", "size": "M", "after": ["VM-16"], "covers": ["R18", "R22"],
       "files": ["frontend/src/**"],
       "read": ["docs/design.md#screens", "docs/api.yaml"],
       "deliver": "The Record and History screens, and all screens so far against the real server",
@@ -321,7 +324,7 @@
       "deliver": "Notes on mismatches, what each supplier has to check with a CSV download, and approved records that changed later",
       "accept": [
         "A note never changes a result, and says whether the result changed since",
-        "The supplier list has no records where only the company forgot a credit note, and can be limited to one supplier",
+        "The supplier list has no records where only the company forgot a credit note, and can be limited to one supplier. Its sentences speak to the supplier, and it shows the invoice number as the supplier wrote it",
         "Formulas in names and numbers arrive harmless in the CSV",
         "A credit note after approval lists the record, for one month or for all, and leaves the approval as it was"
       ],
@@ -356,16 +359,17 @@
     },
     {
       "id": "VM-24", "title": "Show suppliers, notes and late changes", "kind": "feature", "epic": "Review", "day": 4,
-      "agent": "frontend-engineer", "size": "M", "after": ["VM-23"], "covers": ["R12", "R16", "R21"],
+      "agent": "frontend-engineer", "size": "M", "after": ["VM-23"], "covers": ["R12", "R16", "R19", "R21"],
       "files": ["frontend/src/**"],
       "read": ["docs/design.md#screens", "docs/api.yaml"],
-      "deliver": "The Suppliers screen, notes on a record, and the list of approved records that need an adjustment",
+      "deliver": "The Suppliers screen, notes on a record, the list of approved records that need an adjustment, and the reset button of the demo",
       "accept": [
         "The download has the same rows as the screen",
         "Only a preparer sees the form for notes",
-        "The Month screen links to late changes"
+        "The Month screen links to late changes",
+        "In demo mode every page has the reset button. It asks once, says that everybody's uploads go, and then opens the Month screen. Without demo mode it is not there"
       ],
-      "tests": ["SuppliersScreen.test.tsx", "Notes.test.tsx"], "verify": ["frontend"]
+      "tests": ["SuppliersScreen.test.tsx", "Notes.test.tsx", "DemoReset.test.tsx"], "verify": ["frontend"]
     },
     {
       "id": "VM-25", "title": "Compare four matching methods", "kind": "test", "epic": "Proof", "day": 4,

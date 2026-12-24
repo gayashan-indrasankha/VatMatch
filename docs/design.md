@@ -241,7 +241,14 @@ An invoice is **Not in your records** if it has VAT left to claim, no approved r
 | Unclear | `ONLY_AMOUNT_FITS` | An invoice has this amount, but its number is different. | Preparer |
 | Not reported by supplier | `NOTHING_FOUND` | No invoice fits. Check your record first, then ask the supplier. | Preparer, then supplier |
 
-`CREDIT_NOTE_NOT_DEDUCTED` applies when the invoice has a credit note and the record agrees with the full amounts from before it. For `AMOUNTS_DIFFER` the text names the net amount, the VAT or both, whichever differ. The server writes these sentences, so the screens and the supplier list always say the same thing.
+`CREDIT_NOTE_NOT_DEDUCTED` applies when the invoice has a credit note and the record agrees with the full amounts from before it. For `AMOUNTS_DIFFER` the text names the net amount, the VAT or both, whichever differ. The server writes these sentences, so every screen says the same thing.
+
+The list for the supplier (R12) has its own sentences, because its reader is the supplier:
+
+| Reason | In the supplier list |
+|---|---|
+| `AMOUNTS_DIFFER` | You reported Rs 15,000.00 net and Rs 2,700.00 VAT, with credit notes taken off. We recorded Rs 16,500.00 and Rs 2,970.00. Please check this invoice. |
+| `NOTHING_FOUND` | We recorded this invoice, but we found nothing like it in what you reported. Please check whether you reported it. |
 
 An Unclear record says how many invoices it could be, and keeps the first 20 of them for the screen, ordered by number and then by supplier TIN, in plain character order. Without this limit, a supplier with 5,000 invoices for the same amount could fill the database with 25 million rows. Whether an invoice is in the company's records is still worked out from all of them.
 
@@ -504,6 +511,7 @@ Errors use the standard problem format (RFC 9457), with a `code` that tests and 
 | Records | Filter, search, compare both sides, select and approve |
 | Record | Both sides next to each other, the reason, notes, and earlier versions |
 | Suppliers | What each supplier needs to check, with one download for each supplier |
+| Not in your records | Supplier invoices that fit none of the records (R7), and credit notes that wait for their invoice (R5) |
 | Imports | What each upload added, changed, removed and rejected |
 | History | Who did what, and when. Searching for a record's reference shows its earlier versions, also after it was removed |
 
@@ -511,7 +519,7 @@ The Month screen. Every number is a link to the records behind it.
 
 ```text
 October 2026                                        Preparer: Nimal (demo)   [Sign out]
-Made-up data. Not connected to any tax system. Not affiliated with the IRD.
+Made-up data. Not connected to any tax system. Not affiliated with the IRD.   [Reset the demo]
 
 [Upload purchase records]  [Upload supplier invoices]
 
@@ -519,10 +527,13 @@ Waiting for approval   4,412 records   Rs 31,204,118.20 VAT
 Approved                   0 records   Rs          0.00 VAT
 In mismatches            409 records   Rs  2,118,340.75 VAT
 
-Amount differs     120   (net 14, VAT 9, both 97)        Not in your records        38 invoices
-Possible duplicate  41                                   Credit notes waiting        2
-Not reported       160                                   Approved, changed later     0
-Unclear             88                                   Rejected in latest uploads  3 rows, 5 files
+Amount differs     120   Rs 812,400.10   (net 14, VAT 9, both 97)
+Possible duplicate  41   Rs 219,300.00
+Not reported       160   Rs 861,940.65
+Unclear             88   Rs 224,700.00
+
+Not in your records     38 invoices      Approved, changed later      0
+Credit notes waiting     2               Rejected in latest uploads   3 rows, 5 files
 ```
 
 The first two lines show the VAT to claim, which comes from the suppliers' documents. The other amounts are the company's own, because they are the ones in question.
@@ -575,6 +586,7 @@ How it must behave:
 - **Keyboard:** everything is reachable with Tab in reading order, focus is visible, Escape closes a dialog, and focus returns to the button that opened it.
 - **Reload and bookmarks:** every screen has its own address. The server answers an address that is neither a file nor below `/api` with the page itself, and the page then opens the right screen. An unknown address below `/api` never gets the page.
 - **Width:** designed for a laptop. On a phone, Sign in and Month work fully and wide tables scroll sideways, because a visitor may open the link from a phone.
+- **Demo mode (R19)** adds three things: a button for each role on the sign-in screen, the sample files next to the file field in both upload dialogs, and **Reset the demo** on every page after signing in. The reset asks once and says that everybody's uploads go. Then it opens the Month screen of the newest month.
 - **Honesty line:** every screen shows the sentence from R20. The upload screen adds: "Upload made-up data only. Other visitors can see what you upload."
 
 ## What changed in draft 2
@@ -593,6 +605,7 @@ How it must behave:
 | XML: namespace, currency on amounts, total check, contradicting files, direct children only | Draft 1 did not say what happens. `ID` appears several times in a UBL file |
 | Database: roles, matched pairs, supplier documents and approved records are now protected by constraints | Tests on PostgreSQL 18 showed that draft 1 let a preparer be saved as the approver, and let supplier invoices be overwritten |
 | New tables `record_change` and `review_note` | R21 and R22 |
+| New screen for what is not in the records, and places for the reset button and the sample files | R5, R7 and R19 |
 | What happens when the application starts | Draft 1 did not say where the company and the first accounts come from |
 | Approving: isolation level, lock timeout, repeated ids, key tied to the user | Tests with two sessions at once, which draft 1 had not run |
 | API: `info`, `notes`, `record-history`, `suppliers`, `waiting-credit-notes`, `imports/{id}/problems`, `samples`, search and filters. Money as text | R5, R10, R11, R19, R21, R22 |

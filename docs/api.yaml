@@ -949,7 +949,7 @@ components:
           type: array
           items:
             type: object
-            required: [recordRef, invoiceNumber, invoiceDate, net, vat, result, message, supplierNet, supplierVat]
+            required: [recordRef, invoiceNumber, invoiceDate, net, vat, result, message, supplierInvoiceNumber, supplierNet, supplierVat]
             properties:
               recordRef: { type: string }
               invoiceNumber: { type: string }
@@ -957,7 +957,8 @@ components:
               net: { $ref: '#/components/schemas/Money' }
               vat: { $ref: '#/components/schemas/Money' }
               result: { type: string, enum: [AMOUNT_DIFFERS, NOT_REPORTED] }
-              message: { type: string }
+              message: { type: string, description: 'Written for the supplier, so "you" is the supplier here' }
+              supplierInvoiceNumber: { type: [string, 'null'], description: The number as the supplier reported it }
               supplierNet:
                 anyOf: [{ $ref: '#/components/schemas/Money' }, { type: 'null' }]
               supplierVat:
@@ -1073,11 +1074,14 @@ components:
       allOf:
         - $ref: '#/components/schemas/PageInfo'
         - type: object
-          required: [run, vat, items]
+          required: [run, vat, vatToClaim, items]
           properties:
             run: { type: integer, description: Read before the rows. Send it back as viewedRun }
             vat:
               description: The company's own VAT of all records that fit the filter
+              $ref: '#/components/schemas/Money'
+            vatToClaim:
+              description: The VAT to claim of the Matched records that fit the filter, approved or not
               $ref: '#/components/schemas/Money'
             items: { type: array, items: { $ref: '#/components/schemas/RecordRow' } }
     ImportPage:

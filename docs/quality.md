@@ -61,9 +61,9 @@ JUnit tests carry a tag such as `@Tag("R13")` or `@Tag("T1")`. Vitest and Playwr
 | R2 uploading again | `ImportPlanTest`, `ImportPurchasesIT` | VM-09, VM-12 |
 | R3 supplier files | `SupplierDocumentReaderTest`, `ImportDocumentsIT` | VM-10, VM-13 |
 | R4 refusing files | `XmlAttackTest`, `ZipAttackTest`, `ImportDocumentsIT` | VM-10, VM-13 |
-| R5 early credit notes | `CreditNoteIT`, `ReviewApiIT` | VM-13, VM-15 |
+| R5 early credit notes | `CreditNoteIT`, `ReviewApiIT`, `NotInYourRecordsScreen.test.tsx` | VM-13, VM-15, VM-16 |
 | R6 results and reasons | `InvoiceNumberTest`, `MatcherExamplesTest`, `MatcherRulesTest` | VM-05, VM-07 |
-| R7 not in your records | `MatcherExamplesTest`, `ReviewApiIT` | VM-07, VM-15 |
+| R7 not in your records | `MatcherExamplesTest`, `ReviewApiIT`, `NotInYourRecordsScreen.test.tsx` | VM-07, VM-15, VM-16 |
 | R8 doubtful cases | `MatcherRulesTest` | VM-07 |
 | R9 predictable | `MatcherPropertiesTest` | VM-07 |
 | R10 overview | `OverviewIT`, `month.spec.ts` | VM-14, VM-28 |
@@ -75,7 +75,7 @@ JUnit tests carry a tag such as `@Tag("R13")` or `@Tag("T1")`. Vitest and Playwr
 | R16 changed later | `ChangedLaterIT` | VM-21 |
 | R17 sign-in and roles | `SignInIT`, `RoleMatrixIT` | VM-06, VM-27 |
 | R18 history | `HistoryIT`, `ImportPurchasesIT`, `ImportDocumentsIT`, `DatabaseRulesIT` | VM-08, VM-12, VM-13, VM-22 |
-| R19 demo | `DemoIT`, `demo.spec.ts` | VM-26, VM-28 |
+| R19 demo | `SignInScreen.test.tsx`, `UploadDialog.test.tsx`, `DemoReset.test.tsx`, `DemoIT`, `demo.spec.ts` | VM-03, VM-16, VM-24, VM-26, VM-28 |
 | R20 honesty | `AppFrame.test.tsx`, `honesty.spec.ts` | VM-03, VM-28 |
 | R21 notes | `ReviewNoteIT` | VM-21 |
 | R22 earlier versions | `RecordChangeIT`, `ReviewApiIT` | VM-12, VM-15 |

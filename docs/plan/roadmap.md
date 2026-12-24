@@ -99,7 +99,7 @@ VM-01 then opens the first pull request from the PC and checks who GitHub shows.
 |---|---|---|
 | **G0** The plan is approved | Gayashan | The preflight passes. The first pull request shows only Gayashan. The questions in [risks.md](risks.md#decisions-for-gayashan) are answered |
 | **G1** The foundation holds | Lead | CI was green on the last merged branch, `main` has exactly its files, and each check has failed once. The share of the weekly limit that Day 1 used is written down, with what follows from it |
-| **G2** Files become results | Lead | `purchases.csv` and `supplier-documents.zip`, uploaded in the browser, give the twelve results in the design. PIT is above 85%. Every attack file is refused |
+| **G2** Files become results | Lead | `purchases.csv` and `supplier-documents.zip`, uploaded in the browser, give the twelve results in the design, and 26OCT_COL_00190 is listed under Not in your records. PIT is above 85%. Every attack file is refused |
 | **G3** Approvals are safe | Lead | C1 to C12 and C14 pass 20 times in a row. Without the lock, C3 and C7 fail. 5,000 records are approved in one request. The evaluation ran once on the held-out seeds, and Gayashan knows the numbers |
 | **G4** Features are frozen | **Gayashan** | R1 to R22 have passing tests, and so has C13. The speed was measured alone. A later merge reached staging within 15 minutes without a stored password, and `/api/info` shows it. Gayashan has used the application for 20 minutes, and decided what is cut |
 | **G5** Ready for the public | **Gayashan** | No High finding is open. The whole history has no secret. README and screens promise nothing that is not there. Costs are known. After the yes, VM-34 makes the repository public, protects `main` and puts the address online |
