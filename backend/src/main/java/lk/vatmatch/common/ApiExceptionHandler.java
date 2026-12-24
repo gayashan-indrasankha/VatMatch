@@ -45,6 +45,19 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     return super.handleExceptionInternal(exception, problem, headers, status, request);
   }
 
+  @ExceptionHandler(BusyException.class)
+  ResponseEntity<Object> busy(BusyException exception) {
+    ProblemDetail problem =
+        Problems.of(
+            HttpStatus.SERVICE_UNAVAILABLE,
+            "BUSY",
+            "Another import, approval or reset is still running. Wait a moment and try again.");
+    return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+        .header(HttpHeaders.RETRY_AFTER, String.valueOf(exception.retryAfterSeconds()))
+        .contentType(MediaType.APPLICATION_PROBLEM_JSON)
+        .body(problem);
+  }
+
   /** The body says nothing but that something broke. The log has the cause, without the request. */
   @ExceptionHandler(Exception.class)
   ResponseEntity<Object> unexpected(Exception exception, WebRequest request) throws Exception {
