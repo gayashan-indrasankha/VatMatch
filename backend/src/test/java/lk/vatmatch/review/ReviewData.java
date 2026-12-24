@@ -132,6 +132,55 @@ final class ReviewData {
         changedInRun);
   }
 
+  void candidate(long purchaseId, long invoiceId) {
+    jdbc.update(
+        "INSERT INTO match_candidate (purchase_id, invoice_id) VALUES (?, ?)",
+        purchaseId,
+        invoiceId);
+  }
+
+  void note(String ref, String decision, String note, int onRun) {
+    jdbc.update(
+        "INSERT INTO review_note (record_ref, decision, note, on_run, written_by)"
+            + " VALUES (?, ?, ?, ?, (SELECT id FROM app_user WHERE username = 'preparer'))",
+        ref,
+        decision,
+        note,
+        onRun);
+  }
+
+  /** One row of record_change. before and after are the JSON of a RecordVersion. */
+  void change(long id, String ref, long importId, String kind, String before, String after) {
+    jdbc.update(
+        "INSERT INTO record_change (id, record_ref, import_id, kind, before, after)"
+            + " VALUES (?, ?, ?, ?, ?::jsonb, ?::jsonb)",
+        id,
+        ref,
+        importId,
+        kind,
+        before,
+        after);
+  }
+
+  void problem(long id, long importId, String place, String problem) {
+    jdbc.update(
+        "INSERT INTO import_problem (id, import_id, place, problem) VALUES (?, ?, ?, ?)",
+        id,
+        importId,
+        place,
+        problem);
+  }
+
+  /** An unclear record that could be the given number of invoices, as the table says. */
+  void unclear(long purchaseId, int couldBe, int changedInRun) {
+    jdbc.update(
+        "INSERT INTO match_result (purchase_id, result, reason, could_be, changed_in_run)"
+            + " VALUES (?, 'UNCLEAR', 'SEVERAL_INVOICES_FIT', ?, ?)",
+        purchaseId,
+        couldBe,
+        changedInRun);
+  }
+
   void approve(long approvalId, long purchaseId, long invoiceId, String net, String vat) {
     jdbc.update(
         "INSERT INTO approval (id, request_key, request_hash, viewed_run, approved_by)"
