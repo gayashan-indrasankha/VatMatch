@@ -88,14 +88,55 @@ class HistoryIT extends DatabaseTestBase {
   }
 
   @Test
-  void keepsTheEventOfARefusalWhenTheRefusedTransactionIsUndone() {
+  void keepsTheEventOfARefusalSavedAfterTheRefusedTransactionWasUndone() {
     actAs("approver");
-    transaction.executeWithoutResult(s -> {
-      history.recordRefusal(Action.APPROVAL_REFUSED, marker("refusal"));
-      s.setRollbackOnly();
-    });
+    transaction.executeWithoutResult(s -> s.setRollbackOnly());
+
+    history.recordRefusal(Action.APPROVAL_REFUSED, marker("refusal"));
 
     assertThat(count("refusal")).isEqualTo(1);
+  }
+
+  @Test
+  void refusesToSaveARefusalInsideATransactionBecauseItWouldHoldTheLock() {
+    actAs("approver");
+
+    assertThatThrownBy(() ->
+            transaction.executeWithoutResult(
+                s -> history.recordRefusal(Action.APPROVAL_REFUSED, marker("inside"))))
+        .isInstanceOf(org.springframework.transaction.IllegalTransactionStateException.class);
+    assertThat(count("inside")).isZero();
+  }
+
+  @Test
+  void savesTheAutomaticResetAsSystemWhenNobodyIsSignedIn() {
+    SecurityContextHolder.clearContext();
+
+    transaction.executeWithoutResult(s -> history.recordAutomaticReset());
+
+    Map<String, Object> row =
+        jdbc.queryForMap(
+            "SELECT actor, action, details->>'automatic' AS automatic FROM audit_event"
+                + " ORDER BY id DESC LIMIT 1");
+    assertThat(row.get("actor")).isEqualTo("system");
+    assertThat(row.get("action")).isEqualTo("DEMO_RESET");
+    assertThat(row.get("automatic")).isEqualTo("true");
+  }
+
+  @Test
+  void refusesAnEventOfNobodyThatIsNotTheAutomaticReset() {
+    SecurityContextHolder.clearContext();
+
+    assertThatThrownBy(() ->
+            transaction.executeWithoutResult(
+                s -> history.record(Action.DEMO_RESET, marker("nobody"))))
+        .isInstanceOf(IllegalStateException.class);
+    assertThat(count("nobody")).isZero();
+  }
+
+  @org.junit.jupiter.api.AfterEach
+  void forgetTheUser() {
+    SecurityContextHolder.clearContext();
   }
 
   private MockHttpSession signIn(String user, String password) throws Exception {
@@ -184,6 +225,16 @@ class HistoryIT extends DatabaseTestBase {
         .andExpect(status().isForbidden())
         .andExpect(jsonPath("$.code").value("CSRF_TOKEN_MISSING"));
     assertThat(events()).isEqualTo(before);
+  }
+
+  @Test
+  void writesOneRecordInTheSingularInTheSummary() throws Exception {
+    actAs("preparer");
+    transaction.executeWithoutResult(s -> history.record(Action.APPROVED, marker("one", 1)));
+    MockHttpSession approver = signIn("approver", APPROVER_PASSWORD);
+
+    mvc.perform(get("/api/history?size=1").session(approver))
+        .andExpect(jsonPath("$.items[0].summary").value("preparer approved 1 record."));
   }
 
   @Test

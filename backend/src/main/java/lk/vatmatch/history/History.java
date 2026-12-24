@@ -34,18 +34,32 @@ public class History {
   }
 
   /**
-   * Saves the event of a refusal. The change was undone, so the event needs a transaction of its
-   * own, which commits whatever happens to the caller's transaction.
+   * Saves the event of a refusal, after the refused transaction has ended, so it holds neither the
+   * company lock nor a second connection. It refuses to run inside a transaction, and its single
+   * insert commits on its own.
    */
-  @Transactional(propagation = Propagation.REQUIRES_NEW)
+  @Transactional(propagation = Propagation.NEVER)
   public void recordRefusal(Action action, HistoryDetails details) {
     insert(action, details);
   }
 
+  /**
+   * The reset that the application starts by itself, with nobody signed in (docs/design.md "Reset
+   * the demo"). It takes no action and no name, so it cannot write anything else as "system".
+   */
+  @Transactional(propagation = Propagation.MANDATORY)
+  public void recordAutomaticReset() {
+    save("system", Action.DEMO_RESET, HistoryDetails.automaticReset());
+  }
+
   private void insert(Action action, HistoryDetails details) {
+    save(signedIn.require().username(), action, details);
+  }
+
+  private void save(String actor, Action action, HistoryDetails details) {
     jdbc.update(
         "INSERT INTO audit_event (actor, action, details) VALUES (?, ?, ?::jsonb)",
-        signedIn.require().username(),
+        actor,
         action.name(),
         json.writeValueAsString(details));
   }

@@ -1,50 +1,63 @@
 package lk.vatmatch.security;
 
 import jakarta.servlet.http.HttpServletRequest;
-import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import lk.vatmatch.history.Action;
 import lk.vatmatch.history.History;
 import lk.vatmatch.history.HistoryDetails;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpMethod;
+import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
+import org.springframework.security.web.util.matcher.RequestMatcher;
 import org.springframework.stereotype.Component;
 
 /**
  * docs/security.md "Who may do what": an approval or an upload that the role refuses is history,
  * with the user's name. Other refused requests are not, and neither is a missing CSRF token, which
  * says nothing about the person.
+ *
+ * <p>The requests are recognised with the same kind of matcher as the rules in {@link
+ * SecurityConfiguration}, which compare the decoded path. The raw address would miss
+ * /api/approval%73, which the rule refuses as well.
  */
 @Component
 class RefusalHistory {
 
   private static final Logger log = LoggerFactory.getLogger(RefusalHistory.class);
-  private static final Pattern PURCHASES = Pattern.compile("/api/months/(\\d{4}-\\d{2})/purchases");
+  private static final Pattern MONTH = Pattern.compile("\\d{4}-(0[1-9]|1[0-2])");
 
   private final History history;
+  private final RequestMatcher approvals = post("/api/approvals");
+  private final RequestMatcher documents = post("/api/supplier-documents");
+  private final RequestMatcher purchases = post("/api/months/{month}/purchases");
 
   RefusalHistory(History history) {
     this.history = history;
   }
 
+  private static RequestMatcher post(String pattern) {
+    return PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, pattern);
+  }
+
   void write(HttpServletRequest request) {
-    if (!"POST".equals(request.getMethod())) {
-      return;
-    }
-    String path = request.getRequestURI();
     Action action;
     String month = null;
-    if (path.equals("/api/approvals")) {
+    if (approvals.matches(request)) {
       action = Action.APPROVAL_REFUSED;
-    } else if (path.equals("/api/supplier-documents")) {
+    } else if (documents.matches(request)) {
       action = Action.IMPORT_REFUSED;
     } else {
-      Matcher purchases = PURCHASES.matcher(path);
-      if (!purchases.matches()) {
+      RequestMatcher.MatchResult result = purchases.matcher(request);
+      if (!result.isMatch()) {
         return;
       }
       action = Action.IMPORT_REFUSED;
-      month = purchases.group(1);
+      // The event is written either way. A month that is not one is left out, not stored.
+      String candidate = result.getVariables().get("month");
+      if (candidate != null && MONTH.matcher(candidate).matches()) {
+        month = candidate;
+      }
     }
     try {
       history.recordRefusal(action, HistoryDetails.refusal("WRONG_ROLE", month));

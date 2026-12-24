@@ -3,6 +3,8 @@ package lk.vatmatch.history;
 import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.annotation.Isolation;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -21,6 +23,7 @@ class HistoryController {
     this.json = json;
   }
 
+  @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
   @GetMapping(value = "/api/history", produces = "application/json")
   HistoryPage list(
       @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "50") int size) {

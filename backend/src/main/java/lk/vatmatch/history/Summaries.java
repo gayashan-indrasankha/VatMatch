@@ -14,7 +14,10 @@ final class Summaries {
       case APPROVED ->
           details.records() == null
               ? actor + " approved records."
-              : actor + " approved " + details.records() + " records.";
+              : actor
+                  + " approved "
+                  + details.records()
+                  + (details.records() == 1 ? " record." : " records.");
       case APPROVAL_REFUSED -> actor + " tried to approve records, and it was refused.";
       case DEMO_RESET -> actor + " reset the demo.";
     };

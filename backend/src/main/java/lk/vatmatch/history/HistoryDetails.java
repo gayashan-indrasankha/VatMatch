@@ -67,10 +67,10 @@ public record HistoryDetails(
         null, null, null, null, null, null);
   }
 
-  /** A details object with no field set. */
-  public static HistoryDetails none() {
+  /** The details of the reset that the application starts by itself. */
+  static HistoryDetails automaticReset() {
     return new HistoryDetails(
         null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
-        null, null, null, null, null, null);
+        null, null, null, null, null, true);
   }
 }
