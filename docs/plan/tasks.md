@@ -219,7 +219,7 @@ The Month and Records screens on made-up server answers.
 
 The upload of purchase records, from the file to saved results, in one transaction.
 
-- **Who and where:** backend-engineer, on `feature/VM-12-save-purchase-files-and-match-again`, in `backend/src/main/java/lk/vatmatch/imports/**`, `backend/src/test/java/lk/vatmatch/imports/**`, `backend/src/main/java/lk/vatmatch/runs/**`, `backend/src/test/java/lk/vatmatch/runs/**`, `docs/learn/imports.md`
+- **Who and where:** backend-engineer, on `feature/VM-12-save-purchase-files-and-match-again`, in `backend/src/main/java/lk/vatmatch/imports/**`, `backend/src/test/java/lk/vatmatch/imports/**`, `backend/src/main/java/lk/vatmatch/runs/**`, `backend/src/test/java/lk/vatmatch/runs/**`, `docs/learn/imports.md`, `backend/src/main/resources/application.properties`
 - **Read first:** [design.md, importing step by step r1 to r6 r22](../design.md#importing-step-by-step-r1-to-r6-r22), [design.md, purchase records r1 r2](../design.md#purchase-records-r1-r2), [api.yaml](../api.yaml)
 - **Explain it in:** `docs/learn/imports.md`
 - **Tests that must exist and pass:** `ImportPurchasesIT`, `RecordChangeIT`, `UploadLimitIT`
