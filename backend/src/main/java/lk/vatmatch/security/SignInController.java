@@ -20,6 +20,8 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.authentication.session.ChangeSessionIdAuthenticationStrategy;
 import org.springframework.security.web.authentication.session.SessionAuthenticationStrategy;
 import org.springframework.security.web.context.SecurityContextRepository;
+import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
+import org.springframework.security.web.csrf.CsrfAuthenticationStrategy;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -39,13 +41,18 @@ class SignInController {
   private final SecurityContextRepository contexts;
   private final SessionAuthenticationStrategy newSessionId =
       new ChangeSessionIdAuthenticationStrategy();
+  private final SessionAuthenticationStrategy newCsrfToken;
   private final SignedIn signedIn;
 
   SignInController(
-      AuthenticationManager authentication, SecurityContextRepository contexts, SignedIn signedIn) {
+      AuthenticationManager authentication,
+      SecurityContextRepository contexts,
+      SignedIn signedIn,
+      CookieCsrfTokenRepository csrfTokens) {
     this.authentication = authentication;
     this.contexts = contexts;
     this.signedIn = signedIn;
+    this.newCsrfToken = new CsrfAuthenticationStrategy(csrfTokens);
   }
 
   @PostMapping(path = "/api/login", produces = MediaType.APPLICATION_JSON_VALUE)
@@ -63,6 +70,8 @@ class SignInController {
     // A session from before sign-in must not stay valid after it (T15).
     request.getSession(true);
     newSessionId.onAuthentication(result, request, response);
+    // Like Spring's own form login: the browser gets a new XSRF-TOKEN cookie with the sign-in.
+    newCsrfToken.onAuthentication(result, request, response);
     SecurityContext context = SecurityContextHolder.createEmptyContext();
     context.setAuthentication(result);
     SecurityContextHolder.setContext(context);

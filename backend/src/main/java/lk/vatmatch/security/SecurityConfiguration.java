@@ -22,8 +22,10 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.security.web.context.SecurityContextRepository;
+import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.security.web.csrf.CsrfException;
 import org.springframework.security.web.csrf.CsrfFilter;
+import org.springframework.security.web.firewall.RequestRejectedHandler;
 import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter.ReferrerPolicy;
 
 /**
@@ -49,6 +51,34 @@ class SecurityConfiguration {
     return new BCryptPasswordEncoder();
   }
 
+  /** The token store of the screens. It is a bean so that sign-in can replace the token. */
+  @Bean
+  CookieCsrfTokenRepository csrfTokens() {
+    return CookieCsrfTokenRepository.withHttpOnlyFalse();
+  }
+
+  /**
+   * The firewall refuses strange paths such as /api/me;x=1 before the filter chain runs, so the
+   * chain's own headers and error handler are not used. This answers them in the problem format,
+   * with the same headers.
+   */
+  @Bean
+  RequestRejectedHandler requestRejectedHandler(Problems problems) {
+    return (request, response, rejected) -> {
+      response.setHeader("Content-Security-Policy", CONTENT_SECURITY_POLICY);
+      response.setHeader("X-Content-Type-Options", "nosniff");
+      response.setHeader("Referrer-Policy", "same-origin");
+      if (request.isSecure()) {
+        response.setHeader("Strict-Transport-Security", "max-age=31536000");
+      }
+      problems.write(
+          response,
+          HttpStatus.BAD_REQUEST,
+          "INVALID_REQUEST",
+          Problems.sentenceFor(HttpStatus.BAD_REQUEST));
+    };
+  }
+
   @Bean
   SecurityContextRepository securityContextRepository() {
     return new HttpSessionSecurityContextRepository();
@@ -64,10 +94,13 @@ class SecurityConfiguration {
 
   @Bean
   SecurityFilterChain filterChain(
-      HttpSecurity http, SecurityContextRepository contextRepository, Problems problems)
+      HttpSecurity http,
+      SecurityContextRepository contextRepository,
+      CookieCsrfTokenRepository csrfTokens,
+      Problems problems)
       throws Exception {
     http.securityContext(context -> context.securityContextRepository(contextRepository))
-        .csrf(csrf -> csrf.spa())
+        .csrf(csrf -> csrf.spa().csrfTokenRepository(csrfTokens))
         .headers(headers ->
             headers
                 .contentSecurityPolicy(csp -> csp.policyDirectives(CONTENT_SECURITY_POLICY))

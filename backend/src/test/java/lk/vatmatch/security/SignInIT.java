@@ -271,4 +271,48 @@ class SignInIT extends DatabaseTestBase {
     verify(factory).setSession(session.capture());
     assertThat(session.getValue().getTimeout()).isEqualTo(Duration.ofMinutes(30));
   }
+
+  @Test
+  @Tag("T14")
+  void sendsANewCsrfTokenWithTheSignIn() throws Exception {
+    var before = mvc.perform(get("/api/info")).andReturn().getResponse().getCookie("XSRF-TOKEN");
+    var result =
+        mvc.perform(
+                post("/api/login")
+                    .cookie(before)
+                    .header("X-XSRF-TOKEN", before.getValue())
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(
+                        "{\"username\":\"demo-preparer\",\"password\":\""
+                            + DemoAccounts.PREPARER.password()
+                            + "\"}"))
+            .andReturn();
+
+    assertThat(result.getResponse().getStatus()).isEqualTo(200);
+    var after = result.getResponse().getCookie("XSRF-TOKEN");
+    assertThat(after).isNotNull();
+    assertThat(after.getValue()).isNotEqualTo(before.getValue());
+  }
+
+  @Test
+  @Tag("R17")
+  void answersAPathThatTheFirewallRefusesInTheErrorFormatWithTheHeaders() throws Exception {
+    // A real server, because MockMvc tidies some of these paths before the firewall sees them.
+    // Not tested: /api/me%00 is refused by Tomcat with its own HTML page before Spring runs, and
+    // that page says nothing about the server.
+    for (String path : new String[] {"/api/me;x=1", "/api//me", "/api/%2e%2e/api/me"}) {
+      HttpResponse<String> answer = send("GET", path, "", null, null);
+
+      assertThat(answer.statusCode()).as(path).isEqualTo(400);
+      assertThat(answer.headers().firstValue("Content-Type").orElse(""))
+          .as(path)
+          .startsWith("application/problem+json");
+      assertThat(answer.body()).as(path).contains("\"code\":\"INVALID_REQUEST\"");
+      assertThat(answer.headers().firstValue("X-Content-Type-Options"))
+          .as(path)
+          .contains("nosniff");
+      assertThat(answer.headers().firstValue("Referrer-Policy")).as(path).contains("same-origin");
+      assertThat(answer.headers().firstValue("Content-Security-Policy")).as(path).isPresent();
+    }
+  }
 }

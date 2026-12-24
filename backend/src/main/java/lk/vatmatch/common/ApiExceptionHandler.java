@@ -10,6 +10,7 @@ import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.AuthenticationException;
+import org.springframework.web.ErrorResponse;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.WebRequest;
@@ -32,6 +33,13 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
       HttpHeaders headers,
       HttpStatusCode status,
       WebRequest request) {
+    // A later task may throw an exception whose body already has its own code, such as
+    // RECORDS_CHANGED. Only a body without a code is replaced.
+    if (exception instanceof ErrorResponse own
+        && own.getBody().getProperties() != null
+        && own.getBody().getProperties().containsKey("code")) {
+      return super.handleExceptionInternal(exception, own.getBody(), headers, status, request);
+    }
     ProblemDetail problem =
         Problems.of(status, Problems.codeFor(status), Problems.sentenceFor(status));
     return super.handleExceptionInternal(exception, problem, headers, status, request);

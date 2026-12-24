@@ -155,4 +155,15 @@ class ScreenAddressIT extends DatabaseTestBase {
         .andExpect(header().string("Strict-Transport-Security", "max-age=31536000"));
     mvc.perform(get("/api/info")).andExpect(header().doesNotExist("Strict-Transport-Security"));
   }
+
+  @Test
+  @Tag("R17")
+  void answersTheErrorAddressItselfInTheErrorFormat() throws Exception {
+    mvc.perform(get("/error"))
+        .andExpect(status().isNotFound())
+        .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+        .andExpect(jsonPath("$.code").value("NOT_FOUND"))
+        .andExpect(jsonPath("$.status").value(404))
+        .andExpect(header().string("X-Content-Type-Options", "nosniff"));
+  }
 }
