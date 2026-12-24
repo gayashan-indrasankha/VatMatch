@@ -23,7 +23,7 @@ Three kinds of "same enough", checked in this order:
 invoice   26  OCT  COL  125
 Same      26  OCT  COL  125        every group equal
 Short      .   .   COL  125        groups left out, order kept, last group equal
-                125
+           .   .   .    125
 Mistyped  26  OCT  COL  152        same count of groups, one group has one slip
                          ^^^
 ```
@@ -58,11 +58,11 @@ Two decisions that the design does not state, which the tests keep: a number wit
 
 ## What could go wrong
 
-A beginner turns both numbers to upper case with `toUpperCase()`. Then `ß` becomes `SS` and the Kelvin sign becomes `K`, and the answer depends on the locale. `lettersAndDigitsOutsideTheAsciiRangesOnlySeparate` catches it. Another mistake is `Character.isDigit`, which accepts full-width digits. The same test catches it. Forgetting the "nothing left" rule is caught by `neverAgreeWhenNothingIsLeft`.
+A beginner turns both numbers to upper case with `toUpperCase()`. Then the answer depends on the computer. In a Turkish locale, `"inv".toUpperCase()` gives `İNV` with a dotted capital I, which is no longer in A to Z. Also `ß` becomes `SS` in every locale, which makes a group longer than the text that was typed. `lettersAndDigitsOutsideTheAsciiRangesOnlySeparate` catches it. Another mistake is `Character.isDigit`, which accepts full-width digits. The same test catches it. Forgetting the "nothing left" rule is caught by `neverAgreeWhenNothingIsLeft`.
 
 ## What was not chosen
 
-The edit distance (Levenshtein) over the whole number accepts one slip anywhere, also in the date part, and also two slips in a long number if the total is small. The design wants one slip in one group, which is stricter. Edit distance is the better choice when numbers have no structure and a wrong match costs little.
+The edit distance over the whole number accepts slips anywhere, also in the date part. Plain Levenshtein counts a swap of two neighbours as two steps, so it would reject `152` against `125`. Damerau-Levenshtein counts a swap as one. With a limit that grows with the length of the number, a long number also accepts several slips. The design wants at most one slip, in one group, which is stricter. Edit distance is the better choice when numbers have no structure and a wrong match costs little.
 
 ## Five questions an interviewer could ask
 
