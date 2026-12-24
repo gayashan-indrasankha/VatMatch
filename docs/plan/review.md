@@ -32,7 +32,7 @@ Throwaway scripts on Linux with the versions from [the design](../design.md#tech
 | The matching rules give the twelve worked examples | Ran them | All twelve, in both drafts |
 | The rules keep their promises | 542,672 random small cases on draft 1, 543,327 on draft 2 | Draft 1 matched an invoice that was fully credited in 18,451 cases, and gave an answer that depended on order in 7. Draft 2 did neither in any case, never used an invoice twice, and approving some records never changed others |
 | Two people who read the rules build the same thing | A reviewer wrote a second version from the text alone, and both versions ran on the same random cases | 2,707,062 cases with 9,477,794 records. Not one result was different |
-| The database protects itself | Loaded both schemas into PostgreSQL 18 and tried to break them | Draft 1 let a preparer be saved as approver, an approved result be deleted and a supplier's invoice be overwritten. Draft 2 refused all of it. The 20 checks were run again on the final schema |
+| The database protects itself | Loaded both schemas into PostgreSQL 18 and tried to break them | Draft 1 let a preparer be saved as approver, an approved result be deleted and a supplier's invoice be overwritten. Draft 2 refused all of it. The 21 checks were run again on the final schema |
 | One lock makes approvals safe | The SQL of the design on the final schema, with two sessions at the same time on PostgreSQL 18 | C1 to C5, C7 to C9 and C11 to C13 of [the list](../quality.md#approving-at-the-same-time) ended as the design says: two approvers, the same key twice, an import that holds the lock, a failure in the middle, a lock that is held too long, a reset during a review. With `REPEATABLE READ`, an approval missed what it had waited for |
 | 5,000 records fit into one request | Size and time | The request is 39 KB. The SQL took about a quarter of a second on a cloud computer. This is not a benchmark |
 | The samples are real UBL 2.1 | The official schema, through ph-ubl21 10.3 | The two single files and all 14 in the zip are valid, and a broken copy is not |
@@ -42,9 +42,9 @@ Throwaway scripts on Linux with the versions from [the design](../design.md#tech
 | The API contract is valid | Redocly, and types generated from it | Valid. The types compile with TypeScript 7.1 |
 | The colours can be read | Measured | 6.5 to 11.9, and 4.5 is needed |
 | Secrets and known holes | gitleaks over the whole history, `npm audit` for the planned frontend packages | One false alarm, a made-up key in draft 1. No known holes. The database of osv-scanner could not be reached here |
-| The scripts and hooks do what the plan says | 28 tests on Linux. They play whole tasks from start to merge, with a stand-in for GitHub, and try the shortcuts: a wrong account, a missing CI job, a foreign file, a change during a check, a merge from a web session | All pass. Seven of the nine tests for the hooks fail with the version from before the review |
+| The scripts and hooks do what the plan says | 28 tests on Linux, run on the final version. They play whole tasks from start to merge, with a stand-in for GitHub, and try the shortcuts: a wrong account, a missing CI job, a foreign file, a change during a check, a merge from a web session | All pass. Every correction of a script or hook has a test that fails with the version before it |
 | The order of the tasks works | Played the whole list with the script that picks the next task | Nothing gets stuck. About 15 hours with two engineers and 26 with one, if the estimated sizes are right |
-| The agent setup works in Claude Code | Test runs with version 2.1.357, before the last changes of the hooks | The six agents load. A test agent got its own worktree and its two skills, could not edit a file outside its list, and could not merge. Refused commands really stopped. A shell command can still change any file, which is why `verify` looks at the commits |
+| The agent setup works in Claude Code | Test runs with version 2.1.357, the last one with the final hooks | The six agents load. A test agent got its own worktree and its skills, could not edit a file outside its list, and could not merge. Refused commands really stopped, and commands that cost money or publish something did not run without a yes. A shell command can still change any file, which is why `verify` looks at the commits |
 
 ## What two reviewers found
 
@@ -62,6 +62,23 @@ Two agents that had not written the plan read all of it on 24 December. One took
 | Checks could pass without proof: a file changed during the run, or a CI job that never started | `verify` looks again at the end, and the expected jobs are part of the plan |
 | `az group delete` passed without a question if a name contained "logs" | The hook judges the verb and not the names |
 | Some sentences promised more than the scripts did | The sentences or the scripts were corrected |
+
+## The second look
+
+The same two reviewers then checked each of their findings again, and read what had changed. 28 of the 40 were solved completely and 12 partly. They also reported 21 new points, one of them High. All were checked, and all led to a change. The most important ones:
+
+| What was still wrong | What changed |
+|---|---|
+| No task built the reset button and the links to the sample files (High) | They have a place in the design. VM-16 and VM-24 build them |
+| No screen showed the invoices that are not in the records | A new screen, built in VM-16 |
+| The reset would also have emptied the table in which Flyway remembers what it did, and the application could not have started again | The design names the tables that are emptied, and VM-26 checks a start after a reset |
+| One open quote in a purchase file could swallow the rows after it, and they would have looked as if they were missing | The whole file is refused, and the answer names the line |
+| Azure needed the image before the workflow that stores it was on `main` | VM-19 adds that workflow, and it runs once after Gayashan's yes |
+| Without free minutes nothing could be merged, but the documents promised another way | They say so now, and Gayashan is asked at 1,400 of 2,000 minutes |
+| Two new tasks could get the same number, and a merge could delete the folder of an agent that was just continuing its task | `task.mjs` refuses the number and keeps the folder |
+| Some costly commands ran without a question, for example after `then`, or pushing an image | The hook knows them, and the text promises no more than it does |
+
+The reviewers did not read these last corrections again. They were checked with the tests, the database and the document check. VM-01 gets its own review before anything is merged.
 
 ## What the sources say
 

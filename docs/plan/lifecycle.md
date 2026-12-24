@@ -26,8 +26,8 @@ There are no sign-off forms, status meetings or separate documents for each phas
 | 2 | Every requirement says when it is done, and nothing from the brief is missing | `check-docs.mjs`: each one has a task and a test | G0 | Gayashan approves |
 | 3 | No task depends on a later one, and the first things to cut are named | `check-docs.mjs`, and a simulated schedule | G0 | Gayashan approves |
 | 4 | Each hard decision has an alternative and a price | The lock was tried with two sessions, the rules with 543,327 random cases | G0 | Gayashan approves |
-| 5 | The database refuses what must never happen, and the contract is valid | 20 attempts to break it on PostgreSQL 18, a contract linter, generated types that compile | G0 | Changed only by the lead from now on |
-| 6 | Each requirement for a screen has a place, and colours have enough contrast | Read against R10 to R22, contrast measured | G0 | The frontend agent can start without questions |
+| 5 | The database refuses what must never happen, and the contract is valid | 21 attempts to break it on PostgreSQL 18, a contract linter, generated types that compile | G0 | Changed only by the lead from now on |
+| 6 | Each requirement for a screen has a place, and colours have enough contrast | Read against R5, R7 and R10 to R22, contrast measured | G0 | The frontend agent can start without questions |
 | 7 | A wrong name, a foreign file and an unproven merge are refused | Tests that play a whole task, and test runs in Claude Code | G0 | The preflight passes on the PC (VM-01) |
 
 ## During the seven days
