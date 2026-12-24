@@ -83,6 +83,16 @@ describe('MonthScreen', () => {
     expect(kind(/october.csv/)).toBe('/imports');
   });
 
+  it('says that an address does not name a month and asks the server nothing', async () => {
+    let asked = 0;
+    serve(() => { asked++; return HttpResponse.json(overview); });
+    renderApp('/months/2026-00');
+    expect(await screen.findByText('This address does not name a month.')).toBeVisible();
+    expect(within(screen.getByRole('main')).getByRole('link', { name: 'Go to the start' })).toHaveAttribute('href', '/');
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+    expect(asked).toBe(0);
+  });
+
   it('opens the records with the keyboard', async () => {
     serve(() => HttpResponse.json(overview));
     server.use(http.get('/api/months/2026-10/records', () => HttpResponse.json({ page: 0, size: 50, total: 0, run: 17, vat: '0.00', vatToClaim: '0.00', items: [] })), http.get('/api/months/2026-10/suppliers', () => HttpResponse.json([])));

@@ -70,7 +70,8 @@ describe('RecordsScreen', () => {
     const line = await screen.findByRole('row', { name: /PV-1006/ });
     expect(within(line).getByText('Amount differs')).toBeVisible();
     expect(within(line).getByText(/A credit note took Rs 5,000.00 off/)).toBeVisible();
-    expect(within(line).getByText(/Differs in net and VAT/)).toBeVisible();
+    expect(line).not.toHaveTextContent(/Differs in/);
+    expect(line.querySelector('p')?.textContent).toBe(mismatch.message);
     expect(within(line).getByText('none')).toBeVisible();
     expect(within(line).getByRole('link', { name: 'PV-1006' })).toHaveAttribute('href', '/months/2026-10/records/2');
     expect(screen.getByText(/VAT to claim of the matched records: Rs 3,240.00/)).toBeVisible();
@@ -137,6 +138,85 @@ describe('RecordsScreen', () => {
     expect(router.state.location.search).toBe('?search=pv-10');
     await user.selectOptions(await screen.findByLabelText('Supplier'), '999100001');
     expect(router.state.location.search).toBe('?search=pv-10&supplier=999100001');
+    await router.navigate(-1);
+    await waitFor(() => expect(router.state.location.search).toBe('?search=pv-10'));
+    await router.navigate(-1);
+    await waitFor(() => expect(router.state.location.search).toBe(''));
+    await waitFor(() => expect(screen.getByLabelText('Search')).toHaveValue(''));
+  });
+
+  it('[R11] an approved record shows the Approved label and the words of the server only', async () => {
+    serve(() => HttpResponse.json(page([row(8, { approved: true, recordRef: 'PV-1008' })])));
+    renderApp('/months/2026-10/records');
+    const line = await screen.findByRole('row', { name: /PV-1008/ });
+    expect(within(line).getByText('Approved')).toBeVisible();
+    expect(line).not.toHaveTextContent(/was Matched|was a mismatch/);
+  });
+
+  it('[R11] a page past the end says so, keeps the page buttons and leads to the last page', async () => {
+    serve((url) => HttpResponse.json(url.searchParams.get('page') === '5' ? page([], { total: 120, page: 5 }) : page([row(1)], { total: 120, page: Number(url.searchParams.get('page')) })));
+    const user = userEvent.setup();
+    const router = renderApp('/months/2026-10/records?page=5');
+    expect(await screen.findByText(/past the last page/)).toBeVisible();
+    expect(screen.queryByText(/no records in this month yet/)).toBeNull();
+    expect(screen.getByRole('button', { name: 'Previous page' })).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Go to the last page' }));
+    expect(router.state.location.search).toBe('?page=2');
+    expect(await screen.findByRole('row', { name: /PV-1001/ })).toBeVisible();
+  });
+
+  it('[R11] a new page keeps the old rows and says that it loads, and another month does not show them', async () => {
+    let release: () => void = () => {};
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    serve((url) => (url.searchParams.get('page') === '1' ? gate.then(() => HttpResponse.json(page([row(9)], { total: 120, page: 1 }))) : HttpResponse.json(page([row(1)], { total: 120 }))));
+    server.use(
+      http.get('/api/months/2026-11/records', () => new Promise<Response>(() => {})),
+      http.get('/api/months/2026-11/suppliers', () => HttpResponse.json([])),
+      http.get('/api/months/2026-11/overview', () => HttpResponse.json(emptyOverview('2026-11'))),
+    );
+    const user = userEvent.setup();
+    const router = renderApp('/months/2026-10/records');
+    await screen.findByRole('row', { name: /PV-1001/ });
+    await user.click(screen.getByRole('button', { name: 'Next page' }));
+    expect(await screen.findByText('Loading the records...')).toBeVisible();
+    expect(screen.getByRole('row', { name: /PV-1001/ })).toBeVisible();
+    release();
+    expect(await screen.findByRole('row', { name: /PV-1009/ })).toBeVisible();
+    expect(screen.queryByText('Loading the records...')).toBeNull();
+    await router.navigate('/months/2026-11/records');
+    expect(await screen.findByRole('heading', { name: 'Records, November 2026' })).toBeVisible();
+    expect(screen.queryByRole('row', { name: /PV-1009/ })).toBeNull();
+    expect(screen.getByText('Loading the records...')).toBeVisible();
+  });
+
+  it('drops a supplier, a search and a difference that the contract does not allow', async () => {
+    const sent = serve();
+    renderApp('/months/2026-10/records?supplier=12ab&search=' + 'x'.repeat(41) + '&difference=NET&result=MATCHED');
+    await screen.findByText('List from run 17');
+    const q = sent[0]?.searchParams ?? new URLSearchParams();
+    expect(q.has('supplier')).toBe(false);
+    expect(q.has('search')).toBe(false);
+    expect(q.has('difference')).toBe(false);
+    expect(q.getAll('result')).toEqual(['MATCHED']);
+  });
+
+  it('keeps a good supplier, a 40 character search and a difference of Amount differs', async () => {
+    const sent = serve();
+    renderApp('/months/2026-10/records?supplier=999100001&search=' + 'x'.repeat(40) + '&difference=NET&result=AMOUNT_DIFFERS');
+    await screen.findByText('List from run 17');
+    const q = sent[0]?.searchParams ?? new URLSearchParams();
+    expect(q.get('supplier')).toBe('999100001');
+    expect(q.get('search')).toBe('x'.repeat(40));
+    expect(q.get('difference')).toBe('NET');
+  });
+
+  it.each(['/months/2026-13/records', '/months/abc/records'])('says that %s does not name a month and asks the server nothing', async (path) => {
+    const sent = serve();
+    renderApp(path);
+    expect(await screen.findByText('This address does not name a month.')).toBeVisible();
+    expect(within(screen.getByRole('main')).getByRole('link', { name: 'Go to the start' })).toHaveAttribute('href', '/');
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+    expect(sent).toHaveLength(0);
   });
 
   it('[R11] pages go in the address and the buttons know the first and last page', async () => {

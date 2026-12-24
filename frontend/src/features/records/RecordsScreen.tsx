@@ -1,13 +1,13 @@
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
 import { getOverview, listRecords, listSuppliers } from '../../api/client';
 import type { RecordRow, Result } from '../../api/types';
-import { formatCents, formatMonth, toCents } from '../../ui/money';
+import { formatCents, formatMonth, isMonth, toCents } from '../../ui/money';
 import { Money } from '../../ui/MoneyCell';
 import { ResultLabel } from '../../ui/ResultLabel';
 import { Screen } from '../../ui/Screen';
-import { Loading, QueryError } from '../../ui/states';
+import { Loading, NotAMonth, QueryError } from '../../ui/states';
 
 const RESULTS: Result[] = ['MATCHED', 'AMOUNT_DIFFERS', 'POSSIBLE_DUPLICATE', 'NOT_REPORTED', 'UNCLEAR'];
 const MISMATCHES: Result[] = RESULTS.slice(1);
@@ -29,15 +29,17 @@ const control = 'rounded border border-slate-500 bg-white px-2 py-1';
 /** The filters, the sorting and the page, read from the address. Only the names of the contract are kept. */
 function readFilters(params: URLSearchParams) {
   const results = params.getAll('result').filter((value): value is Result => (RESULTS as string[]).includes(value));
-  const difference = params.get('difference');
+  const difference = results.length === 1 && results[0] === 'AMOUNT_DIFFERS' ? params.get('difference') : null;
+  const supplier = params.get('supplier') ?? '';
+  const search = params.get('search') ?? '';
   const approved = params.get('approved');
   const page = Number(params.get('page') ?? '0');
   return {
     results,
     difference: difference === 'NET' || difference === 'VAT' || difference === 'BOTH' ? difference : null,
     approved: approved === 'true' || approved === 'false' ? approved : null,
-    supplier: params.get('supplier') ?? '',
-    search: params.get('search') ?? '',
+    supplier: /^\d{9}$/.test(supplier) ? supplier : '',
+    search: search.length <= 40 ? search : '',
     sort: SORTS.some(([value]) => value === params.get('sort')) ? (params.get('sort') ?? '-vat') : '-vat',
     page: Number.isInteger(page) && page > 0 ? page : 0,
   };
@@ -71,12 +73,8 @@ function Row({ row, month }: { row: RecordRow; month: string }) {
       <td className="px-2">
         <div className="flex flex-wrap items-center gap-1">
           <ResultLabel outcome={outcome} />
-          {row.approved ? <span className="text-slate-700">(was {row.result === 'MATCHED' ? 'Matched' : 'a mismatch'})</span> : null}
         </div>
-        <p className="mt-0.5">
-          {row.message}
-          {row.difference ? <span> Differs in {DIFFERENCE_WORD[row.difference]}.</span> : null}
-        </p>
+        <p className="mt-0.5">{row.message}</p>
       </td>
     </tr>
   );
@@ -85,6 +83,10 @@ function Row({ row, month }: { row: RecordRow; month: string }) {
 /** The Records screen (R11): filter, search, sort and page, all in the address. */
 export function RecordsScreen() {
   const { month = '' } = useParams();
+  return isMonth(month) ? <RecordsLoaded month={month} /> : <NotAMonth />;
+}
+
+function RecordsLoaded({ month }: { month: string }) {
   const [params, setParams] = useSearchParams();
   const filters = readFilters(params);
   const query = serverQuery(filters);
@@ -99,7 +101,8 @@ export function RecordsScreen() {
   const records = useQuery({
     queryKey: ['records', month, query],
     queryFn: () => listRecords(month, query),
-    placeholderData: keepPreviousData,
+    // The old rows stay only while the month is the same, so that rows of October never stand under November.
+    placeholderData: (previous, previousQuery) => (previousQuery?.queryKey[1] === month ? previous : undefined),
     retry: false,
   });
   const overview = useQuery({ queryKey: ['overview', month], queryFn: () => getOverview(month), retry: false });
@@ -207,10 +210,17 @@ export function RecordsScreen() {
         </p>
       ) : null}
 
-      {records.isPending ? <Loading what="the records" /> : null}
+      {records.isPending || records.isPlaceholderData ? <Loading what="the records" /> : null}
       {records.isError ? <QueryError error={records.error} what="The records" onRetry={() => void records.refetch()} /> : null}
 
-      {data && data.items.length === 0 ? (
+      {data && data.items.length === 0 && data.total > 0 ? (
+        <div className="space-y-2 rounded border border-dashed border-slate-400 p-4">
+          <p>This page is past the last page. There are {data.total.toLocaleString('en-US')} records, on {pages} pages.</p>
+          <button type="button" onClick={() => change((next) => next.set('page', String(pages - 1)), true)} className="rounded bg-blue-900 px-3 py-1 font-medium text-white hover:bg-blue-800">Go to the last page</button>
+        </div>
+      ) : null}
+
+      {data && data.items.length === 0 && data.total === 0 ? (
         <div className="rounded border border-dashed border-slate-400 p-4">
           {filtered ? (
             <p>No record fits these filters. Clear the filters to see all records of this month.</p>
@@ -220,12 +230,12 @@ export function RecordsScreen() {
         </div>
       ) : null}
 
-      {data && data.items.length > 0 ? (
+      {data && data.total > 0 ? (
         <>
-          <p className="text-sm" aria-live="polite">
+          {data.items.length > 0 ? <p className="text-sm" aria-live="polite">
             {data.total.toLocaleString('en-US')} records. Your own VAT: {formatCents(toCents(data.vat))}. VAT to claim of the matched records: {formatCents(toCents(data.vatToClaim))}.
-          </p>
-          <div className="overflow-x-auto">
+          </p> : null}
+          {data.items.length > 0 ? <div className="overflow-x-auto">
             <table className="w-full min-w-[56rem] text-sm">
               <caption className="sr-only">Records of {formatMonth(month)}</caption>
               <thead className="text-left text-slate-700">
@@ -241,7 +251,7 @@ export function RecordsScreen() {
               </thead>
               <tbody>{data.items.map((row) => <Row key={row.id} row={row} month={month} />)}</tbody>
             </table>
-          </div>
+          </div> : null}
           <nav aria-label="Pages" className="flex items-center gap-3 text-sm">
             <button type="button" disabled={filters.page === 0} onClick={() => change((next) => next.set('page', String(filters.page - 1)), true)} className="rounded border border-slate-500 px-3 py-1 enabled:hover:bg-slate-100 disabled:text-slate-500">Previous page</button>
             <span>Page {filters.page + 1} of {pages}</span>

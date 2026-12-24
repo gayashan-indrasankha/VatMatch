@@ -2,11 +2,11 @@ import { useQuery } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router';
 import { getOverview } from '../../api/client';
 import type { Import, Overview, Result } from '../../api/types';
-import { formatMoney, formatMonth } from '../../ui/money';
+import { formatMoney, formatMonth, isMonth } from '../../ui/money';
 import { Money } from '../../ui/MoneyCell';
 import { ResultLabel } from '../../ui/ResultLabel';
 import { Screen } from '../../ui/Screen';
-import { Loading, QueryError } from '../../ui/states';
+import { Loading, NotAMonth, QueryError } from '../../ui/states';
 
 const MISMATCHES: Result[] = ['AMOUNT_DIFFERS', 'POSSIBLE_DUPLICATE', 'NOT_REPORTED', 'UNCLEAR'];
 
@@ -153,6 +153,10 @@ function MonthNumbers({ month, data }: { month: string; data: Overview }) {
 /** The Month screen (R10). Every number is a link to the records behind it. */
 export function MonthScreen() {
   const { month = '' } = useParams();
+  return isMonth(month) ? <MonthLoaded month={month} /> : <NotAMonth />;
+}
+
+function MonthLoaded({ month }: { month: string }) {
   const overview = useQuery({ queryKey: ['overview', month], queryFn: () => getOverview(month), retry: false });
   return (
     <Screen title={`Month, ${formatMonth(month)}`}>
