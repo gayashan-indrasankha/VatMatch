@@ -17,7 +17,6 @@ import tools.jackson.databind.JsonNode;
 @SpringBootTest(properties = "vatmatch.demo=false")
 @AutoConfigureMockMvc
 @Import(StatementLog.class)
-@Tag("R14")
 class SnapshotIT extends ReviewTestBase {
 
   @Autowired StatementLog log;
@@ -28,6 +27,7 @@ class SnapshotIT extends ReviewTestBase {
           + " UPDATE match_result SET vat_left = vat_left + 5 WHERE purchase_id = 1";
 
   @Test
+  @Tag("R10")
   void showsOneMomentWhenAnImportFinishesWhileTheOverviewIsRead() throws Exception {
     data.october();
     log.clear();
@@ -41,6 +41,7 @@ class SnapshotIT extends ReviewTestBase {
   }
 
   @Test
+  @Tag("R11")
   void showsOneMomentWhenAnImportFinishesWhileTheRecordsAreRead() throws Exception {
     data.october();
     log.clear();
@@ -56,6 +57,7 @@ class SnapshotIT extends ReviewTestBase {
   }
 
   @Test
+  @Tag("R11")
   void showsOneMomentWhenAnImportFinishesWhileTheIdsAreRead() throws Exception {
     data.october();
     log.clear();

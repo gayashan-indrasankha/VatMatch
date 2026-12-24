@@ -17,7 +17,6 @@ import tools.jackson.databind.JsonNode;
 @SpringBootTest(properties = "vatmatch.demo=false")
 @AutoConfigureMockMvc
 @Import(StatementLog.class)
-@Tag("R14")
 class ListSnapshotIT extends ReviewTestBase {
 
   @Autowired StatementLog log;
@@ -28,6 +27,7 @@ class ListSnapshotIT extends ReviewTestBase {
   }
 
   @Test
+  @Tag("R1")
   void showsOneMomentWhenAnUploadIsSavedWhileTheImportsAreRead() throws Exception {
     data.october();
     log.clear();
@@ -44,6 +44,7 @@ class ListSnapshotIT extends ReviewTestBase {
   }
 
   @Test
+  @Tag("R1")
   void showsOneMomentWhenAProblemIsSavedWhileTheProblemsAreRead() throws Exception {
     data.october();
     data.problem(1, 1, "line 1", "first");
@@ -60,6 +61,7 @@ class ListSnapshotIT extends ReviewTestBase {
   }
 
   @Test
+  @Tag("R7")
   void showsOneMomentWhenAnInvoiceBecomesUnrecordedWhileTheListIsRead() throws Exception {
     data.october();
     log.clear();
@@ -71,6 +73,7 @@ class ListSnapshotIT extends ReviewTestBase {
   }
 
   @Test
+  @Tag("R5")
   void showsOneMomentWhenACreditNoteArrivesWhileTheWaitingListIsRead() throws Exception {
     data.october();
     log.clear();
@@ -86,6 +89,7 @@ class ListSnapshotIT extends ReviewTestBase {
   }
 
   @Test
+  @Tag("R22")
   void showsOneMomentWhenANoteIsWrittenWhileTheHistoryIsRead() throws Exception {
     data.october();
     data.note("PV-3", "ASKED_SUPPLIER", null, 2);
