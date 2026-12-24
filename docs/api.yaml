@@ -858,7 +858,7 @@ components:
     RecordVersion:
       type: object
       description: A record with its result at one moment. It is saved like this in record_change
-      required: [supplierTin, invoiceNumber, invoiceDate, net, vat, result, reason, difference, matchedNumber]
+      required: [supplierTin, invoiceNumber, invoiceDate, net, vat, result, reason, difference, matchedNumber, netLeft, vatLeft]
       properties:
         supplierTin: { $ref: '#/components/schemas/Tin' }
         invoiceNumber: { type: string }
@@ -870,6 +870,11 @@ components:
         difference:
           anyOf: [{ $ref: '#/components/schemas/Difference' }, { type: 'null' }]
         matchedNumber: { type: [string, 'null'] }
+        netLeft:
+          description: What was left on the invoice behind the result, after credit notes
+          anyOf: [{ $ref: '#/components/schemas/Money' }, { type: 'null' }]
+        vatLeft:
+          anyOf: [{ $ref: '#/components/schemas/Money' }, { type: 'null' }]
     RecordChange:
       type: object
       description: What one import changed on a record (R22)
@@ -878,7 +883,9 @@ components:
         run: { type: integer }
         kind:
           type: string
-          description: VALUES_CHANGED if the company's own values changed, whether or not the result did
+          description: |
+            VALUES_CHANGED if the company's own values changed, whether or not the result did.
+            RESULT_CHANGED if only the result, its invoice or what is left on the invoice changed.
           enum: [VALUES_CHANGED, RESULT_CHANGED, REMOVED]
         before: { $ref: '#/components/schemas/RecordVersion' }
         after:

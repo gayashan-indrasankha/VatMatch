@@ -217,7 +217,7 @@ No service is used to keep the application awake. That would use up the free dat
 | What | What to do |
 |---|---|
 | A bad release | Go back to the digest before |
-| The demo is full or a mess | Press reset. When the application wakes up more than a day after the last reset, it also resets by itself |
+| The demo is full or a mess | Press reset. When the application wakes up more than 20 hours after the last reset, it also resets by itself |
 | The data is damaged | Neon can go back up to 6 hours. After that, restore the last `pg_dump` into a new branch and switch to it. VM-34 tries this once |
 | The free database hours are used up | The application answers 503 until the next month, or Gayashan agrees to a paid plan |
 | Azure refuses the region or the subscription | Deploy from the PC with `az`, try the other region, or fall back to the image on the PC with a recorded demo |

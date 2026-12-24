@@ -100,7 +100,7 @@ A UTF-8 CSV file for one month, which the preparer chooses when uploading. Examp
 
 Commas separate the columns, and quotes work as in any CSV file. Spaces around a value and empty lines are ignored. So is the invisible mark (BOM) that Excel puts at the start of a UTF-8 file.
 
-These refuse the whole file, and nothing is saved: a wrong header, text that is not UTF-8, or more than 10,000 rows. A bad row is rejected alone. Three more cases need a rule:
+These refuse the whole file, and nothing is saved: a wrong header, text that is not UTF-8, more than 10,000 rows, or a quote that is not closed in its own line. Such a quote would swallow the rows after it, and they would then look as if they were missing. The answer names the line. A bad row is rejected alone. Three more cases need a rule:
 
 - If several rows in the file share a `record_ref`, all of them are rejected, because VatMatch cannot know which one is right.
 - If a `record_ref` already belongs to another month, the row is rejected.
@@ -117,7 +117,7 @@ When a month's file is uploaded again:
 
 A rejected row never counts as missing, so a typing mistake cannot remove a record. A file with only the header empties the month, after the same confirmation. That is also how an upload to the wrong month is taken back. To notice such a mistake early, the answer says how many good rows are dated in another month.
 
-A supplier is its TIN. The name is only shown and never compared, so a different spelling is not a change. The latest upload decides which name is shown.
+A supplier is its TIN. The name is only shown and never compared, so a different spelling is not a change. The latest upload decides which name is shown, also if it changes nothing else. Within one upload, the last name read wins.
 
 ### Supplier documents (R3, R4, R5)
 
@@ -335,7 +335,7 @@ The database itself guarantees these, so a bug in the Java code cannot break the
 - A record is approved once, and an invoice is claimed once.
 - Only a matched record can be approved, together with the invoice it matched, and it stays matched afterwards.
 - Only a preparer imports, and only an approver approves. Someone who has done one cannot be given the other role.
-- Supplier documents, imports, notes, approvals and history cannot be changed or deleted row by row. Neither can the values of an approved record.
+- Supplier documents, imports with their problems, notes, approvals and history cannot be changed or deleted row by row. Neither can the values of an approved record.
 - A result that says that nothing is left on its invoice cannot be Matched.
 - Money is stored as decimal numbers with two places, never as floating point.
 
@@ -360,11 +360,11 @@ The settings are listed in [delivery.md](delivery.md#where-it-runs).
 
 1. Read and check the whole upload before touching the database. Keep only the fields above from each file, not the file itself.
 2. Start a transaction and lock the `company` row. Every import, approval and reset takes this lock, so they happen one at a time.
-3. Compare the upload with what is saved, and work out the plan: what to add, change, remove, ignore and reject. If a purchase file would remove records and the preparer has not confirmed that number, stop and ask.
-4. If the plan changes nothing, save the import with the current run number, its counts and its problems, and go to step 8. No new run starts, so an approver's open list stays valid.
+3. Compare the upload with what is saved, and work out the plan: what to add, change, remove, ignore and reject. If a purchase file would remove records and the preparer has not confirmed that number, stop and ask. If the plan would take the database above the limits in the settings, refuse the upload. Only the demo sets them ([T21](security.md#threats)).
+4. If the plan changes nothing, save the supplier names and the import with the current run number, its counts and its problems, and go to step 8. No new run starts, so an approver's open list stays valid.
 5. Save the import with its counts and problems and the next run number, then what is new, changed or removed.
 6. Match all unapproved records again. Compare the new results with the saved ones, and write only those that changed, with the new run number. Bring `unrecorded_invoice` up to date.
-7. Add one `record_change` row for each record that was removed, or whose values or result changed. It holds the whole record before and after. Update `current_run`.
+7. Add one `record_change` row for each record that was removed, or whose version changed. A version is what [api.yaml](api.yaml) calls `RecordVersion`: the values, the result, and what is left on its invoice. The row holds the version before and after. Update `current_run`.
 8. Save a history event with the counts for each result and the number of new credit notes, and commit.
 
 If any step fails, nothing is saved. A result counts as changed if its reason, difference, invoice, possible invoices or invoice amounts are different, or if the purchase record itself changed.
@@ -374,7 +374,8 @@ Details that are easy to get wrong:
 - **Delete changed results first, then insert the new ones.** The rule that an invoice has one match is checked row by row. If PV-2 takes over an invoice from PV-1, writing PV-2 first fails. Hibernate runs inserts before deletes when it saves, so this step uses plain SQL.
 - **Ids come from database sequences in blocks of 50.** Hibernate cannot save rows in batches when the database creates each id (`IDENTITY`).
 - **A record's first result needs no `record_change` row.** It is the "before" of its first change, or the current result. This keeps a first import of 5,000 records from writing 5,000 extra rows.
-- **A refused file is still history.** The import is undone, so its `IMPORT_REFUSED` event needs a transaction of its own.
+- **More possible invoices alone add no `record_change` row.** The result gets the new run number, because the approver should not rely on an old list. But both versions would look the same, and one new invoice with a common amount could write thousands of such rows.
+- **A refused file is still history.** The import is undone, so its `IMPORT_REFUSED` event needs a transaction of its own. Asking whether records may be removed is a question and not a refusal, so it writes no event.
 - **A waiting import gives up after 10 seconds** if another one holds the lock, and the answer is 503 with `Retry-After`.
 
 ## Approving, step by step (R13 to R16)
@@ -434,14 +435,16 @@ Approving does not start a new run, because it does not change any other record'
 
 ## Resetting the demo, step by step (R19)
 
-Only in demo mode. Any signed-in visitor can press the button. The application also resets by itself when it starts and the last reset is more than 24 hours old, or when there has been none.
+Only in demo mode. Any signed-in visitor can press the button. The application also resets by itself when it starts and the last reset is more than 20 hours old, or when there has been none. It is 20 hours and not 24, so that the [daily check](delivery.md#watching-it-run) wakes the application and does this, and not the first visitor of the day.
 
 In one transaction:
 
 1. Lock the `company` row, like every import and approval. For the automatic reset, check only now how old the last one is.
-2. Empty every table except `app_user` and `company` with a single `TRUNCATE`. **The run counter and the sequences go on counting.** So an old list, an old record id or an old request key can never fit the new data, and approving from a list that was open before the reset gets 409.
+2. Empty every table in [schema.sql](schema.sql) except `app_user` and `company` with a single `TRUNCATE`. Name them one by one: Flyway's own table must keep its rows, or the next start would try to create everything again. **The run counter and the sequences go on counting.** So an old list, an old record id or an old request key can never fit the new data, and approving from a list that was open before the reset gets 409.
 3. Save a `DEMO_RESET` event with the visitor's name, or `system` for the automatic one.
 4. Import the sample month through the same code as an upload, in the name of the demo preparer, because the database lets nobody else import. This starts new runs.
+
+The sample month is September 2026. The generator makes it with 2,000 records of the typical kind, which is enough to show bulk approval and small enough for a quick reset, and with suppliers that appear nowhere else. The files a visitor can download are [purchases.csv](samples/purchases.csv) and [supplier-documents.zip](samples/supplier-documents.zip) for October 2026. After a reset, uploading them removes nothing and gives the [twelve results](#worked-examples) of this document.
 
 ## API
 
@@ -586,7 +589,7 @@ How it must behave:
 | An upload that changes nothing starts no run | It would have cleared the approver's selection for no reason |
 | How the demo is reset, step by step | Draft 1 only named the button |
 | New package `runs`, and a table of which package may use which | Imports and matching can be built by two agents at once |
-| CSV: BOM, encoding, row limit, repeated and foreign references, amount size | Draft 1 did not say what happens |
+| CSV: BOM, encoding, open quotes, row limit, repeated and foreign references, amount size | Draft 1 did not say what happens |
 | XML: namespace, currency on amounts, total check, contradicting files, direct children only | Draft 1 did not say what happens. `ID` appears several times in a UBL file |
 | Database: roles, matched pairs, supplier documents and approved records are now protected by constraints | Tests on PostgreSQL 18 showed that draft 1 let a preparer be saved as the approver, and let supplier invoices be overwritten |
 | New tables `record_change` and `review_note` | R21 and R22 |

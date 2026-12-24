@@ -160,7 +160,8 @@ CREATE TABLE unrecorded_invoice (
     invoice_id bigint PRIMARY KEY REFERENCES supplier_invoice
 );
 
--- What changed on a record: one row for each import that changed its values or its result, or removed it.
+-- What changed on a record: one row for each import that changed its values, its result or what is left on
+-- its invoice, or removed it.
 -- before and after are both the whole record with its result (RecordVersion in api.yaml).
 -- It keeps the reference and not a foreign key, so it outlives a record that is removed.
 -- A record's first result needs no row: it is the "before" of its first change, or the current one.
@@ -228,6 +229,8 @@ BEGIN
     RAISE EXCEPTION 'rows in % cannot be changed or deleted', TG_TABLE_NAME;
 END $$;
 CREATE TRIGGER file_import_is_final BEFORE UPDATE OR DELETE ON file_import
+    FOR EACH ROW EXECUTE FUNCTION refuse_change();
+CREATE TRIGGER import_problem_is_final BEFORE UPDATE OR DELETE ON import_problem
     FOR EACH ROW EXECUTE FUNCTION refuse_change();
 CREATE TRIGGER supplier_invoice_is_final BEFORE UPDATE OR DELETE ON supplier_invoice
     FOR EACH ROW EXECUTE FUNCTION refuse_change();

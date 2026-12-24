@@ -174,7 +174,7 @@ A reader for the CSV contract, and a plan that says what an upload would add, ch
 - **Accepted when:**
   - Each rule in the CSV table has a test with a good and a bad value
   - Every rejected row has its line number and a reason in plain words
-  - What refuses the whole file follows the design: a wrong header, another encoding, or more than 10,000 rows
+  - What refuses the whole file follows the design: a wrong header, another encoding, more than 10,000 rows, or a quote that is not closed in its own line. The answer names that line
   - The plan is worked out without a database, and uploading the same file twice gives an empty plan
   - A file with only the header plans to empty the month, and good rows dated in another month are counted
 
@@ -212,12 +212,12 @@ The Month and Records screens on made-up server answers.
 The upload of purchase records, from the file to saved results, in one transaction.
 
 - **Who and where:** backend-engineer, on `feature/VM-12-save-purchase-files-and-match-again`, in `backend/src/main/java/lk/vatmatch/imports/**`, `backend/src/test/java/lk/vatmatch/imports/**`, `backend/src/main/java/lk/vatmatch/runs/**`, `backend/src/test/java/lk/vatmatch/runs/**`, `docs/learn/imports.md`
-- **Read first:** [design.md, importing step by step r1 to r6 r22](../design.md#importing-step-by-step-r1-to-r6-r22), [api.yaml](../api.yaml)
+- **Read first:** [design.md, importing step by step r1 to r6 r22](../design.md#importing-step-by-step-r1-to-r6-r22), [design.md, purchase records r1 r2](../design.md#purchase-records-r1-r2), [api.yaml](../api.yaml)
 - **Explain it in:** `docs/learn/imports.md`
 - **Tests that must exist and pass:** `ImportPurchasesIT`, `RecordChangeIT`, `UploadLimitIT`
 - **Checked with:** `mvnw -B -ntp verify`
 - **Accepted when:**
-  - Uploading the same file twice changes nothing, and does not start a new run
+  - Uploading the same file twice changes nothing, and does not start a new run. A corrected supplier name is saved anyway
   - If any step fails, nothing is saved except the refused import in the history
   - A record that changed gets one row with everything before and after it, and a first import of 5,000 records writes none
   - Records are only removed after the preparer confirmed their number
@@ -408,15 +408,16 @@ A small evaluation in every build, and the full one with a report.
 
 A sample month, sample files to download, limits, and the reset.
 
-- **Who and where:** backend-engineer, on `feature/VM-26-add-the-public-demo`, in `backend/src/main/java/lk/vatmatch/demo/**`, `backend/src/test/java/lk/vatmatch/demo/**`
+- **Who and where:** backend-engineer, on `feature/VM-26-add-the-public-demo`, in `backend/src/main/java/lk/vatmatch/demo/**`, `backend/src/test/java/lk/vatmatch/demo/**`, `backend/src/main/java/lk/vatmatch/imports/**`, `backend/src/test/java/lk/vatmatch/imports/**`
 - **Read first:** [requirements.md, public demo](../requirements.md#public-demo), [design.md, resetting the demo step by step r19](../design.md#resetting-the-demo-step-by-step-r19), [security.md, threats](../security.md#threats)
 - **Tests that must exist and pass:** `DemoIT`, `DemoLimitIT`
 - **Checked with:** `mvnw -B -ntp verify`
 - **Accepted when:**
   - Demo mode is off unless it is switched on, and then nothing of it answers
   - A reset during a review makes the open list refuse approvals (C13), because the run counter and the ids go on counting
-  - The demo resets itself at the start if the last reset is more than a day old, and only then
-  - Uploads above the limits are refused with a plain sentence
+  - The demo resets itself at the start if the last reset is more than 20 hours old or if there was none, and only then. After a reset, the application still starts again
+  - The files to download are the same bytes as in docs/samples. After a reset, uploading them removes nothing and gives the twelve results in the design
+  - The import itself refuses an upload that would go above the limits, with a plain sentence. Without demo mode there are no limits
 
 ## VM-27 Attack the running application
 

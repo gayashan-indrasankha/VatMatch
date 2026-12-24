@@ -46,7 +46,7 @@ Everything that crosses into the trusted box is checked there, again, whatever t
 | T18 | Error messages that show SQL, paths or stack traces | Medium | One error format with a code and a plain sentence. Details only go to the log | `ErrorFormatIT` |
 | T19 | Secrets in the repository, the image or the logs | High | Secrets come from the environment. A secret scan runs on every push. The log never has passwords, TINs, amounts or file contents | `gitleaks` in CI, `LogContentIT` |
 | T20 | A dependency or GitHub Action with a known hole, or one that was taken over | Medium | Lock files, Dependabot alerts, a scan on every push, and actions pinned to an exact commit | The scan in CI |
-| T21 | Visitors who fill the public demo or upload real data | Medium | At most 50,000 records and 50,000 supplier documents, at most 20 saved suggestions for each record, a reset button, a warning next to the upload button, and a fresh start when the application wakes up more than a day after the last reset | `DemoLimitIT` |
+| T21 | Visitors who fill the public demo or upload real data | Medium | At most 50,000 records and 50,000 supplier documents, at most 20 saved suggestions for each record, a reset button, a warning next to the upload button, and a fresh start when the application wakes up more than 20 hours after the last reset | `DemoLimitIT` |
 | T22 | The page shown inside another site, or a file read as the wrong type | Low | `frame-ancestors 'none'`, `nosniff` and a strict `Referrer-Policy` | `SecurityHeadersIT` |
 
 ## Reading XML safely
