@@ -89,6 +89,13 @@ public final class PurchaseFileReader {
             number,
             "The file has more than " + MAX_ROWS + " rows. Line " + number + " is the first over.");
       }
+      if (lines.tooLong()) {
+        // Only the row is rejected. No valid row comes near this length.
+        problems.add(
+            new RowProblem(
+                number, "", "This line is longer than " + MAX_LINE_LENGTH + " characters"));
+        continue;
+      }
       if (quotesAreOdd(line)) {
         throw new FileRefusedException(
             number, "A quote on line " + number + " is not closed. Close it on the same line.");
@@ -259,6 +266,11 @@ public final class PurchaseFileReader {
     private int pushedBack = -2;
     private boolean first = true;
     private boolean started;
+    private boolean tooLong;
+
+    boolean tooLong() {
+      return tooLong;
+    }
 
     LineSource(Reader reader) {
       this.reader = reader;
@@ -272,7 +284,7 @@ public final class PurchaseFileReader {
     String nextNonBlank() {
       String line;
       while ((line = next()) != null) {
-        if (!line.isBlank()) {
+        if (tooLong || !line.isBlank()) {
           return line;
         }
       }
@@ -287,13 +299,14 @@ public final class PurchaseFileReader {
         }
         number++;
         started = true;
+        tooLong = false;
         var sb = new StringBuilder();
         while (c != -1 && c != '\n' && c != '\r') {
-          if (sb.length() >= MAX_LINE_LENGTH) {
-            throw new FileRefusedException(
-                number, "Line " + number + " is longer than " + MAX_LINE_LENGTH + " characters.");
+          if (sb.length() < MAX_LINE_LENGTH) {
+            sb.append((char) c);
+          } else {
+            tooLong = true; // keep reading to the end of the line, but keep nothing more
           }
-          sb.append((char) c);
           c = read();
         }
         if (c == '\r') {

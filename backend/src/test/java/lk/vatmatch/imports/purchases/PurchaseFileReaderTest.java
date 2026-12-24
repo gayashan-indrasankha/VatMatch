@@ -255,9 +255,15 @@ class PurchaseFileReaderTest {
   }
 
   @Test
-  void refusesALineThatIsFarTooLong() {
-    assertThatThrownBy(() -> read("PV-1,999100001," + "x".repeat(5_000)))
-        .isInstanceOfSatisfying(FileRefusedException.class, e -> assertThat(e.line()).isEqualTo(2));
+  void rejectsOnlyTheRowWhenALineIsFarTooLongAndGoesOn() {
+    var file = read("PV-1,999100001," + "x".repeat(5_000) + "\n" + GOOD.replace("PV-1", "PV-2"));
+
+    assertThat(file.rows()).extracting(PurchaseRow::recordRef).containsExactly("PV-2");
+    assertThat(file.problems()).hasSize(1);
+    assertThat(file.problems().get(0).line()).isEqualTo(2);
+    assertThat(file.problems().get(0).problem())
+        .isEqualTo("This line is longer than 2000 characters");
+    assertThat(file.rowCount()).isEqualTo(2);
   }
 
   @Test
