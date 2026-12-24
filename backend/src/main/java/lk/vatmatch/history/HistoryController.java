@@ -25,7 +25,7 @@ class HistoryController {
     this.json = json;
   }
 
-  @GetMapping("/api/history")
+  @GetMapping(value = "/api/history", produces = "application/json")
   HistoryPage list(
       @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "50") int size) {
     if (page < 0 || size < 1 || size > 200) {
