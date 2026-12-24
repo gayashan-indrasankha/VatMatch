@@ -52,14 +52,14 @@ class RecordController {
       String net,
       String vat,
       String vatToClaim,
-      String result,
-      String reason,
-      String difference,
+      Result result,
+      Reason reason,
+      Difference difference,
       String message,
       String matchedNumber,
       boolean approved,
       int changedInRun,
-      String latestDecision) {}
+      Decision latestDecision) {}
 
   record Page(
       int page, int size, long total, int run, String vat, String vatToClaim, List<Row> items) {}
@@ -187,6 +187,7 @@ class RecordController {
                           rs.getBigDecimal("vat_left"),
                           rs.getBigDecimal("invoice_net"),
                           rs.getBigDecimal("invoice_vat"));
+              String latest = rs.getString("latest_decision");
               boolean isMatched = "MATCHED".equals(rs.getString("result"));
               BigDecimal saved = rs.getBigDecimal("approved_vat");
               return new Row(
@@ -201,14 +202,14 @@ class RecordController {
                   isMatched
                       ? Amounts.text(saved != null ? saved : rs.getBigDecimal("vat_left"))
                       : null,
-                  rs.getString("result"),
-                  reason,
-                  differs,
+                  Result.valueOf(rs.getString("result")),
+                  Reason.valueOf(reason),
+                  differs == null ? null : Difference.valueOf(differs),
                   Messages.of(reason, differs, net, vat, invoice, rs.getString("other_record")),
                   matched,
                   rs.getBoolean("approved"),
                   rs.getInt("changed_in_run"),
-                  rs.getString("latest_decision"));
+                  latest == null ? null : Decision.valueOf(latest));
             },
             values.toArray());
 

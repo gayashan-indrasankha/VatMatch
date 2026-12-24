@@ -26,7 +26,7 @@ class MonthController {
 
   record CountAndVat(long records, String vat) {}
 
-  record ResultLine(String result, long records, String vat) {}
+  record ResultLine(Result result, long records, String vat) {}
 
   record AmountDiffers(long net, long vat, long both) {}
 
@@ -34,7 +34,7 @@ class MonthController {
 
   record Upload(
       long id,
-      String kind,
+      UploadKind kind,
       String month,
       String fileName,
       int run,
@@ -132,7 +132,8 @@ class MonthController {
     BigDecimal mismatchVat = BigDecimal.ZERO;
     List<ResultLine> results = new ArrayList<>();
     for (int at = 0; at < RESULTS.size(); at++) {
-      results.add(new ResultLine(RESULTS.get(at), count[at], Amounts.text(vat[at])));
+      results.add(
+          new ResultLine(Result.valueOf(RESULTS.get(at)), count[at], Amounts.text(vat[at])));
       if (at > 0) {
         mismatchCount += count[at];
         mismatchVat = mismatchVat.add(vat[at]);
@@ -198,7 +199,7 @@ class MonthController {
           LocalDate claim = rs.getObject("claim_month", LocalDate.class);
           return new Upload(
               rs.getLong("id"),
-              rs.getString("kind"),
+              UploadKind.valueOf(rs.getString("kind")),
               claim == null ? null : Months.text(claim),
               rs.getString("file_name"),
               rs.getInt("run_number"),
