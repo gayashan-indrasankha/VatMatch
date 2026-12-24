@@ -25,8 +25,11 @@ describe('AppFrame', () => {
     server.use(...signedInHandlers(true));
     server.use(http.get('/api/me', () => HttpResponse.json({ username: 'demo-preparer', displayName: 'Nimal (demo)', role: 'PREPARER' })));
     renderApp('/');
-    const who = (await screen.findByText('Preparer: Nimal (demo)')).parentElement;
-    expect(who?.textContent).toBe('Preparer: Nimal (demo)');
+    await screen.findByText('Preparer: Nimal (demo)');
+    // The text of the demo flag comes from a second request, so wait until it was asked for: the Month link shows the session was loaded.
+    await screen.findByRole('link', { name: 'Month' });
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(screen.getByText('Preparer: Nimal (demo)').parentElement?.textContent).toBe('Preparer: Nimal (demo)');
   });
 
   it('[R20] shows the honesty line on the sign-in screen', async () => {
