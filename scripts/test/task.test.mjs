@@ -62,9 +62,9 @@ else if (all.startsWith('pr create')) { state.pr = { number: 7, title: flag('--t
 else if (all.startsWith('pr list')) out(state.pr && state.pr.state === 'open' ? [state.pr] : []);
 else if (all.startsWith('pr comment')) { state.comment = fs.readFileSync(flag('--body-file'), 'utf8'); save(); console.log('https://github.com/owner/repo/pull/7#issuecomment-1'); }
 else if (all.includes('/issues/7')) out({ user: person, state: state.pr.state, performed_via_github_app: state.app, pull_request: { merged_at: state.pr.merge } });
-else if (all.includes('/pulls/7/commits')) out([{ sha: 'abcdef1234', author: person, committer: person }]);
+else if (all.includes('/pulls/7/commits')) out([{ sha: 'abcdef1234', author: state.author ?? person, committer: state.committer ?? person }]);
 else if (all.includes('/pulls/7')) out({ merge_commit_sha: state.pr.merge });
-else if (all.includes('/commits/')) out({ author: person, commit: { message: git('show', '-s', '--format=%B', 'main') } });
+else if (all.includes('/commits/')) out({ author: state.mergeAuthor ?? person, commit: { message: git('show', '-s', '--format=%B', 'main') } });
 else if (all.startsWith('pr merge')) {
   const head = flag('--match-head-commit'); const tree = git('rev-parse', head + '^{tree}');
   const id = git('-c', 'user.name=Test Person', '-c', 'user.email=test@example.com', 'commit-tree', tree, '-p', 'main', '-p', head, '-m', flag('--subject'), '-m', flag('--body'));
@@ -136,6 +136,13 @@ test('one task goes from start to merge, and every shortcut is refused', () => {
   github({ app: { name: 'Some App' } });
   assert.match(task('pr', 'VM-01').text, /STOP, and tell Gayashan[\s\S]*GitHub shows the app Some App/);
   github({ app: null });
+
+  // Another person as author or committer of a commit is noticed.
+  github({ author: { login: 'someone' } });
+  assert.match(task('pr', 'VM-01').text, /STOP, and tell Gayashan[\s\S]*abcdef1: GitHub shows someone as author/);
+  github({ author: null, committer: { login: 'someone' } });
+  assert.match(task('pr', 'VM-01').text, /STOP, and tell Gayashan[\s\S]*abcdef1: GitHub shows someone as committer/);
+  github({ committer: null });
 
   passes(task('verify', 'VM-01'));
   passes(task('review', 'VM-01', 'pass', review));
@@ -365,4 +372,19 @@ test('a task may change its own files, the task list, and shared settings of the
   assert.deepEqual(outside({ files: ['Dockerfile'] }, ['Dockerfile', 'backend/src/main/resources/application.yaml']), ['backend/src/main/resources/application.yaml']);
   assert.ok(fits('backend/src/main/java/lk/vatmatch/matching/a/B.java', 'backend/src/*/java/lk/vatmatch/matching/**'));
   assert.ok(!fits('backend/src/main/other/java/lk/vatmatch/matching/B.java', 'backend/src/*/java/lk/vatmatch/matching/**'));
+});
+
+test('another person as the author of the merge is noticed', () => {
+  // The last test, because the stop leaves the merged branch and its folder behind.
+  const engineer = agent('engineer');
+  const repaired = JSON.parse(readFileSync(path.join(engineer, 'docs/plan/tasks.json'), 'utf8'));
+  repaired.checks.docs.run = 'node -e 0';
+  write('docs/plan/tasks.json', JSON.stringify(repaired, null, 2), engineer);
+  commit('Repair the check', engineer);
+  passes(at(engineer, 'verify', 'VM-05'));
+  passes(at(engineer, 'review', 'VM-05', 'pass', review));
+  passes(task('pr', 'VM-05', description));
+  github({ mergeAuthor: { login: 'someone' } });
+  assert.match(task('merge', 'VM-05').text, /STOP, and tell Gayashan[\s\S]*GitHub shows someone as the author of the merge/);
+  github({ mergeAuthor: null });
 });
