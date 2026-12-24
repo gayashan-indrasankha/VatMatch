@@ -200,10 +200,13 @@ public final class SupplierDocumentReader {
         byKey.computeIfAbsent(d.key(), k -> new ArrayList<>()).add(d);
       }
       var kept = new ArrayList<SupplierDocument>();
+      var collapsed = new LinkedHashMap<String, List<String>>();
       for (List<SupplierDocument> same : byKey.values()) {
         SupplierDocument first = same.get(0);
         if (same.stream().allMatch(first::sameContentAs)) {
           kept.add(first);
+          collapsed.put(
+              first.key(), same.stream().skip(1).map(SupplierDocument::fileName).toList());
         } else {
           for (SupplierDocument d : same) {
             problems.add(
@@ -214,7 +217,7 @@ public final class SupplierDocumentReader {
           }
         }
       }
-      return new DocumentUpload(files, List.copyOf(kept), List.copyOf(problems));
+      return new DocumentUpload(files, List.copyOf(kept), List.copyOf(problems), collapsed);
     }
   }
 }

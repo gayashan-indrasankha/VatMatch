@@ -37,6 +37,14 @@ class CreditNoteIT extends ImportTestBase {
     assertThat(answer.body().path("added").asInt()).isEqualTo(1);
   }
 
+  /** A map that keeps this order, unlike Map.of, whose order changes between JVM starts. */
+  private static Map<String, String> fixedOrder() {
+    var files = new java.util.LinkedHashMap<String, String>();
+    files.put("a-credit-note.xml", sample("credit-note.xml"));
+    files.put("z-invoice.xml", sample("invoice.xml"));
+    return files;
+  }
+
   private String finalResult() {
     return jdbc.queryForObject(RESULT, String.class);
   }
@@ -69,15 +77,7 @@ class CreditNoteIT extends ImportTestBase {
 
     emptyTheTables();
     upload(preparer, "2026-10", PV_1006, null);
-    Answer both =
-        uploadDocuments(
-            preparer,
-            "both.zip",
-            zip(
-                new java.util.LinkedHashMap<>(
-                    Map.of(
-                        "a-credit-note.xml", sample("credit-note.xml"),
-                        "z-invoice.xml", sample("invoice.xml")))));
+    Answer both = uploadDocuments(preparer, "both.zip", zip(fixedOrder()));
     assertThat(both.body().path("added").asInt()).isEqualTo(2);
 
     assertThat(finalResult()).isEqualTo(invoiceFirst);
@@ -108,6 +108,10 @@ class CreditNoteIT extends ImportTestBase {
     assertThat(before.path("result").asString()).isEqualTo("MATCHED");
     assertThat(after.path("result").asString()).isEqualTo("AMOUNT_DIFFERS");
     assertThat(after.path("reason").asString()).isEqualTo("CREDIT_NOTE_NOT_DEDUCTED");
+    assertThat(before.path("netLeft").asString()).isEqualTo("40000.00");
+    assertThat(before.path("vatLeft").asString()).isEqualTo("7200.00");
+    assertThat(after.path("netLeft").asString()).isEqualTo("35000.00");
+    assertThat(after.path("vatLeft").asString()).isEqualTo("6300.00");
   }
 
   @Test

@@ -37,15 +37,26 @@ record DocumentPlan(
       } else if (before.sameContentAs(document)) {
         repeated++;
       } else {
-        rejected.add(
-            new DocumentProblem(
-                document.fileName(),
-                "This supplier, type and number were received before with other contents"));
+        // Every identical file folded into this one says the same wrong thing, so all are rejected.
+        List<String> same = upload.collapsed().getOrDefault(document.key(), List.of());
+        repeated -= same.size();
+        for (String name : concat(document.fileName(), same)) {
+          rejected.add(
+              new DocumentProblem(
+                  name, "This supplier, type and number were received before with other contents"));
+        }
         continue;
       }
       names.put(document.supplierTin(), document.supplierName());
     }
     return new DocumentPlan(List.copyOf(added), repeated, List.copyOf(rejected), Map.copyOf(names));
+  }
+
+  private static List<String> concat(String first, List<String> more) {
+    var all = new ArrayList<String>();
+    all.add(first);
+    all.addAll(more);
+    return all;
   }
 
   int creditNotes() {

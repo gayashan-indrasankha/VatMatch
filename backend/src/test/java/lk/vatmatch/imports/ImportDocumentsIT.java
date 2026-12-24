@@ -367,6 +367,101 @@ class ImportDocumentsIT extends ImportTestBase {
   }
 
   @Test
+  @Tag("R4")
+  void rejectsEveryIdenticalFileThatContradictsASavedDocument() throws Exception {
+    Session preparer = signInAsPreparer();
+    uploadDocuments(preparer, "invoice.xml", sampleBytes("invoice.xml"));
+    String other = sample("invoice.xml").replace("2026-10-12", "2026-10-13");
+    Map<String, String> files = new LinkedHashMap<>();
+    files.put("a.xml", other);
+    files.put("b.xml", other);
+
+    Answer answer = uploadDocuments(preparer, "two.zip", zip(files));
+
+    assertThat(answer.body().path("repeated").asInt()).isZero();
+    assertThat(answer.body().path("added").asInt()).isZero();
+    assertThat(answer.body().path("rejected").asInt()).isEqualTo(2);
+    assertThat(
+            jdbc.queryForList(
+                "SELECT place FROM import_problem p JOIN file_import f ON f.id = p.import_id"
+                    + " WHERE f.file_name = 'two.zip' ORDER BY place",
+                String.class))
+        .containsExactly("a.xml", "b.xml");
+  }
+
+  private static String changeNet(String xml) {
+    return xml.replace("40000.00", "41000.00").replace("47200.00", "48200.00");
+  }
+
+  private static String changeVat(String xml) {
+    return xml.replace("7200.00", "7300.00").replace("47200.00", "47300.00");
+  }
+
+  private static String changeReferencedInvoice(String xml) {
+    return xml.replace(
+        "26OCT_COL_00140</cbc:ID></cac:InvoiceDocumentReference>",
+        "26OCT_COL_00150</cbc:ID></cac:InvoiceDocumentReference>");
+  }
+
+  private void rejectsAChangedFieldAgainstASavedDocumentAndInsideOneUpload(
+      String file, java.util.function.UnaryOperator<String> change) throws Exception {
+    Session preparer = signInAsPreparer();
+    String changed = change.apply(sample(file));
+    assertThat(changed).isNotEqualTo(sample(file));
+    uploadDocuments(preparer, file, sampleBytes(file));
+
+    Answer saved = uploadDocuments(preparer, "changed.xml", changed.getBytes());
+
+    assertThat(saved.body().path("rejected").asInt()).isEqualTo(1);
+    assertThat(saved.body().path("added").asInt()).isZero();
+    assertThat(saved.body().path("repeated").asInt()).isZero();
+
+    emptyTheTables();
+    Map<String, String> both = new LinkedHashMap<>();
+    both.put("original.xml", sample(file));
+    both.put("changed.xml", changed);
+    Answer inside = uploadDocuments(preparer, "both.zip", zip(both));
+
+    assertThat(inside.body().path("rejected").asInt()).isEqualTo(2);
+    assertThat(inside.body().path("added").asInt()).isZero();
+    assertThat(count("supplier_invoice") + count("credit_note")).isZero();
+  }
+
+  @Test
+  @Tag("R4")
+  void rejectsAnInvoiceWhoseNetChanged() throws Exception {
+    rejectsAChangedFieldAgainstASavedDocumentAndInsideOneUpload(
+        "invoice.xml", ImportDocumentsIT::changeNet);
+  }
+
+  @Test
+  @Tag("R4")
+  void rejectsAnInvoiceWhoseVatChanged() throws Exception {
+    rejectsAChangedFieldAgainstASavedDocumentAndInsideOneUpload(
+        "invoice.xml", ImportDocumentsIT::changeVat);
+  }
+
+  @Test
+  @Tag("R4")
+  void rejectsAnInvoiceWhoseDateChanged() throws Exception {
+    rejectsAChangedFieldAgainstASavedDocumentAndInsideOneUpload(
+        "invoice.xml", xml -> xml.replace("2026-10-12", "2026-10-13"));
+  }
+
+  @Test
+  @Tag("R4")
+  void rejectsACreditNoteWhoseNetVatDateOrReferencedInvoiceChanged() throws Exception {
+    rejectsAChangedFieldAgainstASavedDocumentAndInsideOneUpload(
+        "credit-note.xml", xml -> xml.replace("5000.00", "5100.00").replace("5900.00", "6000.00"));
+    emptyTheTables();
+    rejectsAChangedFieldAgainstASavedDocumentAndInsideOneUpload(
+        "credit-note.xml", xml -> xml.replace("900.00", "910.00").replace("5900.00", "5910.00"));
+    emptyTheTables();
+    rejectsAChangedFieldAgainstASavedDocumentAndInsideOneUpload(
+        "credit-note.xml", ImportDocumentsIT::changeReferencedInvoice);
+  }
+
+  @Test
   @Tag("R3")
   void keepsTheLatestSupplierName() throws Exception {
     Session preparer = signInAsPreparer();
