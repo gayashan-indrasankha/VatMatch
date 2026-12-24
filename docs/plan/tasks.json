@@ -11,7 +11,8 @@
     { "id": "G6", "decides": "Gayashan", "day": 7, "title": "Version 1.0.0" }
   ],
   "checks": {
-    "docs": { "dir": ".", "run": "node scripts/check-docs.mjs" },
+    "docs": { "dir": ".", "run": "node scripts/check-docs.mjs", "from": "VM-01" },
+    "tests": { "dir": ".", "run": "node scripts/check-tests.mjs", "from": "VM-04" },
     "scripts": { "dir": ".", "run": "node --test \"scripts/**/*.test.mjs\"" },
     "unit": { "dir": "backend", "run": "mvnw -B -ntp test", "reports": ["target/surefire-reports"] },
     "backend": { "dir": "backend", "run": "mvnw -B -ntp verify", "reports": ["target/surefire-reports", "target/failsafe-reports"] },
@@ -83,8 +84,8 @@
       "accept": [
         "Every check has been seen failing on a bad example, on the PC or on a branch that was deleted, and the pull request lists how",
         "Actions are pinned to an exact commit, and the token can only read",
-        "The jobs have the names under \"ci\" in this list. A job with nothing to check in a pull request is skipped, and a run takes less than 10 minutes",
-        "The test check fails when a merged task covers an R or T number that no test names. It does not ask for Q numbers, because those are measured",
+        "The workflow is .github/workflows/checks.yml, and its jobs have the names under \"ci\" in this list. A job with nothing to check in a pull request is skipped, and a run takes less than 10 minutes",
+        "The test check fails when a merged task, or the task of the branch itself, covers an R or T number that no test names. It does not ask for Q numbers, because those are measured",
         "The same checks run on main as soon as the repository is public"
       ],
       "tests": [], "verify": ["scripts", "docs"]

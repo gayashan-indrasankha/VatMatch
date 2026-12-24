@@ -52,7 +52,7 @@ Four habits matter most, because agents write both the code and the tests:
 
 ## Which test covers what
 
-JUnit tests carry a tag such as `@Tag("R13")` or `@Tag("T1")`. Vitest and Playwright tests have it in their title, such as `[R20]`. Once a task is merged, CI fails if a requirement or High threat it covers has no test with that number (Q4, Q7). Which test covers which threat is in [security.md](security.md#threats).
+JUnit tests carry a tag such as `@Tag("R13")` or `@Tag("T1")`. Vitest and Playwright tests have it in their title, such as `[R20]`. `scripts/check-tests.mjs` fails if a requirement or High threat has no test with its number, once a task that covers it is merged, and already on that task's own branch (Q4, Q7). It runs in `verify` and in CI. Which test covers which threat is in [security.md](security.md#threats).
 
 | Requirement | Tests | Task |
 |---|---|---|

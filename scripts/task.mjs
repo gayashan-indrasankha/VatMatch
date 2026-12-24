@@ -179,7 +179,9 @@ const commands = {
     if (git('status', '--porcelain')) stop('There are uncommitted changes. Only a commit can be checked');
     const started = Date.now();
     const reports = [];
-    const checks = [...new Set([...t.verify, 'docs'])].map((name) => {
+    // Some checks run for every task, from the one on that creates them.
+    const always = Object.keys(plan.checks).filter((name) => plan.checks[name].from === t.id || done.has(plan.checks[name].from));
+    const checks = [...new Set([...t.verify, ...always])].map((name) => {
       const { dir, run: line_, reports: folders = [] } = plan.checks[name];
       const from = Date.now();
       const result = spawnSync(line_.replace(/^mvnw/, process.platform === 'win32' ? '.\\mvnw.cmd' : './mvnw'), {

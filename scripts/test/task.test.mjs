@@ -38,7 +38,7 @@ const common = { kind: 'feature', agent: 'backend-engineer', size: 'S', covers: 
 const plan = {
   sizes: { S: 15, M: 35, L: 70 },
   gates: [{ id: 'G1', decides: 'lead', day: 1, title: 'One' }, { id: 'G2', decides: 'Gayashan', day: 2, title: 'Two' }],
-  checks: { docs: { dir: '.', run: 'node -e 0' }, unit: { dir: '.', run: 'node make-report.mjs', reports: ['reports'] } },
+  checks: { docs: { dir: '.', run: 'node -e 0' }, late: { dir: '.', run: 'node -e 0', from: 'VM-02' }, unit: { dir: '.', run: 'node make-report.mjs', reports: ['reports'] } },
   ci: { Fast: 'VM-04' },
   tasks: [
     { ...common, id: 'VM-01', title: 'Add the first thing', day: 1, after: [], files: ['a/**'], tests: ['FirstTest'], verify: ['unit'] },
@@ -110,7 +110,9 @@ test('one task goes from start to merge, and every shortcut is refused', () => {
 
   // Nothing is ready before it was checked, reviewed and pushed.
   assert.match(task('ready', 'VM-01').text, /MISSING {2}The branch is pushed[\s\S]*MISSING {2}The checks passed/);
-  assert.match(passes(task('verify', 'VM-01')), /ran FirstTest[\s\S]*VM-01 passed/);
+  const checked = passes(task('verify', 'VM-01'));
+  assert.match(checked, /ran FirstTest[\s\S]*VM-01 passed/);
+  assert.doesNotMatch(checked, /late/, 'a check that a later task creates does not run yet');
   passes(task('review', 'VM-01', 'pass', review));
   assert.match(task('merge', 'VM-01').text, /not ready[\s\S]*MISSING {2}The branch is pushed/);
 
@@ -204,7 +206,7 @@ test('a check only counts for a clean commit with files of the task', () => {
   assert.match(at(second, 'verify', 'VM-02').text, /FAILED {2}a\/stray\.txt is not a file of this task/);
   git('-C', second, 'rm', '-q', 'a/stray.txt');
   git('-C', second, 'commit', '-m', 'Remove the file of another task');
-  passes(at(second, 'verify', 'VM-02'));
+  assert.match(passes(at(second, 'verify', 'VM-02')), /ok {6}late/, 'a check runs for every task from the one on that creates it');
   // Something changes a file while the checks run.
   const plan_ = JSON.parse(readFileSync(path.join(second, 'docs/plan/tasks.json'), 'utf8'));
   plan_.tasks[1].verify = ['unit'];

@@ -4,6 +4,8 @@
 
 Every task is one branch and one pull request. What "done" means for all of them is in [quality.md](../quality.md#ready-and-done). The order and the parallel lanes are in [the roadmap](roadmap.md).
 
+Every task also runs `node scripts/check-docs.mjs` (from VM-01 on) and `node scripts/check-tests.mjs` (from VM-04 on).
+
 Sizes are estimates of the agents' time from start to merge, with checks, review and one round of fixes: S is 15 minutes, M is 35 and L is 70. They are corrected with real numbers after Day 1.
 
 | Task | What | Agent | Size | Day | After | Covers |
@@ -102,8 +104,8 @@ A GitHub Actions workflow with one job for each kind of check.
 - **Accepted when:**
   - Every check has been seen failing on a bad example, on the PC or on a branch that was deleted, and the pull request lists how
   - Actions are pinned to an exact commit, and the token can only read
-  - The jobs have the names under "ci" in this list. A job with nothing to check in a pull request is skipped, and a run takes less than 10 minutes
-  - The test check fails when a merged task covers an R or T number that no test names. It does not ask for Q numbers, because those are measured
+  - The workflow is .github/workflows/checks.yml, and its jobs have the names under "ci" in this list. A job with nothing to check in a pull request is skipped, and a run takes less than 10 minutes
+  - The test check fails when a merged task, or the task of the branch itself, covers an R or T number that no test names. It does not ask for Q numbers, because those are measured
   - The same checks run on main as soon as the repository is public
 
 ## VM-05 Compare invoice numbers and amounts
