@@ -2,6 +2,8 @@ package lk.vatmatch.review;
 
 import java.math.BigDecimal;
 import java.sql.Date;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
@@ -188,30 +190,33 @@ class MonthController {
         uploads);
   }
 
+  static final String UPLOAD_COLUMNS =
+      "f.id, f.kind, f.claim_month, f.file_name, f.run_number, f.added, f.changed,"
+          + " f.removed, f.repeated, f.rejected, f.outside_month, u.username, f.imported_at"
+          + " FROM file_import f JOIN app_user u ON u.id = f.imported_by";
+
+  static Upload upload(ResultSet rs, int row) throws SQLException {
+    LocalDate claim = rs.getObject("claim_month", LocalDate.class);
+    return new Upload(
+        rs.getLong("id"),
+        UploadKind.valueOf(rs.getString("kind")),
+        claim == null ? null : Months.text(claim),
+        rs.getString("file_name"),
+        rs.getInt("run_number"),
+        rs.getInt("added"),
+        rs.getInt("changed"),
+        rs.getInt("removed"),
+        rs.getInt("repeated"),
+        rs.getInt("rejected"),
+        rs.getInt("outside_month"),
+        rs.getString("username"),
+        rs.getObject("imported_at", OffsetDateTime.class));
+  }
+
   private List<Upload> latest(String condition, Object... args) {
     return jdbc.query(
-        "SELECT f.id, f.kind, f.claim_month, f.file_name, f.run_number, f.added, f.changed,"
-            + " f.removed, f.repeated, f.rejected, f.outside_month, u.username, f.imported_at"
-            + " FROM file_import f JOIN app_user u ON u.id = f.imported_by WHERE "
-            + condition
-            + " ORDER BY f.id DESC LIMIT 1",
-        (rs, row) -> {
-          LocalDate claim = rs.getObject("claim_month", LocalDate.class);
-          return new Upload(
-              rs.getLong("id"),
-              UploadKind.valueOf(rs.getString("kind")),
-              claim == null ? null : Months.text(claim),
-              rs.getString("file_name"),
-              rs.getInt("run_number"),
-              rs.getInt("added"),
-              rs.getInt("changed"),
-              rs.getInt("removed"),
-              rs.getInt("repeated"),
-              rs.getInt("rejected"),
-              rs.getInt("outside_month"),
-              rs.getString("username"),
-              rs.getObject("imported_at", OffsetDateTime.class));
-        },
+        "SELECT " + UPLOAD_COLUMNS + " WHERE " + condition + " ORDER BY f.id DESC LIMIT 1",
+        MonthController::upload,
         args);
   }
 }

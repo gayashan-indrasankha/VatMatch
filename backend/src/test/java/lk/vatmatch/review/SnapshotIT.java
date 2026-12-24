@@ -2,15 +2,12 @@ package lk.vatmatch.review;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import java.sql.DriverManager;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
-import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.jdbc.datasource.SingleConnectionDataSource;
 import tools.jackson.databind.JsonNode;
 
 /**
@@ -20,22 +17,9 @@ import tools.jackson.databind.JsonNode;
 @SpringBootTest(properties = "vatmatch.demo=false")
 @AutoConfigureMockMvc
 @Import(StatementLog.class)
-@Tag("R14")
 class SnapshotIT extends ReviewTestBase {
 
   @Autowired StatementLog log;
-
-  /** Another connection, outside the application's pool, that commits at once. */
-  private void otherConnection(String sql) {
-    try (var connection =
-        DriverManager.getConnection(
-            POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword())) {
-      connection.setAutoCommit(true);
-      new JdbcTemplate(new SingleConnectionDataSource(connection, true)).update(sql);
-    } catch (java.sql.SQLException e) {
-      throw new IllegalStateException(e);
-    }
-  }
 
   private static final String IMPORT_FINISHES =
       "UPDATE company SET current_run = 4;"
@@ -43,6 +27,7 @@ class SnapshotIT extends ReviewTestBase {
           + " UPDATE match_result SET vat_left = vat_left + 5 WHERE purchase_id = 1";
 
   @Test
+  @Tag("R10")
   void showsOneMomentWhenAnImportFinishesWhileTheOverviewIsRead() throws Exception {
     data.october();
     log.clear();
@@ -56,6 +41,7 @@ class SnapshotIT extends ReviewTestBase {
   }
 
   @Test
+  @Tag("R11")
   void showsOneMomentWhenAnImportFinishesWhileTheRecordsAreRead() throws Exception {
     data.october();
     log.clear();
@@ -71,6 +57,7 @@ class SnapshotIT extends ReviewTestBase {
   }
 
   @Test
+  @Tag("R11")
   void showsOneMomentWhenAnImportFinishesWhileTheIdsAreRead() throws Exception {
     data.october();
     log.clear();
