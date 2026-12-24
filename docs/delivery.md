@@ -235,7 +235,7 @@ No service is used to keep the application awake. That would use up the free dat
 | Container Apps | 180,000 vCPU-seconds and 360,000 GiB-seconds a month, about 100 hours awake | About 33 US dollars a month for one application that never sleeps |
 | Neon | 100 compute hours a month and 1 GB for the project | The database stops until the next month |
 | Log Analytics | 5 GB a month | Charged for each GB. JSON lines for a demo stay far below |
-| GitHub Actions | Use for 12 US dollars a month while private, which is 2,000 minutes on a normal Linux computer. Free when public. Our own estimate for the seven days is about 1,900 minutes, so the lead looks at the number at each gate | Checks run on the PC until the next month, or the repository becomes public sooner |
+| GitHub Actions | Use for 12 US dollars a month while private, which is 2,000 minutes on a normal Linux computer. Free when public. Our own estimate for the seven days is about 1,900 minutes, so the lead looks at the number at each gate | No check starts, so nothing can be merged until the next month. Before that, at 1,400 minutes, Gayashan chooses: a small budget on GitHub (500 minutes cost 3 US dollars), or a public repository sooner |
 | Images, code, Dependabot | Free | |
 
 The expected cost is zero. These numbers were read on 23 December 2026, some from pages that are not Azure's own, so VM-29 checks them again in the portal before anything is created. VatMatch is a portfolio demo. It has no uptime promise, no second region and no support.

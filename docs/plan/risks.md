@@ -42,7 +42,7 @@ Usage credits are a third way. Set a spending limit first. All of this is Gayash
 | K12 | Somebody uploads real data to the demo | Low | A privacy problem | A warning next to the button, no file contents are kept, a reset by itself | The history |
 | K13 | More and more features | Medium | The end date | Features freeze at G4. New ideas go into a list | A task without a requirement |
 | K14 | A secret gets into Git | Low | A replaced password and an unpleasant evening | Nothing on the PC needs a secret, scans of the whole history, sign-in to Azure without a password | gitleaks in CI |
-| K15 | The 2,000 free minutes of GitHub Actions run out before the repository is public. Our own estimate is about 1,900 | Medium | Checks only on the PC for some days | Older runs are stopped, jobs without work are skipped, tests are not repeated on `main`. The lead reads the number at each gate | More than 1,400 minutes used at G3 |
+| K15 | The 2,000 free minutes of GitHub Actions run out before the repository is public. Our own estimate is about 1,900 | Medium | Nothing can be merged any more, because CI cannot be green | Older runs are stopped, jobs without work are skipped, tests are not repeated on `main`. The lead reads the number at each gate. At 1,400 minutes it asks Gayashan: a small budget on GitHub (500 minutes cost 3 US dollars), or the repository becomes public sooner | More than 1,400 minutes used at G3 |
 
 ## What the project depends on
 
