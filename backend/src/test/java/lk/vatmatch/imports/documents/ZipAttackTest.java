@@ -149,13 +149,16 @@ class ZipAttackTest {
 
   @Test
   void treatsFileNamesAsTextAndWritesNothingUnderThem() {
+    // A new name for each run, so a file left by an earlier run cannot fail this one.
+    String marker = "vatmatch-t7-" + java.util.UUID.randomUUID() + ".xml";
     List<String> names =
         List.of(
-            "../vatmatch-t7-marker.xml",
-            "/vatmatch-t7-marker.xml",
-            "C:\\vatmatch-t7-marker.xml",
-            "..\\..\\vatmatch-t7-marker.xml",
-            "a/../../vatmatch-t7-marker.xml");
+            marker,
+            "../" + marker,
+            "/" + marker,
+            "C:\\" + marker,
+            "..\\..\\" + marker,
+            "a/../../" + marker);
     var zips = new Zips();
     for (int i = 0; i < names.size(); i++) {
       zips.add(names.get(i), good(i));
@@ -168,11 +171,7 @@ class ZipAttackTest {
         .extracting(SupplierDocument::fileName)
         .containsExactlyElementsOf(names);
     for (String where :
-        List.of(
-            "vatmatch-t7-marker.xml",
-            "../vatmatch-t7-marker.xml",
-            "/vatmatch-t7-marker.xml",
-            "C:/vatmatch-t7-marker.xml")) {
+        List.of(marker, "../" + marker, "../../" + marker, "/" + marker, "C:/" + marker)) {
       assertThat(Files.exists(Path.of(where))).as(where).isFalse();
     }
   }
