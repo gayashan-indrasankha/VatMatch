@@ -137,7 +137,7 @@ class ReviewApiIT extends ReviewTestBase {
   }
 
   @Test
-  @Tag("R22")
+  @Tag("R21")
   void listsNotesNewestFirstAndSaysWhetherTheResultChangedAfterEach() throws Exception {
     data.october();
     // PV-3 got its result in run 2.
@@ -187,6 +187,11 @@ class ReviewApiIT extends ReviewTestBase {
         .andExpect(status().isNotFound())
         .andExpect(jsonPath("$.code").value("NOT_FOUND"));
     asPreparer("/api/records/abc").andExpect(status().isBadRequest());
+    for (String path : List.of("/api/records/0", "/api/records/-1", "/api/imports/0/problems")) {
+      asPreparer(path)
+          .andExpect(status().isBadRequest())
+          .andExpect(jsonPath("$.code").value("INVALID_REQUEST"));
+    }
     for (String path :
         List.of(
             "/api/records/1",
@@ -506,5 +511,29 @@ class ReviewApiIT extends ReviewTestBase {
     assertThat(detail.get("run").asInt()).isEqualTo(3);
     assertThat(detail.get("record").get("changedInRun").asInt()).isEqualTo(2);
     assertThat(detail.get("notes").get(0).get("resultChangedSince").asBoolean()).isFalse();
+  }
+
+  @Test
+  @Tag("R8")
+  void ordersThePossibleInvoicesByNumberThenSupplierTinAndNotById() throws Exception {
+    data.october();
+    jdbc.update("DELETE FROM match_result WHERE purchase_id = 5");
+    data.unclear(5, 2, 3);
+    // The invoice with the higher TIN has the lower id.
+    data.invoice(501, ReviewData.SUPPLIER_B, "SAME-1", "800.00", "144.00", 2);
+    data.invoice(502, ReviewData.SUPPLIER_A, "SAME-1", "800.00", "144.00", 2);
+    data.candidate(5, 501);
+    data.candidate(5, 502);
+
+    JsonNode couldBe = read(asPreparer("/api/records/5")).get("couldBe");
+
+    assertThat(field2(couldBe, "supplierTin"))
+        .containsExactly(ReviewData.SUPPLIER_A, ReviewData.SUPPLIER_B);
+  }
+
+  private List<String> field2(JsonNode array, String name) {
+    List<String> values = new ArrayList<>();
+    array.forEach(item -> values.add(item.get(name).asString()));
+    return values;
   }
 }

@@ -80,6 +80,9 @@ class RecordDetailController {
   @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
   @GetMapping(value = "/api/records/{id}", produces = "application/json")
   Detail record(@PathVariable long id) {
+    if (id < 1) {
+      throw Months.bad();
+    }
     int run = jdbc.queryForObject("SELECT current_run FROM company WHERE id = 1", Integer.class);
     List<RecordController.Row> rows =
         jdbc.query(
@@ -104,7 +107,7 @@ class RecordDetailController {
         jdbc.queryForList(
             "SELECT c.invoice_id FROM match_candidate c JOIN supplier_invoice i"
                 + " ON i.id = c.invoice_id WHERE c.purchase_id = ?"
-                + " ORDER BY i.number COLLATE \"C\", i.id LIMIT ?",
+                + " ORDER BY i.number COLLATE \"C\", i.supplier_tin, i.id LIMIT ?",
             Long.class,
             id,
             COULD_BE_SHOWN);

@@ -23,7 +23,7 @@ import tools.jackson.databind.json.JsonMapper;
  */
 @SpringBootTest(properties = "vatmatch.demo=false")
 @AutoConfigureMockMvc
-@Tag("R17")
+@Tag("T10")
 class ParameterContractIT extends lk.vatmatch.DatabaseTestBase {
 
   @Autowired MockMvc mvc;

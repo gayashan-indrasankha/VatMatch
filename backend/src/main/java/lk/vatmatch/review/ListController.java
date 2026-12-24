@@ -71,6 +71,9 @@ class ListController {
           String pageSize) {
     int page = Months.page(pageNumber);
     int size = Months.size(pageSize);
+    if (id < 1) {
+      throw Months.bad();
+    }
     Boolean exists =
         jdbc.queryForObject(
             "SELECT EXISTS (SELECT 1 FROM file_import WHERE id = ?)", Boolean.class, id);
