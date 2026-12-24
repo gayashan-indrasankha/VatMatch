@@ -8,5 +8,5 @@ public record Info(String version, String commit, boolean demo, List<DemoAccount
   /**
    * A demo account. Its password is public on purpose, and the account exists only in demo mode.
    */
-  public record DemoAccount(String username, String password, String displayName, String role) {}
+  public record DemoAccount(String username, String password, String displayName, Role role) {}
 }

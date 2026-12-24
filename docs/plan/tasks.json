@@ -108,7 +108,7 @@
     {
       "id": "VM-06", "title": "Add sign-in and roles", "kind": "feature", "epic": "Access", "day": 2,
       "agent": "backend-engineer", "size": "L", "after": ["VM-02"], "covers": ["R17", "R19", "T15"],
-      "packages": ["security", "common"], "files": [],
+      "packages": ["security", "common"], "files": ["backend/src/test/java/lk/vatmatch/DatabaseTestBase.java", "backend/src/test/java/lk/vatmatch/InfoIT.java"],
       "read": ["docs/design.md#when-the-application-starts", "docs/security.md#who-may-do-what", "docs/api.yaml"],
       "deliver": "Sign-in with a session cookie, the two accounts, the role table, one error format, and a test that holds the server to the contract",
       "accept": [
@@ -118,7 +118,8 @@
         "An empty database gets its company and both accounts from the settings, with demo mode and without it. If a setting is missing, the application stops and says which",
         "/api/info names the two demo accounts in demo mode, and none without it. Switching demo mode off closes them",
         "ContractIT, in the tests of the package security, fails when a path, parameter, status code or field differs from docs/api.yaml",
-        "The address of a screen still opens after a reload, and an unknown address below /api is refused in the error format and never gets the page"
+        "The address of a screen still opens after a reload, and an unknown address below /api is refused in the error format and never gets the page",
+        "Every answer carries the headers listed in docs/security.md#who-may-do-what"
       ],
       "tests": ["SignInIT", "StartupIT", "ContractIT", "ScreenAddressIT"], "verify": ["backend"]
     },

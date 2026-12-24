@@ -1,5 +1,6 @@
 package lk.vatmatch;
 
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.testcontainers.postgresql.PostgreSQLContainer;
@@ -12,6 +13,12 @@ public abstract class DatabaseTestBase {
 
   protected static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:18");
 
+  /** Made-up values for the accounts and the company that tests start the application with. */
+  protected static final String COMPANY_TIN = "999000001";
+
+  protected static final String PREPARER_PASSWORD = "test-preparer-password";
+  protected static final String APPROVER_PASSWORD = "test-approver-password";
+
   static {
     POSTGRES.start();
   }
@@ -21,5 +28,12 @@ public abstract class DatabaseTestBase {
     registry.add("spring.datasource.url", POSTGRES::getJdbcUrl);
     registry.add("spring.datasource.username", POSTGRES::getUsername);
     registry.add("spring.datasource.password", POSTGRES::getPassword);
+    // The settings that the application insists on. The demo flag is left to each test class.
+    registry.add("vatmatch.company.tin", () -> COMPANY_TIN);
+    registry.add("vatmatch.company.name", () -> "Test Company");
+    registry.add(
+        "vatmatch.preparer.hash", () -> new BCryptPasswordEncoder().encode(PREPARER_PASSWORD));
+    registry.add(
+        "vatmatch.approver.hash", () -> new BCryptPasswordEncoder().encode(APPROVER_PASSWORD));
   }
 }

@@ -30,6 +30,7 @@ class InfoIT extends DatabaseTestBase {
 
   @Test
   void refusesAPathThatHasNoRuleWithoutSigningIn() throws Exception {
-    mvc.perform(get("/api/records")).andExpect(status().isForbidden());
+    // docs/security.md: nobody signed in gets 401 for anything that no rule names.
+    mvc.perform(get("/api/nothing-names-this")).andExpect(status().isUnauthorized());
   }
 }
