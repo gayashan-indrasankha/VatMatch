@@ -138,7 +138,12 @@ While the repository is private on GitHub Free, GitHub cannot protect `main` and
 
 One image holds everything: the React files are built first and put inside the application. It runs as a normal user, contains only a Java runtime, and gets every setting from the environment. The same image goes to staging and production. CI labels it with the commit, and `GET /api/info` shows it.
 
-Until VM-29, CI only builds it, starts it and throws it away. From then on it is stored on GitHub's registry (GHCR) as a public package, because private packages on GitHub Free are limited to 500 MB. It contains no secret, but anybody can then take the compiled application apart, a day or two before the source is public. That is why publishing it is part of the question that Gayashan answers before VM-29.
+At first, CI only builds it, starts it and throws it away. It is stored on GitHub's registry (GHCR) in these steps:
+
+1. VM-19 adds the workflow `publish.yml`, which only starts by hand. It stores the image of the newest `main` with the token that GitHub gives to each run, so nobody signs in to the registry on the PC.
+2. Gayashan is asked before VM-29. After a yes, the lead starts the workflow once.
+3. A new package is private. Gayashan makes it public in its settings on GitHub, because private packages are limited to 500 MB on GitHub Free, and Azure can load a public one without a password. **This cannot be undone.** The image contains no secret, but anybody can then take the compiled application apart, a day or two before the source is public.
+4. VM-29 starts the same workflow after every merge.
 
 ## Where it runs
 
@@ -188,7 +193,7 @@ staging      repo:gayashan-indrasankha@171343211/VatMatch@1508925925:ref:refs/he
 production   repo:gayashan-indrasankha@171343211/VatMatch@1508925925:environment:production
 ```
 
-The identity may change the two container apps and nothing else. The names above come from GitHub's documentation and this repository's numbers. VM-29 confirms them with a real sign-in.
+The identity may change the staging application, and from VM-34 on also the production one. It can do nothing else. The names above come from GitHub's documentation and this repository's numbers. The first run on `main`, right after VM-29 is merged, shows whether they are right, because the first name only fits `main`.
 
 ## Releasing
 

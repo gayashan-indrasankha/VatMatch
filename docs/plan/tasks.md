@@ -313,7 +313,7 @@ A generator that turns a seed into purchase records, supplier documents and the 
 
 ## VM-19 Put everything in one image
 
-One image with the screens inside the application, built and started once by CI, and not published yet.
+One image with the screens inside the application, built and started once by CI, and a way to publish it that nobody uses yet.
 
 - **Who and where:** platform-engineer, on `build/VM-19-put-everything-in-one-image`, in `Dockerfile`, `.dockerignore`, `deploy/**`, `.github/workflows/**`, `compose.yaml`
 - **Read first:** [delivery.md, the image](../delivery.md#the-image)
@@ -323,6 +323,7 @@ One image with the screens inside the application, built and started once by CI,
   - It starts within 60 seconds with half a processor core and 1 GB of memory
   - /api/info shows the commit it was built from
   - The new job is called Image, and it has been seen failing on an image that does not start
+  - The workflow publish.yml can store the image of main on GHCR. It only starts by hand, and is not started before Gayashan's yes for VM-29
 
 ## VM-20 Approve records in bulk
 
@@ -458,13 +459,14 @@ Browser tests that follow the user stories from sign-in to approval, also in CI.
 A staging copy, and the workflow that updates staging after every merge and production after a yes.
 
 - **Who and where:** platform-engineer, on `build/VM-29-set-up-staging-on-azure`, in `.github/workflows/**`, `deploy/**`, `docs/runbook.md`
-- **Read first:** [delivery.md, azure and neon](../delivery.md#azure-and-neon), [delivery.md, releasing](../delivery.md#releasing)
-- **Needs Gayashan's yes:** Creating the Azure resources and the Neon project, and publishing the image, which makes the compiled application public before the source
+- **Read first:** [delivery.md, azure and neon](../delivery.md#azure-and-neon), [delivery.md, the image](../delivery.md#the-image), [delivery.md, releasing](../delivery.md#releasing)
+- **Needs Gayashan's yes:** Creating the Azure resources and the Neon project, and publishing the image. Gayashan makes the image public on GitHub, which cannot be undone and shows the compiled application before the source, and types the database password into Azure
 - **Checked with:** `node deploy/smoke.mjs staging`
 - **Accepted when:**
-  - Staging answers, started from this PC with the image of the newest main, and /api/info shows its commit
+  - The image of the newest main is on GHCR, stored by publish.yml, and can be loaded without signing in
+  - Staging answers, started from this PC with that image, and /api/info shows its commit
   - A release that does not become healthy leaves the old version running, tried on staging
-  - The identity for GitHub can change the two container apps and nothing else, and no password is stored for it
+  - The identity for GitHub can change the staging application and nothing else, and no password is stored for it
   - A cost alert exists, and the free limits were read again in the portal
 
 ## VM-30 Measure the speed
@@ -527,6 +529,7 @@ The public address, running the image that staging tested.
 - **Checked with:** `node deploy/smoke.mjs production`
 - **Accepted when:**
   - Production runs the image that staging runs, started by the workflow that is already on main, and /api/info shows its commit
+  - The identity for GitHub can now also change the production application, but only from the environment production, which waits for Gayashan
   - Going back to the version before was tried and timed, and the time is in the runbook
   - A backup was restored into an empty database and checked
   - The main story works on the public address, and a workflow checks the address once a day

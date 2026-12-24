@@ -55,8 +55,8 @@ About two and a half hours a day. This assumes that TrafficTwin-AI leaves that m
 | 1 | Read the numbers from `/usage` and choose how to continue | How an invoice number is tidied and compared |
 | 2 | Look at the first screens | The three rounds. Work through three examples by hand |
 | 3 | Import the sample files yourself | Reading XML safely |
-| 4 | Try to approve something you should not. Yes or no to the Azure resources and to a public image | The lock, the run number, the key |
-| 5 | **G4:** what stays, what is cut | Results of the evaluation, and what they do not show |
+| 4 | Try to approve something you should not. Yes or no to the Azure resources and to a public image. After a yes, the lead stores the image on GitHub, and you make it public in its settings there. That cannot be undone | The lock, the run number, the key |
+| 5 | Type the database password into Azure when the lead asks. **G4:** what stays, what is cut | Results of the evaluation, and what they do not show |
 | 6 | **G5:** public repository, public address | Trace one request from the browser to the database |
 | 7 | **G6:** the release. Record the video | The first practice interview |
 

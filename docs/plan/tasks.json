@@ -294,12 +294,13 @@
       "agent": "platform-engineer", "size": "M", "after": ["VM-04"], "covers": [],
       "files": ["Dockerfile", ".dockerignore", "deploy/**", ".github/workflows/**", "compose.yaml"],
       "read": ["docs/delivery.md#the-image"],
-      "deliver": "One image with the screens inside the application, built and started once by CI, and not published yet",
+      "deliver": "One image with the screens inside the application, built and started once by CI, and a way to publish it that nobody uses yet",
       "accept": [
         "It runs as a normal user and starts with only environment settings",
         "It starts within 60 seconds with half a processor core and 1 GB of memory",
         "/api/info shows the commit it was built from",
-        "The new job is called Image, and it has been seen failing on an image that does not start"
+        "The new job is called Image, and it has been seen failing on an image that does not start",
+        "The workflow publish.yml can store the image of main on GHCR. It only starts by hand, and is not started before Gayashan's yes for VM-29"
       ],
       "tests": [], "verify": ["image"]
     },
@@ -434,16 +435,17 @@
       "id": "VM-29", "title": "Set up staging on Azure", "kind": "build", "epic": "Delivery", "day": 5,
       "agent": "platform-engineer", "size": "M", "after": ["VM-19"], "covers": [],
       "files": [".github/workflows/**", "deploy/**", "docs/runbook.md"],
-      "read": ["docs/delivery.md#azure-and-neon", "docs/delivery.md#releasing"],
+      "read": ["docs/delivery.md#azure-and-neon", "docs/delivery.md#the-image", "docs/delivery.md#releasing"],
       "deliver": "A staging copy, and the workflow that updates staging after every merge and production after a yes",
       "accept": [
-        "Staging answers, started from this PC with the image of the newest main, and /api/info shows its commit",
+        "The image of the newest main is on GHCR, stored by publish.yml, and can be loaded without signing in",
+        "Staging answers, started from this PC with that image, and /api/info shows its commit",
         "A release that does not become healthy leaves the old version running, tried on staging",
-        "The identity for GitHub can change the two container apps and nothing else, and no password is stored for it",
+        "The identity for GitHub can change the staging application and nothing else, and no password is stored for it",
         "A cost alert exists, and the free limits were read again in the portal"
       ],
       "tests": [], "verify": ["staging"],
-      "approval": "Creating the Azure resources and the Neon project, and publishing the image, which makes the compiled application public before the source"
+      "approval": "Creating the Azure resources and the Neon project, and publishing the image. Gayashan makes the image public on GitHub, which cannot be undone and shows the compiled application before the source, and types the database password into Azure"
     },
     {
       "id": "VM-30", "title": "Measure the speed", "kind": "test", "epic": "Proof", "day": 5, "alone": true,
@@ -506,6 +508,7 @@
       "deliver": "The public address, running the image that staging tested",
       "accept": [
         "Production runs the image that staging runs, started by the workflow that is already on main, and /api/info shows its commit",
+        "The identity for GitHub can now also change the production application, but only from the environment production, which waits for Gayashan",
         "Going back to the version before was tried and timed, and the time is in the runbook",
         "A backup was restored into an empty database and checked",
         "The main story works on the public address, and a workflow checks the address once a day",

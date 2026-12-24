@@ -66,7 +66,7 @@ The first five are needed before the first merge. The others can wait for their 
 | 4 | Is it fine that the email address in the commits becomes public with the repository? | Yes, if it is the address for applications | The other way is GitHub's no-reply address, from the first new commit on |
 | 5 | Which day is Day 1, and how many hours a day are realistic? | A day without a TrafficTwin-AI deadline, and two and a half hours | The gates need short answers, and learning needs quiet |
 | 6 | Pro, Max or credits? | Pro, and decide after Day 1 | Measuring costs nothing |
-| 7 | Creating the free Azure and Neon resources, and publishing the image (VM-29) | Yes, asked on Day 4 | The biggest unknown should not wait for Day 6. The image holds the compiled application and no secret |
+| 7 | Creating the free Azure and Neon resources, and making the image public (VM-29) | Yes, asked on Day 4 | The biggest unknown should not wait for Day 6. The image holds the compiled application and no secret. An image that was public once cannot be made private again |
 | 8 | Repository public at G5? | Yes | Recruiters can read it, checks become free, and GitHub can protect `main` |
 | 9 | Naming Claude Code in the README, or only "AI coding agents"? | Gayashan's choice. Both are true | The brief asks for an accurate description, and does not ask for a product name |
 | 10 | The simulated tax portal | Not in these seven days | It adds a second service and no new skill that matters more |
