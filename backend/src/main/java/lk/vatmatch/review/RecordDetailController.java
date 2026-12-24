@@ -1,5 +1,6 @@
 package lk.vatmatch.review;
 
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -12,7 +13,6 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
-import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /** GET /api/records/{id} and /api/record-history: one record, and what is known about it (R22). */
@@ -26,12 +26,25 @@ class RecordDetailController {
       OffsetDateTime writtenAt,
       boolean resultChangedSince) {}
 
-  /** before and after are the RecordVersion that the importer saved, passed on as it was saved. */
+  /** A record with its result at one moment, as record_change keeps it as JSON. */
+  record Version(
+      String supplierTin,
+      String invoiceNumber,
+      LocalDate invoiceDate,
+      String net,
+      String vat,
+      Result result,
+      Reason reason,
+      Difference difference,
+      String matchedNumber,
+      String netLeft,
+      String vatLeft) {}
+
   record Change(
       int run,
-      String kind,
-      JsonNode before,
-      JsonNode after,
+      ChangeKind kind,
+      Version before,
+      Version after,
       String fileName,
       String by,
       OffsetDateTime at) {}
@@ -189,9 +202,9 @@ class RecordDetailController {
           changes.add(
               new Change(
                   rs.getInt("run_number"),
-                  rs.getString("kind"),
-                  json.readTree(rs.getString("before")),
-                  after == null ? null : json.readTree(after),
+                  ChangeKind.valueOf(rs.getString("kind")),
+                  json.readValue(rs.getString("before"), Version.class),
+                  after == null ? null : json.readValue(after, Version.class),
                   rs.getString("file_name"),
                   rs.getString("username"),
                   rs.getObject("imported_at", OffsetDateTime.class)));
