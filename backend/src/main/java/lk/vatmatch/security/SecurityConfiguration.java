@@ -98,6 +98,7 @@ class SecurityConfiguration {
       HttpSecurity http,
       SecurityContextRepository contextRepository,
       CookieCsrfTokenRepository csrfTokens,
+      RefusalHistory refusals,
       Problems problems)
       throws Exception {
     http.securityContext(context -> context.securityContextRepository(contextRepository))
@@ -130,6 +131,7 @@ class SecurityConfiguration {
                         "The request did not carry the security token of this page."
                             + " Reload the page and try again.");
                   } else {
+                    refusals.write(request);
                     problems.write(
                         response,
                         HttpStatus.FORBIDDEN,
