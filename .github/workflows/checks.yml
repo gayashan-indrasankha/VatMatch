@@ -11,7 +11,8 @@ on:
 # Every job has the same condition, so the checks of main start as soon as the repository is public.
 concurrency:
   group: checks-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  # A newer push replaces the run of a pull request. A run on main is never cancelled.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
@@ -46,11 +47,11 @@ jobs:
           else
             git ls-files > changed.txt
           fi
-          # A change of this workflow runs everything except PIT, which only looks at its own package.
+          # A change of this workflow runs every job. PIT also runs when the test resources change.
           flag() { if grep -Eq "$2" changed.txt; then echo "$1=true"; else echo "$1=false"; fi; }
           {
             flag backend '^(backend/|docs/schema\.sql$|docs/api\.yaml$|compose\.yaml$|\.github/)'
-            flag matching '^backend/(pom\.xml$|src/(main|test)/java/lk/vatmatch/matching/)'
+            flag matching '^(backend/pom\.xml$|backend/src/(main|test)/java/lk/vatmatch/matching/|backend/src/test/resources/|\.github/workflows/checks\.yml$)'
             flag frontend '^(frontend/|docs/api\.yaml$|\.github/)'
           } >> "$GITHUB_OUTPUT"
           cat "$GITHUB_OUTPUT"

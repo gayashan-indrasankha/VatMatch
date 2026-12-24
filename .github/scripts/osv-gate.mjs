@@ -11,18 +11,21 @@ const problems = [];
 
 for (const needed of required) {
   const source = results.find((result) => result.source?.path?.endsWith(needed));
-  if (!source?.packages?.length) problems.push(`${needed} was not scanned, or has no packages. The scan proves nothing`);
+  if (!source?.packages?.some((entry) => entry.package?.version)) problems.push(`${needed} was not scanned, or has no package with a version. The scan proves nothing`);
 }
 
 for (const result of results) {
   for (const { package: pack, vulnerabilities = [], groups = [] } of result.packages ?? []) {
     for (const group of groups) {
+      const own = vulnerabilities.filter((v) => group.ids.includes(v.id));
+      // A score decides. Without one, the written level of the advisory (HIGH, CRITICAL) counts.
       const score = Number.parseFloat(group.max_severity);
-      if (!(score >= 7.0)) continue;
-      const fixes = vulnerabilities.filter((v) => group.ids.includes(v.id))
+      const written = own.some((v) => /^(HIGH|CRITICAL)$/i.test(v.database_specific?.severity ?? ''));
+      if (!(Number.isNaN(score) ? written : score >= 7.0)) continue;
+      const fixes = own
         .flatMap((v) => (v.affected ?? []).flatMap((a) => (a.ranges ?? []).flatMap((r) => (r.events ?? []).map((e) => e.fixed))))
         .filter(Boolean);
-      if (fixes.length) problems.push(`${pack.name} ${pack.version} (${result.source.path}): ${group.ids[0]}, severity ${group.max_severity}, fixed in ${[...new Set(fixes)].join(' or ')}`);
+      if (fixes.length) problems.push(`${pack.name} ${pack.version} (${result.source.path}): ${group.ids[0]}, severity ${group.max_severity || 'written HIGH or CRITICAL, no score'}, fixed in ${[...new Set(fixes)].join(' or ')}`);
     }
   }
 }
