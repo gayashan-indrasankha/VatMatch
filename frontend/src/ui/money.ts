@@ -18,6 +18,9 @@ export const formatMoney = (amount: string) => formatCents(toCents(amount));
 
 const MONTH = /^(20\d{2})-(0[1-9]|1[0-2])$/;
 
+/** Whether text fits the Month pattern of the contract. */
+export const isMonth = (month: string) => MONTH.test(month);
+
 /** "2026-10" as "October 2026". */
 export function formatMonth(month: string): string {
   const match = MONTH.exec(month);
