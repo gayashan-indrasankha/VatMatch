@@ -1,6 +1,6 @@
 import { HttpResponse, http } from 'msw';
 import { setupServer } from 'msw/node';
-import type { DemoAccount, Info, MonthSummary, Overview, Problem, User } from '../api/types';
+import type { DemoAccount, Import, Info, MonthSummary, Overview, Problem, User } from '../api/types';
 
 export const server = setupServer();
 
@@ -26,6 +26,10 @@ export const signedInHandlers = (demo = true) => [
   http.get('/api/months', () => HttpResponse.json(months)),
   http.get('/api/months/:month/overview', ({ params }) => HttpResponse.json(emptyOverview(String(params.month)))),
   http.get('/api/months/:month/suppliers', () => HttpResponse.json([])),
+  http.get('/api/demo/samples', () => HttpResponse.json([])),
+  http.get('/api/imports', () => HttpResponse.json({ page: 0, size: 25, total: 0, items: [] })),
+  http.get('/api/unrecorded-invoices', () => HttpResponse.json({ page: 0, size: 50, total: 0, items: [] })),
+  http.get('/api/waiting-credit-notes', () => HttpResponse.json({ page: 0, size: 50, total: 0, items: [] })),
   http.get('/api/months/:month/records', () => HttpResponse.json({ page: 0, size: 50, total: 0, run: 1, vat: '0.00', vatToClaim: '0.00', items: [] })),
 ];
 
@@ -48,4 +52,10 @@ export const emptyOverview = (month: string): Overview => ({
   unrecordedInvoices: { invoices: 0, vat: '0.00' },
   waitingCreditNotes: 0,
   latestUploads: [],
+});
+
+/** One upload as the contract describes it. */
+export const imp = (change: Partial<Import> = {}): Import => ({
+  id: 7, kind: 'PURCHASES', month: '2026-10', fileName: 'october.csv', run: 18, added: 4821, changed: 0, removed: 0, repeated: 0,
+  rejected: 0, outsideMonth: 0, importedBy: 'nimal', importedAt: '2026-10-31T10:00:00Z', ...change,
 });
