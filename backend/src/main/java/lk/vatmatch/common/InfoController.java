@@ -24,7 +24,6 @@ class InfoController {
 
   @GetMapping("/api/info")
   Info info() {
-    // The demo accounts are added by the demo package, in its own task.
-    return new Info(build.getVersion(), commit, demo, List.of());
+    return new Info(build.getVersion(), commit, demo, demo ? DemoAccounts.ALL : List.of());
   }
 }
