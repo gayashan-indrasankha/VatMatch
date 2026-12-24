@@ -1,0 +1,539 @@
+package lk.vatmatch.review;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.util.ArrayList;
+import java.util.List;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Import;
+import tools.jackson.databind.JsonNode;
+
+/** R5, R7, R11 and R22: one record with its history, past uploads, and the two lists. */
+@SpringBootTest(properties = "vatmatch.demo=false")
+@AutoConfigureMockMvc
+@Import(StatementLog.class)
+class ReviewApiIT extends ReviewTestBase {
+
+  @Autowired StatementLog log;
+
+  private static final String VERSION =
+      "{\"supplierTin\":\"999100002\",\"invoiceNumber\":\"B-3\",\"invoiceDate\":\"2026-10-04\","
+          + "\"net\":\"500.00\",\"vat\":\"%s\",\"result\":\"AMOUNT_DIFFERS\","
+          + "\"reason\":\"AMOUNTS_DIFFER\",\"difference\":\"VAT\",\"matchedNumber\":\"B-3\","
+          + "\"netLeft\":\"500.00\",\"vatLeft\":\"90.00\"}";
+
+  private List<String> field(JsonNode page, String name) {
+    List<String> values = new ArrayList<>();
+    page.get("items").forEach(item -> values.add(item.get(name).asString()));
+    return values;
+  }
+
+  // ---- One record ----
+
+  @Test
+  @Tag("R11")
+  void showsBothSidesOfAMatchedRecordWithItsVatToClaim() throws Exception {
+    data.october();
+
+    JsonNode detail = read(asPreparer("/api/records/1"));
+
+    assertThat(detail.get("run").asInt()).isEqualTo(3);
+    JsonNode record = detail.get("record");
+    assertThat(record.get("recordRef").asString()).isEqualTo("PV-1");
+    // The company typed 180.00, the supplier's VAT after credit notes is 179.50.
+    assertThat(record.get("vat").asString()).isEqualTo("180.00");
+    assertThat(record.get("vatToClaim").asString()).isEqualTo("179.50");
+    assertThat(record.get("message").asString()).isEqualTo("The number and amounts are the same.");
+    JsonNode invoice = detail.get("invoice");
+    assertThat(invoice.get("number").asString()).isEqualTo("INV-1");
+    assertThat(invoice.get("supplierName").asString()).isEqualTo("Alpha Traders");
+    assertThat(invoice.get("vat").asString()).isEqualTo("179.50");
+    assertThat(invoice.get("creditNotes")).isEmpty();
+    assertThat(detail.get("couldBe")).isEmpty();
+    assertThat(detail.get("couldBeCount").asInt()).isZero();
+    assertThat(detail.get("usedBy").isNull()).isTrue();
+    assertThat(detail.get("approval").isNull()).isTrue();
+  }
+
+  @Test
+  @Tag("R5")
+  void showsTheCreditNotesOfTheInvoiceAndWhatIsLeftAfterThem() throws Exception {
+    data.october();
+
+    JsonNode invoice = read(asPreparer("/api/records/2")).get("invoice");
+
+    assertThat(invoice.get("net").asString()).isEqualTo("2000.00");
+    assertThat(invoice.get("netLeft").asString()).isEqualTo("1800.00");
+    assertThat(invoice.get("vatLeft").asString()).isEqualTo("324.00");
+    assertThat(invoice.get("creditNotes")).hasSize(1);
+    assertThat(invoice.get("creditNotes").get(0).get("number").asString()).isEqualTo("CN-1");
+    assertThat(invoice.get("creditNotes").get(0).get("vat").asString()).isEqualTo("36.00");
+  }
+
+  @Test
+  @Tag("R16")
+  void showsWhoApprovedItAndWhetherTheInvoiceChangedAfterwards() throws Exception {
+    data.october();
+
+    JsonNode changed = read(asPreparer("/api/records/2")).get("approval");
+    JsonNode unchanged = read(asPreparer("/api/records/8")).get("approval");
+
+    assertThat(changed.get("approvedBy").asString()).isEqualTo("approver");
+    assertThat(changed.get("net").asString()).isEqualTo("2000.00");
+    assertThat(changed.get("vat").asString()).isEqualTo("360.00");
+    assertThat(changed.get("changedLater").asBoolean()).isTrue();
+    assertThat(unchanged.get("changedLater").asBoolean()).isFalse();
+  }
+
+  @Test
+  @Tag("R11")
+  void writesTheReasonInWordsAndNamesTheRecordThatUsesAnInvoice() throws Exception {
+    data.october();
+
+    JsonNode amounts = read(asPreparer("/api/records/3"));
+    JsonNode duplicate = read(asPreparer("/api/records/6"));
+
+    assertThat(amounts.get("record").get("message").asString())
+        .isEqualTo(
+            "The number fits, but the supplier says Rs 90.00 VAT and you say Rs 100.00 VAT.");
+    assertThat(amounts.get("record").get("difference").asString()).isEqualTo("VAT");
+    assertThat(duplicate.get("usedBy").asString()).isEqualTo("PV-1");
+    assertThat(duplicate.get("record").get("message").asString())
+        .isEqualTo("PV-1 already uses this invoice.");
+    assertThat(duplicate.get("record").get("vatToClaim").isNull()).isTrue();
+  }
+
+  @Test
+  @Tag("R8")
+  void showsAtMost20InvoicesAnUnclearRecordCouldBeAndHowManyThereAre() throws Exception {
+    data.october();
+    jdbc.update("DELETE FROM match_result WHERE purchase_id = 5");
+    data.unclear(5, 25, 3);
+    jdbc.update(
+        "INSERT INTO supplier_invoice (id, supplier_tin, number, issue_date, net, vat, import_id)"
+            + " SELECT 2000 + g, ?, 'U-' || lpad(g::text, 2, '0'), DATE '2026-10-06', 800, 144, 2"
+            + " FROM generate_series(1, 25) g",
+        ReviewData.SUPPLIER_B);
+    // Added in reverse, so the order of the answer is the order of the numbers.
+    jdbc.update(
+        "INSERT INTO match_candidate (purchase_id, invoice_id)"
+            + " SELECT 5, 2000 + g FROM generate_series(25, 1, -1) g");
+
+    JsonNode detail = read(asPreparer("/api/records/5"));
+
+    assertThat(detail.get("couldBeCount").asInt()).isEqualTo(25);
+    assertThat(detail.get("couldBe")).hasSize(20);
+    assertThat(detail.get("couldBe").get(0).get("number").asString()).isEqualTo("U-01");
+    assertThat(detail.get("couldBe").get(19).get("number").asString()).isEqualTo("U-20");
+    assertThat(detail.get("invoice").isNull()).isTrue();
+    assertThat(detail.get("record").get("reason").asString()).isEqualTo("SEVERAL_INVOICES_FIT");
+  }
+
+  @Test
+  @Tag("R21")
+  void listsNotesNewestFirstAndSaysWhetherTheResultChangedAfterEach() throws Exception {
+    data.october();
+    // PV-3 got its result in run 2.
+    data.note("PV-3", "ASKED_SUPPLIER", null, 1);
+    data.note("PV-3", "OTHER", "Supplier will send a new invoice", 2);
+
+    JsonNode notes = read(asPreparer("/api/records/3")).get("notes");
+
+    assertThat(notes).hasSize(2);
+    assertThat(notes.get(0).get("decision").asString()).isEqualTo("OTHER");
+    assertThat(notes.get(0).get("note").asString()).isEqualTo("Supplier will send a new invoice");
+    assertThat(notes.get(0).get("writtenBy").asString()).isEqualTo("preparer");
+    assertThat(notes.get(0).get("resultChangedSince").asBoolean()).isFalse();
+    assertThat(notes.get(1).get("note").isNull()).isTrue();
+    assertThat(notes.get(1).get("resultChangedSince").asBoolean()).isTrue();
+    assertThat(read(asPreparer("/api/records/3")).get("record").get("latestDecision").asString())
+        .isEqualTo("OTHER");
+  }
+
+  @Test
+  @Tag("R22")
+  void listsTheEarlierVersionsWithTheUploadThatChangedThem() throws Exception {
+    data.october();
+    data.change(
+        1, "PV-3", 1, "VALUES_CHANGED", VERSION.formatted("90.00"), VERSION.formatted("100.00"));
+
+    JsonNode changes = read(asPreparer("/api/records/3")).get("changes");
+
+    assertThat(changes).hasSize(1);
+    JsonNode change = changes.get(0);
+    assertThat(change.get("kind").asString()).isEqualTo("VALUES_CHANGED");
+    assertThat(change.get("run").asInt()).isEqualTo(1);
+    assertThat(change.get("fileName").asString()).isEqualTo("purchases.csv");
+    assertThat(change.get("by").asString()).isEqualTo("preparer");
+    assertThat(change.get("at").asString()).isNotEmpty();
+    assertThat(change.get("before").get("vat").asString()).isEqualTo("90.00");
+    assertThat(change.get("before").get("difference").isNull()).isFalse();
+    assertThat(change.get("after").get("vat").asString()).isEqualTo("100.00");
+    assertThat(change.get("after").get("result").asString()).isEqualTo("AMOUNT_DIFFERS");
+  }
+
+  @Test
+  void answers404ForARecordThatIsNotThereAndTellsLoggedOutVisitorsApart() throws Exception {
+    data.october();
+
+    asPreparer("/api/records/999")
+        .andExpect(status().isNotFound())
+        .andExpect(jsonPath("$.code").value("NOT_FOUND"));
+    asPreparer("/api/records/abc").andExpect(status().isBadRequest());
+    for (String path : List.of("/api/records/0", "/api/records/-1", "/api/imports/0/problems")) {
+      asPreparer(path)
+          .andExpect(status().isBadRequest())
+          .andExpect(jsonPath("$.code").value("INVALID_REQUEST"));
+    }
+    for (String path :
+        List.of(
+            "/api/records/1",
+            "/api/record-history?recordRef=PV-1",
+            "/api/unrecorded-invoices",
+            "/api/waiting-credit-notes",
+            "/api/imports",
+            "/api/imports/1/problems")) {
+      mvc.perform(get(path)).andExpect(status().isUnauthorized());
+    }
+  }
+
+  // ---- History by reference ----
+
+  @Test
+  @Tag("R22")
+  void findsTheEarlierVersionsByReferenceAfterTheRecordWasRemoved() throws Exception {
+    data.october();
+    data.change(
+        1, "PV-OLD", 1, "VALUES_CHANGED", VERSION.formatted("90.00"), VERSION.formatted("100.00"));
+    data.change(2, "PV-OLD", 2, "REMOVED", VERSION.formatted("100.00"), null);
+    data.note("PV-OLD", "NO_ACTION", null, 1);
+
+    JsonNode history = read(asPreparer("/api/record-history", "recordRef", "PV-OLD"));
+
+    assertThat(history.get("recordRef").asString()).isEqualTo("PV-OLD");
+    assertThat(history.get("recordId").isNull()).isTrue();
+    assertThat(history.get("changes")).hasSize(2);
+    assertThat(history.get("changes").get(0).get("kind").asString()).isEqualTo("REMOVED");
+    assertThat(history.get("changes").get(0).get("after").isNull()).isTrue();
+    assertThat(history.get("changes").get(1).get("kind").asString()).isEqualTo("VALUES_CHANGED");
+    assertThat(history.get("notes")).hasSize(1);
+    // The record is gone, so a note can only be older than the last change.
+    assertThat(history.get("notes").get(0).get("resultChangedSince").asBoolean()).isTrue();
+  }
+
+  @Test
+  @Tag("R22")
+  void givesTheRecordIdWhenTheRecordStillExistsAndTheReferenceIsExact() throws Exception {
+    data.october();
+    data.change(
+        1, "PV-3", 1, "RESULT_CHANGED", VERSION.formatted("100.00"), VERSION.formatted("100.00"));
+
+    JsonNode history = read(asPreparer("/api/record-history", "recordRef", "PV-3"));
+
+    assertThat(history.get("recordId").asLong()).isEqualTo(3);
+    assertThat(history.get("changes")).hasSize(1);
+    // Only the whole reference, exactly as in the file.
+    asPreparer("/api/record-history", "recordRef", "pv-3").andExpect(status().isNotFound());
+    asPreparer("/api/record-history", "recordRef", "PV-").andExpect(status().isNotFound());
+  }
+
+  @Test
+  @Tag("R22")
+  void knowsARecordWithoutAnyHistoryAndNotAnUnknownReference() throws Exception {
+    data.october();
+
+    JsonNode known = read(asPreparer("/api/record-history", "recordRef", "PV-1"));
+
+    assertThat(known.get("recordId").asLong()).isEqualTo(1);
+    assertThat(known.get("changes")).isEmpty();
+    assertThat(known.get("notes")).isEmpty();
+    asPreparer("/api/record-history", "recordRef", "NEVER").andExpect(status().isNotFound());
+  }
+
+  @Test
+  @Tag("T10")
+  void refusesAReferenceThatIsMissingEmptyTooLongOrHasANulCharacter() throws Exception {
+    data.october();
+
+    asPreparer("/api/record-history").andExpect(status().isBadRequest());
+    for (String bad : List.of("", "a".repeat(41), "PV-1\u0000")) {
+      asPreparer("/api/record-history", "recordRef", bad)
+          .andExpect(status().isBadRequest())
+          .andExpect(jsonPath("$.code").value("INVALID_REQUEST"));
+    }
+    asPreparer("/api/record-history", "recordRef", "x' OR '1'='1").andExpect(status().isNotFound());
+  }
+
+  // ---- Not in your records, and waiting credit notes ----
+
+  @Test
+  @Tag("R7")
+  void listsEveryUnrecordedInvoiceWithItsCreditNotesAndWhatIsLeft() throws Exception {
+    data.october();
+
+    JsonNode page = read(asPreparer("/api/unrecorded-invoices"));
+
+    assertThat(page.get("total").asInt()).isEqualTo(2);
+    assertThat(field(page, "number")).containsExactlyInAnyOrder("B-4", "B-5");
+    for (JsonNode invoice : page.get("items")) {
+      if (invoice.get("number").asString().equals("B-5")) {
+        // CN-3 takes Rs 3.60 off.
+        assertThat(invoice.get("vat").asString()).isEqualTo("18.00");
+        assertThat(invoice.get("vatLeft").asString()).isEqualTo("14.40");
+        assertThat(invoice.get("netLeft").asString()).isEqualTo("80.00");
+        assertThat(invoice.get("creditNotes")).hasSize(1);
+        assertThat(invoice.get("supplierName").asString()).isEqualTo("beta Supplies");
+      } else {
+        assertThat(invoice.get("creditNotes")).isEmpty();
+      }
+    }
+  }
+
+  @Test
+  @Tag("R7")
+  void pagesTheUnrecordedInvoicesWithoutLosingOrRepeatingOne() throws Exception {
+    data.october();
+    jdbc.update(
+        "INSERT INTO supplier_invoice (id, supplier_tin, number, issue_date, net, vat, import_id)"
+            + " SELECT 3000 + g, ?, 'X-' || lpad(g::text, 3, '0'), DATE '2026-10-06', 10, 1.8, 2"
+            + " FROM generate_series(1, 120) g",
+        ReviewData.SUPPLIER_A);
+    jdbc.update(
+        "INSERT INTO unrecorded_invoice (invoice_id) SELECT 3000 + g FROM generate_series(1, 120) g");
+
+    List<String> all = new ArrayList<>();
+    for (int page = 0; page < 3; page++) {
+      JsonNode answer = read(asPreparer("/api/unrecorded-invoices?size=50&page=" + page));
+      assertThat(answer.get("total").asInt()).isEqualTo(122);
+      assertThat(answer.get("page").asInt()).isEqualTo(page);
+      all.addAll(field(answer, "number"));
+    }
+
+    assertThat(all).hasSize(122).doesNotHaveDuplicates();
+    assertThat(read(asPreparer("/api/unrecorded-invoices?size=50&page=3")).get("items")).isEmpty();
+  }
+
+  @Test
+  @Tag("R7")
+  void filtersTheUnrecordedInvoicesBySupplierAndSearchesTheNumberWithoutWildcards()
+      throws Exception {
+    data.october();
+
+    assertThat(field(read(asPreparer("/api/unrecorded-invoices?supplier=999100002")), "number"))
+        .containsExactlyInAnyOrder("B-4", "B-5");
+    assertThat(read(asPreparer("/api/unrecorded-invoices?supplier=999100001")).get("total").asInt())
+        .isZero();
+    assertThat(field(read(asPreparer("/api/unrecorded-invoices", "search", "b-4")), "number"))
+        .containsExactly("B-4");
+    assertThat(read(asPreparer("/api/unrecorded-invoices", "search", "%")).get("total").asInt())
+        .isZero();
+    assertThat(
+            read(asPreparer("/api/unrecorded-invoices", "search", "' OR 1=1 --"))
+                .get("total")
+                .asInt())
+        .isZero();
+  }
+
+  @Test
+  @Tag("R7")
+  void needsNoMoreStatementsForAPageOf50ThanForAPageOf1() throws Exception {
+    data.october();
+    jdbc.update(
+        "INSERT INTO supplier_invoice (id, supplier_tin, number, issue_date, net, vat, import_id)"
+            + " SELECT 3000 + g, ?, 'X-' || g, DATE '2026-10-06', 10, 1.8, 2"
+            + " FROM generate_series(1, 60) g",
+        ReviewData.SUPPLIER_A);
+    jdbc.update(
+        "INSERT INTO unrecorded_invoice (invoice_id) SELECT 3000 + g FROM generate_series(1, 60) g");
+
+    log.clear();
+    read(asPreparer("/api/unrecorded-invoices?size=1"));
+    int forOne = log.statements().size();
+    log.clear();
+    JsonNode fifty = read(asPreparer("/api/unrecorded-invoices?size=50"));
+    int forFifty = log.statements().size();
+
+    assertThat(fifty.get("items")).hasSize(50);
+    assertThat(forFifty).isEqualTo(forOne);
+  }
+
+  @Test
+  @Tag("R5")
+  void listsOnlyTheCreditNotesWhoseInvoiceHasNotArrived() throws Exception {
+    data.october();
+
+    JsonNode page = read(asPreparer("/api/waiting-credit-notes"));
+
+    // CN-1 and CN-3 reduce invoices that exist.
+    assertThat(page.get("total").asInt()).isEqualTo(1);
+    JsonNode note = page.get("items").get(0);
+    assertThat(note.get("number").asString()).isEqualTo("CN-2");
+    assertThat(note.get("invoiceNumber").asString()).isEqualTo("B-404");
+    assertThat(note.get("supplierName").asString()).isEqualTo("beta Supplies");
+    assertThat(note.get("vat").asString()).isEqualTo("1.80");
+    assertThat(note.get("issueDate").asString()).isEqualTo("2026-10-20");
+  }
+
+  @Test
+  @Tag("R5")
+  void pagesTheWaitingCreditNotesAndStartsListingOneWhenItsInvoiceIsGone() throws Exception {
+    data.october();
+    jdbc.update(
+        "INSERT INTO credit_note (id, supplier_tin, number, invoice_number, issue_date, net, vat,"
+            + " import_id) SELECT 4000 + g, ?, 'W-' || lpad(g::text, 3, '0'), 'NONE-' || g,"
+            + " DATE '2026-10-21', 10, 1.8, 2 FROM generate_series(1, 75) g",
+        ReviewData.SUPPLIER_A);
+
+    List<String> all = new ArrayList<>();
+    for (int page = 0; page < 2; page++) {
+      JsonNode answer = read(asPreparer("/api/waiting-credit-notes?size=40&page=" + page));
+      assertThat(answer.get("total").asInt()).isEqualTo(76);
+      all.addAll(field(answer, "number"));
+    }
+
+    assertThat(all).hasSize(76).doesNotHaveDuplicates().contains("CN-2", "W-075");
+  }
+
+  // ---- Imports ----
+
+  @Test
+  void listsPastUploadsNewestFirstWithTheirCounts() throws Exception {
+    data.october();
+
+    JsonNode page = read(asPreparer("/api/imports"));
+
+    assertThat(page.get("total").asInt()).isEqualTo(2);
+    assertThat(page.get("size").asInt()).isEqualTo(50);
+    JsonNode newest = page.get("items").get(0);
+    assertThat(newest.get("id").asInt()).isEqualTo(2);
+    assertThat(newest.get("kind").asString()).isEqualTo("SUPPLIER_DOCUMENTS");
+    assertThat(newest.get("month").isNull()).isTrue();
+    assertThat(newest.get("fileName").asString()).isEqualTo("documents.zip");
+    assertThat(newest.get("added").asInt()).isEqualTo(4);
+    assertThat(newest.get("importedBy").asString()).isEqualTo("preparer");
+    assertThat(newest.get("importedAt").asString()).isNotEmpty();
+    JsonNode older = page.get("items").get(1);
+    assertThat(older.get("kind").asString()).isEqualTo("PURCHASES");
+    assertThat(older.get("month").asString()).isEqualTo("2026-10");
+    assertThat(older.get("run").asInt()).isEqualTo(1);
+    assertThat(older.get("rejected").asInt()).isEqualTo(1);
+    assertThat(read(asPreparer("/api/imports?size=1&page=1")).get("items").get(0).get("id").asInt())
+        .isEqualTo(1);
+  }
+
+  @Test
+  @Tag("R1")
+  void listsWhatOneUploadRejectedInTheOrderItWasFoundAndPagesIt() throws Exception {
+    data.october();
+    data.problem(1, 1, "line 14", "supplier_tin must be 9 digits");
+    data.problem(2, 1, "line 20", "net must be above zero");
+    data.problem(3, 2, "october/INV-0031.xml", "not a supplier file");
+
+    JsonNode page = read(asPreparer("/api/imports/1/problems"));
+
+    assertThat(page.get("total").asInt()).isEqualTo(2);
+    assertThat(field(page, "place")).containsExactly("line 14", "line 20");
+    assertThat(page.get("items").get(0).get("problem").asString())
+        .isEqualTo("supplier_tin must be 9 digits");
+    assertThat(field(read(asPreparer("/api/imports/1/problems?size=1&page=1")), "place"))
+        .containsExactly("line 20");
+    assertThat(field(read(asPreparer("/api/imports/2/problems")), "place"))
+        .containsExactly("october/INV-0031.xml");
+  }
+
+  @Test
+  @Tag("R1")
+  void answers404ForAnUploadThatIsNotThere() throws Exception {
+    data.october();
+
+    asPreparer("/api/imports/99/problems")
+        .andExpect(status().isNotFound())
+        .andExpect(jsonPath("$.code").value("NOT_FOUND"));
+    asPreparer("/api/imports/x/problems").andExpect(status().isBadRequest());
+  }
+
+  // ---- Values that the contract does not allow ----
+
+  @Test
+  @Tag("T10")
+  void refusesEmptyNonNumericAndNulValuesOnEveryListAndTheEmptyApprovedFilter() throws Exception {
+    data.october();
+    for (String path :
+        List.of(
+            "/api/imports",
+            "/api/imports/1/problems",
+            "/api/unrecorded-invoices",
+            "/api/waiting-credit-notes",
+            "/api/months/2026-10/records")) {
+      for (String query :
+          List.of("?page=", "?size=", "?page=x", "?page=-1", "?size=0", "?size=201")) {
+        asPreparer(path + query)
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.code").value("INVALID_REQUEST"));
+      }
+    }
+    for (String path : List.of("/api/unrecorded-invoices")) {
+      asPreparer(path, "supplier", "").andExpect(status().isBadRequest());
+      asPreparer(path, "supplier", "12345678").andExpect(status().isBadRequest());
+      asPreparer(path, "search", "a\u0000").andExpect(status().isBadRequest());
+      asPreparer(path, "search", "a".repeat(41)).andExpect(status().isBadRequest());
+    }
+    asPreparer("/api/months/2026-10/records?approved=").andExpect(status().isBadRequest());
+    asPreparer("/api/months/2026-10/records?approved=maybe").andExpect(status().isBadRequest());
+    assertThat(records("?approved=true").get("total").asInt()).isEqualTo(2);
+    assertThat(records("?approved=false").get("total").asInt()).isEqualTo(6);
+  }
+
+  // ---- One moment ----
+
+  @Test
+  void showsOneMomentWhenAnImportFinishesWhileOneRecordIsRead() throws Exception {
+    data.october();
+    data.note("PV-3", "ASKED_SUPPLIER", null, 2);
+    log.clear();
+    // The note is read after the record. Between the two, an import changes the result of PV-3.
+    log.beforeNext(
+        sql -> sql.contains("written_at"),
+        () ->
+            otherConnection(
+                "UPDATE company SET current_run = 4;"
+                    + " UPDATE match_result SET changed_in_run = 4 WHERE purchase_id = 3"));
+
+    JsonNode detail = read(asPreparer("/api/records/3"));
+
+    assertThat(detail.get("run").asInt()).isEqualTo(3);
+    assertThat(detail.get("record").get("changedInRun").asInt()).isEqualTo(2);
+    assertThat(detail.get("notes").get(0).get("resultChangedSince").asBoolean()).isFalse();
+  }
+
+  @Test
+  @Tag("R8")
+  void ordersThePossibleInvoicesByNumberThenSupplierTinAndNotById() throws Exception {
+    data.october();
+    jdbc.update("DELETE FROM match_result WHERE purchase_id = 5");
+    data.unclear(5, 2, 3);
+    // The invoice with the higher TIN has the lower id.
+    data.invoice(501, ReviewData.SUPPLIER_B, "SAME-1", "800.00", "144.00", 2);
+    data.invoice(502, ReviewData.SUPPLIER_A, "SAME-1", "800.00", "144.00", 2);
+    data.candidate(5, 501);
+    data.candidate(5, 502);
+
+    JsonNode couldBe = read(asPreparer("/api/records/5")).get("couldBe");
+
+    assertThat(field2(couldBe, "supplierTin"))
+        .containsExactly(ReviewData.SUPPLIER_A, ReviewData.SUPPLIER_B);
+  }
+
+  private List<String> field2(JsonNode array, String name) {
+    List<String> values = new ArrayList<>();
+    array.forEach(item -> values.add(item.get(name).asString()));
+    return values;
+  }
+}
