@@ -61,6 +61,10 @@ abstract class ReviewTestBase extends DatabaseTestBase {
     return read(asPreparer("/api/months/2026-10/records", "search", text));
   }
 
+  protected ResultActions asApprover(String path, String name, String value) throws Exception {
+    return mvc.perform(get(path).session(approver).param(name, value));
+  }
+
   protected ResultActions asApprover(String path) throws Exception {
     return mvc.perform(get(path).session(approver));
   }

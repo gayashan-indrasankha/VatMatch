@@ -46,9 +46,10 @@ class OverviewIT extends ReviewTestBase {
     JsonNode waiting = overview().get("waitingForApproval");
     JsonNode ids = read(asApprover("/api/months/2026-10/record-ids"));
 
-    assertThat(waiting.get("records").asLong()).isEqualTo(ids.get("total").asLong()).isEqualTo(1);
+    assertThat(waiting.get("records").asLong()).isEqualTo(ids.get("total").asLong()).isEqualTo(2);
     assertThat(waiting.get("vat").asString()).isEqualTo(ids.get("vatToClaim").asString());
-    assertThat(waiting.get("vat").asString()).isEqualTo("180.00");
+    // Rs 179.50 and Rs 180.20 are the supplier's VAT. The company typed Rs 180.00 and Rs 179.80.
+    assertThat(waiting.get("vat").asString()).isEqualTo("359.70");
   }
 
   @Test
@@ -57,9 +58,10 @@ class OverviewIT extends ReviewTestBase {
     JsonNode approved = overview().get("approved");
     JsonNode list = records("?approved=true");
 
-    assertThat(approved.get("records").asLong()).isEqualTo(list.get("total").asLong()).isEqualTo(1);
-    assertThat(approved.get("vat").asString()).isEqualTo("360.00");
-    assertThat(list.get("vatToClaim").asString()).isEqualTo("360.00");
+    assertThat(approved.get("records").asLong()).isEqualTo(list.get("total").asLong()).isEqualTo(2);
+    // PV-8 has Rs 72.40 as the company's VAT and Rs 72.00 saved.
+    assertThat(approved.get("vat").asString()).isEqualTo("432.00");
+    assertThat(list.get("vatToClaim").asString()).isEqualTo("432.00");
   }
 
   @Test
@@ -96,9 +98,10 @@ class OverviewIT extends ReviewTestBase {
   }
 
   @Test
-  void pointsOutAnApprovedRecordWhoseInvoiceChangedLater() throws Exception {
+  void pointsOutOnlyTheApprovedRecordWhoseInvoiceChangedLater() throws Exception {
     data.october();
 
+    // PV-2 has a credit note after its approval. PV-8 is approved too, and nothing changed.
     assertThat(overview().get("changedLater").asLong()).isEqualTo(1);
   }
 
@@ -108,7 +111,7 @@ class OverviewIT extends ReviewTestBase {
     JsonNode overview = overview();
 
     assertThat(overview.get("unrecordedInvoices").get("invoices").asLong()).isEqualTo(2);
-    assertThat(overview.get("unrecordedInvoices").get("vat").asString()).isEqualTo("162.00");
+    assertThat(overview.get("unrecordedInvoices").get("vat").asString()).isEqualTo("158.40");
     assertThat(overview.get("waitingCreditNotes").asLong()).isEqualTo(1);
   }
 
@@ -148,11 +151,11 @@ class OverviewIT extends ReviewTestBase {
     JsonNode months = read(asPreparer("/api/months"));
     assertThat(months.get(0).get("month").asString()).isEqualTo("2026-11");
     assertThat(months.get(1).get("month").asString()).isEqualTo("2026-10");
-    assertThat(months.get(1).get("records").asLong()).isEqualTo(6);
+    assertThat(months.get(1).get("records").asLong()).isEqualTo(8);
 
     JsonNode suppliers = read(asPreparer("/api/months/2026-10/suppliers"));
     assertThat(suppliers.get(0).get("supplierName").asString()).isEqualTo("Alpha Traders");
-    assertThat(suppliers.get(0).get("records").asLong()).isEqualTo(3);
+    assertThat(suppliers.get(0).get("records").asLong()).isEqualTo(5);
     assertThat(suppliers.get(1).get("supplierName").asString()).isEqualTo("beta Supplies");
   }
 

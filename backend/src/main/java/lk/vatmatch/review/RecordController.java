@@ -121,11 +121,14 @@ class RecordController {
       @RequestParam(required = false) Boolean approved,
       @RequestParam(required = false) String supplier,
       @RequestParam(required = false) String search,
-      @RequestParam(defaultValue = "-vat") String sort,
-      @RequestParam(defaultValue = "0") int page,
-      @RequestParam(defaultValue = "50") int size) {
+      @RequestParam(required = false) String sort,
+      @RequestParam(name = "page", required = false) String pageNumber,
+      @RequestParam(name = "size", required = false) String pageSize) {
     LocalDate first = Months.first(month);
-    String order = ORDER.get(sort);
+    // An empty value is refused, not replaced by the default, as docs/api.yaml has no empty value.
+    String order = ORDER.get(sort == null ? "-vat" : sort);
+    int page = Months.number(pageNumber, 0);
+    int size = Months.number(pageSize, 50);
     if (order == null
         || page < 0
         || size < 1

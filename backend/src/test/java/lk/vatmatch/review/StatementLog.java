@@ -18,11 +18,36 @@ class StatementLog implements BeanPostProcessor {
 
   private final List<String> statements = new CopyOnWriteArrayList<>();
 
+  private volatile java.util.function.Consumer<String> beforeEach;
+
+  /**
+   * Runs once, just before the next statement whose text the callback accepts. A test uses it to
+   * let a second connection change data in the middle of one request.
+   */
+  void beforeNext(java.util.function.Predicate<String> which, Runnable action) {
+    beforeEach =
+        sql -> {
+          if (which.test(sql)) {
+            beforeEach = null;
+            action.run();
+          }
+        };
+  }
+
+  private void seen(String sql) {
+    var callback = beforeEach;
+    if (callback != null) {
+      callback.accept(sql);
+    }
+    statements.add(sql);
+  }
+
   List<String> statements() {
     return statements;
   }
 
   void clear() {
+    beforeEach = null;
     statements.clear();
   }
 
@@ -42,7 +67,7 @@ class StatementLog implements BeanPostProcessor {
                 new Class<?>[] {Connection.class},
                 (p, m, a) -> {
                   if (m.getName().equals("prepareStatement")) {
-                    statements.add((String) a[0]);
+                    seen((String) a[0]);
                   }
                   Object made = invoke(connection, m, a);
                   if (m.getName().equals("createStatement") && made instanceof Statement plain) {
@@ -53,7 +78,7 @@ class StatementLog implements BeanPostProcessor {
                           if (call.getName().startsWith("execute")
                               && b != null
                               && b[0] instanceof String sql) {
-                            statements.add(sql);
+                            seen(sql);
                           }
                           return invoke(plain, call, b);
                         });

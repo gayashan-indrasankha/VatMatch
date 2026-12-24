@@ -32,8 +32,22 @@ final class Months {
     return tin;
   }
 
+  /**
+   * A whole number from the request. A missing parameter gets the default, an empty one is refused.
+   */
+  static int number(String text, int whenMissing) {
+    if (text == null) {
+      return whenMissing;
+    }
+    if (!text.matches("\\d{1,9}")) {
+      throw bad();
+    }
+    return Integer.parseInt(text);
+  }
+
   static String search(String search) {
-    if (search != null && search.length() > 40) {
+    // PostgreSQL text cannot hold a NUL character, so it would end as a 500 and not as a refusal.
+    if (search != null && (search.length() > 40 || search.indexOf('\u0000') >= 0)) {
       throw bad();
     }
     return search == null || search.isEmpty() ? null : search;

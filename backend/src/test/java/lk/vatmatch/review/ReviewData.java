@@ -161,14 +161,18 @@ final class ReviewData {
     purchaseImport(1, "2026-10", 1);
     documentImport(2, 2);
     run(3);
-    invoice(1, SUPPLIER_A, "INV-1", "1000.00", "180.00", 2);
+    // The supplier's VAT after credit notes is Rs 0.50 less than what the company typed for
+    // PV-1, and Rs 0.40 more for PV-9, so the two kinds of VAT can never be taken for each other.
+    invoice(1, SUPPLIER_A, "INV-1", "1000.00", "179.50", 2);
     invoice(2, SUPPLIER_A, "INV-2", "2000.00", "360.00", 2);
     invoice(3, SUPPLIER_B, "B-3", "500.00", "90.00", 2);
     invoice(4, SUPPLIER_B, "B-4", "800.00", "144.00", 2);
     invoice(5, SUPPLIER_B, "B-5", "100.00", "18.00", 2);
+    invoice(6, SUPPLIER_A, "INV-6", "400.00", "72.00", 2);
+    invoice(7, SUPPLIER_A, "INV-9", "1000.00", "180.20", 2);
 
     purchase(1, "PV-1", "2026-10", SUPPLIER_A, "INV-1", "1000.00", "180.00");
-    result(1, "MATCHED", "SAME_NUMBER", null, 1, "1000.00", "180.00", 2);
+    result(1, "MATCHED", "SAME_NUMBER", null, 1, "1000.00", "179.50", 2);
     purchase(2, "PV-2", "2026-10", SUPPLIER_A, "INV-2", "2000.00", "360.00");
     result(2, "MATCHED", "SAME_NUMBER", null, 2, "2000.00", "360.00", 1);
     approve(1, 2, 2, "2000.00", "360.00");
@@ -181,13 +185,22 @@ final class ReviewData {
     purchase(5, "PV-5", "2026-10", SUPPLIER_B, "B-4", "800.00", "144.00");
     unclear(5, 3);
     purchase(6, "PV-6", "2026-10", SUPPLIER_A, "INV-1", "1000.00", "180.00");
-    result(6, "POSSIBLE_DUPLICATE", "INVOICE_ALREADY_USED", null, 1, "1000.00", "180.00", 2);
+    result(6, "POSSIBLE_DUPLICATE", "INVOICE_ALREADY_USED", null, 1, "1000.00", "179.50", 2);
     purchase(7, "PV-7", "2026-11", SUPPLIER_A, "INV-7", "100.00", "18.00");
     notReported(7, 3);
+
+    // Approved, and its invoice has not changed since: it must not be listed as changed later.
+    purchase(8, "PV-8", "2026-10", SUPPLIER_A, "INV-6", "400.00", "72.40");
+    result(8, "MATCHED", "SAME_NUMBER", null, 6, "400.00", "72.00", 1);
+    approve(2, 8, 6, "400.00", "72.00");
+    purchase(9, "PV-9", "2026-10", SUPPLIER_A, "INV-9", "1000.00", "179.80");
+    result(9, "MATCHED", "SAME_NUMBER", null, 7, "1000.00", "180.20", 2);
 
     unrecorded(4);
     unrecorded(5);
     creditNote(2, SUPPLIER_B, "CN-2", "B-404", "10.00", "1.80");
+    // Takes Rs 3.60 off B-5, which no record has, so only Rs 14.40 of it is left to claim.
+    creditNote(3, SUPPLIER_B, "CN-3", "B-5", "20.00", "3.60");
   }
 
   /**

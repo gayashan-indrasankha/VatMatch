@@ -1,6 +1,7 @@
 package lk.vatmatch.review;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.math.BigDecimal;
@@ -45,15 +46,15 @@ class RecordSearchIT extends ReviewTestBase {
       assertThat(page.get("total").asLong()).as(attack).isZero();
       assertThat(page.get("items")).as(attack).isEmpty();
     }
-    assertThat(jdbc.queryForObject("SELECT count(*) FROM purchase", Long.class)).isEqualTo(7);
+    assertThat(jdbc.queryForObject("SELECT count(*) FROM purchase", Long.class)).isEqualTo(9);
   }
 
   @Test
   @Tag("T10")
   void takesAPercentSignInTheSearchAsACharacterAndNotAWildcard() throws Exception {
     data.october();
-    data.purchase(8, "PV-100%", "2026-10", ReviewData.SUPPLIER_A, "X-8", "10.00", "1.80");
-    data.notReported(8, 3);
+    data.purchase(20, "PV-100%", "2026-10", ReviewData.SUPPLIER_A, "X-8", "10.00", "1.80");
+    data.notReported(20, 3);
 
     assertThat(refs(search("100%"))).containsExactly("PV-100%");
     assertThat(refs(search("PV-_"))).isEmpty();
@@ -80,7 +81,7 @@ class RecordSearchIT extends ReviewTestBase {
             "recordref")) {
       asPreparer("/api/months/2026-10/records", "sort", attack).andExpect(status().isBadRequest());
     }
-    assertThat(jdbc.queryForObject("SELECT count(*) FROM purchase", Long.class)).isEqualTo(7);
+    assertThat(jdbc.queryForObject("SELECT count(*) FROM purchase", Long.class)).isEqualTo(9);
   }
 
   @Test
@@ -88,16 +89,16 @@ class RecordSearchIT extends ReviewTestBase {
     data.october();
 
     assertThat(refs(records("?sort=recordRef")))
-        .containsExactly("PV-1", "PV-2", "PV-3", "PV-4", "PV-5", "PV-6");
+        .containsExactly("PV-1", "PV-2", "PV-3", "PV-4", "PV-5", "PV-6", "PV-8", "PV-9");
     assertThat(refs(records("?sort=-recordRef")))
-        .containsExactly("PV-6", "PV-5", "PV-4", "PV-3", "PV-2", "PV-1");
+        .containsExactly("PV-9", "PV-8", "PV-6", "PV-5", "PV-4", "PV-3", "PV-2", "PV-1");
     // PV-1 and PV-6 have the same VAT, so the reference decides.
     assertThat(refs(records("?sort=-vat")))
-        .containsExactly("PV-2", "PV-1", "PV-6", "PV-5", "PV-3", "PV-4");
+        .containsExactly("PV-2", "PV-1", "PV-6", "PV-9", "PV-5", "PV-3", "PV-8", "PV-4");
     assertThat(refs(records("?sort=vat")))
-        .containsExactly("PV-4", "PV-3", "PV-5", "PV-1", "PV-6", "PV-2");
-    assertThat(refs(records("?sort=invoiceDate"))).hasSize(6);
-    assertThat(refs(records("?sort=-invoiceDate"))).hasSize(6);
+        .containsExactly("PV-4", "PV-8", "PV-3", "PV-5", "PV-9", "PV-1", "PV-6", "PV-2");
+    assertThat(refs(records("?sort=invoiceDate"))).hasSize(8);
+    assertThat(refs(records("?sort=-invoiceDate"))).hasSize(8);
     assertThat(refs(records(""))).isEqualTo(refs(records("?sort=-vat")));
   }
 
@@ -111,8 +112,8 @@ class RecordSearchIT extends ReviewTestBase {
         .containsExactly("PV-3", "PV-4", "PV-5");
     assertThat(refs(records("?result=AMOUNT_DIFFERS&difference=VAT"))).containsExactly("PV-3");
     assertThat(refs(records("?result=AMOUNT_DIFFERS&difference=NET"))).isEmpty();
-    assertThat(refs(records("?approved=true"))).containsExactly("PV-2");
-    assertThat(refs(records("?result=MATCHED&approved=false"))).containsExactly("PV-1");
+    assertThat(refs(records("?approved=true"))).containsExactly("PV-2", "PV-8");
+    assertThat(refs(records("?result=MATCHED&approved=false"))).containsExactly("PV-1", "PV-9");
   }
 
   @Test
@@ -129,11 +130,28 @@ class RecordSearchIT extends ReviewTestBase {
             "?size=0",
             "?size=201",
             "?approved=maybe",
+            "?sort=",
+            "?page=",
+            "?size=",
+            "?page=x",
+            "?size=99999999999",
             "?search=" + "a".repeat(41))) {
       asPreparer("/api/months/2026-10/records" + query).andExpect(status().isBadRequest());
     }
     asPreparer("/api/months/2026-1/records").andExpect(status().isBadRequest());
     asPreparer("/api/months/2026-10/records", "supplier", "9991' OR '1'='1")
+        .andExpect(status().isBadRequest());
+  }
+
+  @Test
+  @Tag("T10")
+  void refusesASearchWithANulCharacterInsteadOfFailing() throws Exception {
+    data.october();
+
+    asPreparer("/api/months/2026-10/records", "search", "PV\u0000")
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("INVALID_REQUEST"));
+    asApprover("/api/months/2026-10/record-ids", "search", "PV\u0000")
         .andExpect(status().isBadRequest());
   }
 
@@ -144,9 +162,9 @@ class RecordSearchIT extends ReviewTestBase {
     JsonNode first = records("?sort=recordRef&size=4");
     JsonNode second = records("?sort=recordRef&size=4&page=1");
 
-    assertThat(first.get("total").asLong()).isEqualTo(6);
+    assertThat(first.get("total").asLong()).isEqualTo(8);
     assertThat(refs(first)).containsExactly("PV-1", "PV-2", "PV-3", "PV-4");
-    assertThat(refs(second)).containsExactly("PV-5", "PV-6");
+    assertThat(refs(second)).containsExactly("PV-5", "PV-6", "PV-8", "PV-9");
     assertThat(second.get("page").asInt()).isEqualTo(1);
   }
 
@@ -157,7 +175,9 @@ class RecordSearchIT extends ReviewTestBase {
 
     JsonNode pv1 = page.get("items").get(0);
     assertThat(pv1.get("message").asString()).isEqualTo("The number and amounts are the same.");
-    assertThat(pv1.get("vatToClaim").asString()).isEqualTo("180.00");
+    // The supplier's VAT after credit notes, and not the Rs 180.00 that the company typed.
+    assertThat(pv1.get("vat").asString()).isEqualTo("180.00");
+    assertThat(pv1.get("vatToClaim").asString()).isEqualTo("179.50");
     assertThat(pv1.get("matchedNumber").asString()).isEqualTo("INV-1");
 
     JsonNode pv3 = page.get("items").get(2);
@@ -173,8 +193,9 @@ class RecordSearchIT extends ReviewTestBase {
 
     assertThat(page.get("items").get(5).get("message").asString())
         .isEqualTo("PV-1 already uses this invoice.");
-    assertThat(page.get("vat").asString()).isEqualTo("1018.00");
-    assertThat(page.get("vatToClaim").asString()).isEqualTo("540.00");
+    assertThat(page.get("vat").asString()).isEqualTo("1270.20");
+    // 179.50 + 360.00 (saved) + 72.00 (saved) + 180.20
+    assertThat(page.get("vatToClaim").asString()).isEqualTo("791.70");
   }
 
   @Test
@@ -252,9 +273,11 @@ class RecordSearchIT extends ReviewTestBase {
 
     JsonNode ids = read(asApprover("/api/months/2026-10/record-ids"));
 
-    assertThat(ids.get("recordIds")).hasSize(1);
-    assertThat(ids.get("recordIds").get(0).asLong()).isEqualTo(1);
-    assertThat(ids.get("vatToClaim").asString()).isEqualTo("180.00");
+    // PV-9 has the larger VAT to claim (180.20), PV-1 the larger VAT of the company's (180.00).
+    assertThat(ids.get("recordIds")).hasSize(2);
+    assertThat(ids.get("recordIds").get(0).asLong()).isEqualTo(9);
+    assertThat(ids.get("recordIds").get(1).asLong()).isEqualTo(1);
+    assertThat(ids.get("vatToClaim").asString()).isEqualTo("359.70");
     JsonNode none =
         read(asApprover("/api/months/2026-10/record-ids?supplier=" + ReviewData.SUPPLIER_B));
     assertThat(none.get("total").asLong()).isZero();

@@ -32,9 +32,7 @@ final class Messages {
       case "CREDIT_NOTE_NOT_DEDUCTED" ->
           "A credit note took "
               + Amounts.rupees(invoice.net().subtract(invoice.netLeft()))
-              + " net and "
-              + Amounts.rupees(invoice.vat().subtract(invoice.vatLeft()))
-              + " VAT off this invoice. Your record has the full amount.";
+              + " off this invoice. Your record has the full amount.";
       case "INVOICE_ALREADY_USED" ->
           (otherRecord == null ? "Another record" : otherRecord) + " already uses this invoice.";
       case "SEVERAL_INVOICES_FIT" -> "More than one invoice fits this record.";
@@ -48,11 +46,12 @@ final class Messages {
     };
   }
 
+  /** The first sentence is the table in docs/design.md. VAT and both name what they compare. */
   private static String amountsDiffer(String differs, BigDecimal net, BigDecimal vat, Invoice i) {
     String start = "The number fits, but the supplier says ";
     return switch (differs) {
       case "NET" ->
-          start + Amounts.rupees(i.netLeft()) + " net and you say " + Amounts.rupees(net) + " net.";
+          start + Amounts.rupees(i.netLeft()) + " and you say " + Amounts.rupees(net) + ".";
       case "VAT" ->
           start + Amounts.rupees(i.vatLeft()) + " VAT and you say " + Amounts.rupees(vat) + " VAT.";
       default ->
