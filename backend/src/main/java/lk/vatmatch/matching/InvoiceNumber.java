@@ -38,7 +38,7 @@ record InvoiceNumber(List<String> groups) {
         close(groups, group, digits);
         continue;
       }
-      if (group.length() > 0 && isDigit != digits) {
+      if (isDigit != digits) {
         close(groups, group, digits);
       }
       digits = isDigit;
@@ -92,7 +92,7 @@ record InvoiceNumber(List<String> groups) {
   }
 
   /** The record leaves out groups, keeps the others in order, and its last group is equal. */
-  private boolean isShortFormOf(InvoiceNumber invoice) {
+  boolean isShortFormOf(InvoiceNumber invoice) {
     if (groups.size() >= invoice.groups.size()) {
       return false;
     }
@@ -114,7 +114,7 @@ record InvoiceNumber(List<String> groups) {
   }
 
   /** Same number of groups, and exactly one group differs, by one slip. */
-  private boolean isOneSlipFrom(InvoiceNumber invoice) {
+  boolean isOneSlipFrom(InvoiceNumber invoice) {
     if (groups.size() != invoice.groups.size()) {
       return false;
     }
@@ -155,8 +155,12 @@ record InvoiceNumber(List<String> groups) {
               && a.regionMatches(i + 2, b, i + 2, a.length() - i - 2);
       return changed || swapped;
     }
-    String longer = a.length() > b.length() ? a : b;
-    String other = a.length() > b.length() ? b : a;
-    return longer.regionMatches(i + 1, other, i, other.length() - i);
+    return oneCharacterMore(a, b, i) || oneCharacterMore(b, a, i);
+  }
+
+  /** True when longer is other with one extra character, the first difference being at i. */
+  private static boolean oneCharacterMore(String longer, String other, int i) {
+    return longer.length() == other.length() + 1
+        && longer.regionMatches(i + 1, other, i, other.length() - i);
   }
 }

@@ -218,6 +218,28 @@ class InvoiceNumberTest {
     assertThat(InvoiceNumber.isOneSlip("", "")).isFalse();
   }
 
+  @ParameterizedTest
+  @CsvSource({"123,24", "123,14", "123,34", "24,123", "ABC,XB", "12,3", "1,23"})
+  void groupsOfDifferentLengthWithMoreThanOneDifferenceAreNoSlip(String a, String b) {
+    assertThat(InvoiceNumber.isOneSlip(a, b)).isFalse();
+  }
+
+  @Test
+  void theCheckForEachKindAnswersFalseForEqualNumbers() {
+    InvoiceNumber number = InvoiceNumber.tidy(INVOICE);
+    assertThat(number.isShortFormOf(InvoiceNumber.tidy(INVOICE))).isFalse();
+    assertThat(number.isOneSlipFrom(InvoiceNumber.tidy(INVOICE))).isFalse();
+  }
+
+  @Test
+  void charactersNextToTheAsciiRangesAreSeparators() {
+    // before and after 0-9, A-Z and a-z in the character table: / : @ [ ` {
+    assertThat(groups("1/2:3")).containsExactly("1", "2", "3");
+    assertThat(groups("A@B[C`D{E")).containsExactly("A", "B", "C", "D", "E");
+    assertThat(groups("0-9-A-Z-a-z")).containsExactly("0", "9", "A", "Z", "A", "Z");
+    assertThat(groups("az")).containsExactly("AZ");
+  }
+
   // Speed: linear in the length
 
   @Test
