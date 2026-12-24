@@ -1,14 +1,33 @@
-import type { DemoAccount, Info, MonthSummary, Overview, Problem, RecordPage, SupplierSummary, User } from './types';
+import type {
+  CreditNotePage,
+  DemoAccount,
+  Import,
+  ImportPage,
+  ImportProblemPage,
+  Info,
+  InvoicePage,
+  MonthSummary,
+  Overview,
+  Problem,
+  RecordPage,
+  RemovalsProblem,
+  Sample,
+  SupplierSummary,
+  User,
+} from './types';
 
 /** An answer of the server that was not 2xx. The problem is the body of RFC 9457 from the contract, when there was one. */
 export class ApiError extends Error {
   readonly status: number;
   readonly problem: Problem | undefined;
+  /** Seconds from the Retry-After header of a 503, when the server sent one. */
+  readonly retryAfter: number | undefined;
 
-  constructor(status: number, problem?: Problem) {
+  constructor(status: number, problem?: Problem, retryAfter?: number) {
     super(problem?.title ?? `The server answered ${status}`);
     this.status = status;
     this.problem = problem;
+    this.retryAfter = retryAfter;
   }
 }
 
@@ -19,7 +38,7 @@ function xsrfToken(): string | undefined {
 
 async function send<T>(method: 'GET' | 'POST', path: string, body?: unknown): Promise<T> {
   const headers: Record<string, string> = { Accept: 'application/json, application/problem+json' };
-  if (body !== undefined) headers['Content-Type'] = 'application/json';
+  if (body !== undefined && !(body instanceof FormData)) headers['Content-Type'] = 'application/json';
   if (method !== 'GET') {
     const token = xsrfToken();
     if (token) headers['X-XSRF-TOKEN'] = token;
@@ -28,11 +47,12 @@ async function send<T>(method: 'GET' | 'POST', path: string, body?: unknown): Pr
     method,
     headers,
     credentials: 'same-origin',
-    ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+    ...(body === undefined ? {} : { body: body instanceof FormData ? body : JSON.stringify(body) }),
   });
   if (!response.ok) {
     const problem = (await response.json().catch(() => undefined)) as Problem | undefined;
-    throw new ApiError(response.status, problem);
+    const wait = Number(response.headers.get('Retry-After'));
+    throw new ApiError(response.status, problem, Number.isFinite(wait) && wait > 0 ? wait : undefined);
   }
   if (response.status === 204) return undefined as T;
   return (await response.json()) as T;
@@ -48,5 +68,43 @@ export const getOverview = (month: string) => send<Overview>('GET', `/api/months
 export const listSuppliers = (month: string) => send<SupplierSummary[]>('GET', `/api/months/${month}/suppliers`);
 export const listRecords = (month: string, query: string) =>
   send<RecordPage>('GET', `/api/months/${month}/records${query ? `?${query}` : ''}`);
+
+
+const fileBody = (file: File) => {
+  const form = new FormData();
+  form.append('file', file);
+  return form;
+};
+
+/** The answer 409 carries the number of records that would go, so a screen can ask the preparer to confirm it. */
+export const removalsOf = (error: unknown): RemovalsProblem | undefined =>
+  error instanceof ApiError && error.status === 409 && error.problem?.code === 'REMOVALS_NOT_CONFIRMED'
+    ? (error.problem as RemovalsProblem)
+    : undefined;
+
+export const importPurchases = (month: string, file: File, confirmedRemovals?: number) =>
+  send<Import>('POST', `/api/months/${month}/purchases${confirmedRemovals === undefined ? '' : `?confirmedRemovals=${confirmedRemovals}`}`, fileBody(file));
+export const importSupplierDocuments = (file: File) => send<Import>('POST', '/api/supplier-documents', fileBody(file));
+
+const pageQuery = (page: number, size: number) => `page=${page}&size=${size}`;
+export const listImports = (page: number, size: number) => send<ImportPage>('GET', `/api/imports?${pageQuery(page, size)}`);
+export const listImportProblems = (id: number, page: number, size: number) =>
+  send<ImportProblemPage>('GET', `/api/imports/${id}/problems?${pageQuery(page, size)}`);
+export const listUnrecordedInvoices = (page: number, size: number, supplier: string, search: string) => {
+  const query = new URLSearchParams({ page: String(page), size: String(size) });
+  if (supplier) query.set('supplier', supplier);
+  if (search) query.set('search', search);
+  return send<InvoicePage>('GET', `/api/unrecorded-invoices?${query}`);
+};
+export const listWaitingCreditNotes = (page: number, size: number) =>
+  send<CreditNotePage>('GET', `/api/waiting-credit-notes?${pageQuery(page, size)}`);
+
+export const listSamples = () => send<Sample[]>('GET', '/api/demo/samples');
+/** One sample file, ready to be chosen like a file from the disk. */
+export async function fetchSample(name: string): Promise<File> {
+  const response = await fetch(`/api/demo/samples/${encodeURIComponent(name)}`, { credentials: 'same-origin' });
+  if (!response.ok) throw new ApiError(response.status);
+  return new File([await response.blob()], name);
+}
 
 export type { DemoAccount };
