@@ -6,6 +6,11 @@ package lk.vatmatch.imports.purchases;
  */
 public record RowProblem(int line, String recordRef, String problem) {
 
+  public RowProblem {
+    // The reason may repeat what the file said, and PostgreSQL text cannot hold U+0000.
+    problem = problem.replaceAll("\\p{Cntrl}", "?");
+  }
+
   public String place() {
     return "line " + line;
   }

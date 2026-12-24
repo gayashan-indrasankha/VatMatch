@@ -338,6 +338,56 @@ class PurchaseFileReaderTest {
   }
 
   @Test
+  void aQuotedRecordRefWithSpacesIsReadWithoutThem() {
+    var file = read("\" PV-1 \"" + GOOD.substring(4));
+
+    assertThat(file.problems()).isEmpty();
+    assertThat(file.rows().get(0).recordRef()).isEqualTo("PV-1");
+  }
+
+  @Test
+  void aRecordRefAfterAnEmSpaceIsReadWithoutIt() {
+    var file = read("\u2003PV-1" + GOOD.substring(4));
+
+    assertThat(file.problems()).isEmpty();
+    assertThat(file.rows().get(0).recordRef()).isEqualTo("PV-1");
+  }
+
+  @Test
+  void rejectsBothRowsWhenTheSameRecordRefIsWrittenTwoWays() {
+    var file = read(GOOD + "\n\"PV-1 \"" + GOOD.substring(4).replace("INV-1", "INV-2"));
+
+    assertThat(file.rows()).isEmpty();
+    assertThat(file.problems()).extracting(RowProblem::line).containsExactly(2, 3);
+  }
+
+  @Test
+  void aRejectedRowWithASpacedQuotedRecordRefStillCountsForDuplicates() {
+    var file = read("\" PV-1 \",12" + "\n" + GOOD);
+
+    assertThat(file.rows()).isEmpty();
+    assertThat(file.problems()).extracting(RowProblem::line).containsExactly(2, 3);
+  }
+
+  @Test
+  void showsAControlCharacterOfARecordRefAsAQuestionMarkInTheReason() {
+    var file = read(with(0, "PV\u00001") + "\n" + with(0, "PV\u00001").replace("INV-1", "INV-2"));
+
+    assertThat(file.problems()).hasSize(2);
+    assertThat(file.problems())
+        .extracting(RowProblem::problem)
+        .allSatisfy(p -> assertThat(p).contains("PV?1").doesNotContain("\u0000"));
+  }
+
+  @Test
+  void aRowCsvDidNotReadKeepsTheSameRefAsOneItDid() {
+    var file = read("\u2003PV-1,999100001,Sam\"s,INV-1,2026-10-05,10.00,1.80\n" + GOOD);
+
+    assertThat(file.rows()).isEmpty();
+    assertThat(file.problems()).extracting(RowProblem::recordRef).containsExactly("PV-1", "PV-1");
+  }
+
+  @Test
   void aQuoteInsideAValueRejectsOnlyThatRow() {
     var file =
         read(

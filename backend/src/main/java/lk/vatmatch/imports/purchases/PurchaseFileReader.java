@@ -97,7 +97,9 @@ public final class PurchaseFileReader {
       if (scan.unclosed()) {
         throw new FileRefusedException(number, unclosedMessage(number));
       }
-      String ref = scan.ref();
+      // One source for the reference: Commons CSV when it read the line, so a good row and the
+      // duplicate check always agree. The byte scan is only for rows that CSV did not read.
+      String ref = line.cells() != null ? line.cells().get(0) : scan.ref().strip();
       if (!ref.isEmpty()) {
         linesByRef.computeIfAbsent(ref, k -> new ArrayList<>()).add(number);
       }
