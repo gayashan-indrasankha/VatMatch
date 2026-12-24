@@ -12,10 +12,10 @@ const command = (input.command ?? '')
 
 const git = String.raw`\bgit(?:\.exe)?(?:\s+-[cC]\s+\S+|\s+--?[\w-]+(?:=\S+)?)*\s+`;
 const never = [
-  [`${git}(commit|push|merge|rebase|am)\\b[^\\n;&|]*\\s--no-verify`, 'The Git checks are never skipped. Fix what they report'],
+  [`${git}(commit|push|merge|rebase|am)\\b[^\\n;&|]*\\s--no-ve`, 'The Git checks are never skipped. Fix what they report'],
   [`${git}commit\\b[^\\n;&|]*\\s-[a-zA-Z]*n`, 'The Git checks are never skipped. Fix what they report'],
   [`${git}config\\b(?![^\\n;&|]*--get)[^\\n;&|]*(user\\.|core\\.hookspath|author\\.|committer\\.)`, 'The name and the checks are set by: node scripts/preflight.mjs --setup'],
-  [`${git}commit\\b[^\\n;&|]*--(author|date)`, 'Commits always have the real author and the real date'],
+  [`${git}commit\\b[^\\n;&|]*--(au|da)`, 'Commits always have the real author and the real date'],
   [String.raw`\bgit\b[^\n;&|]*-c\s*(user\.|core\.hookspath|author\.|committer\.)`, 'The name and the checks are not changed for one command'],
   [String.raw`GIT_(AUTHOR|COMMITTER)_`, 'Commits always have the real author and the real date'],
   [`${git}push\\b[^\\n;&|]*(\\s--force|\\s-[a-zA-Z]*f\\b|\\s\\+\\S)`, 'Pushed history is never rewritten without a yes from Gayashan in this session. Add a new commit instead'],

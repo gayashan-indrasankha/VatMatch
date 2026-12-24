@@ -47,7 +47,7 @@ test('what the plan never allows is refused', () => {
   for (const text of [
     'git commit --no-verify -m x', 'git commit -nm x', 'git push --no-verify', 'git config user.name Bot', 'git config --global user.email a@b.c',
     'git config core.hooksPath /dev/null', 'git -c user.name=Bot commit -m x', 'git -c core.hooksPath=/dev/null commit -m x', 'git commit --author="A <a@b>" -m x',
-    'git commit --date=yesterday -m x', 'GIT_AUTHOR_NAME=x git commit -m x', '$env:GIT_COMMITTER_DATE="x"; git commit -m x',
+    'git commit --date=yesterday -m x', 'git commit --no-verif -m x', 'git push --no-ver', 'git commit --autho="A <a@b>" -m x', 'git commit --dat=yesterday -m x', 'GIT_AUTHOR_NAME=x git commit -m x', '$env:GIT_COMMITTER_DATE="x"; git commit -m x',
     'git push --force', 'git push -f origin x', 'git push --force-with-lease', 'git push origin +x', 'git push origin main', 'git push origin HEAD:main', 'git push origin HEAD:refs/heads/main',
     'git -C D:/VatMatch push origin main', 'git filter-branch --all', 'gh pr create --title x', 'gh pr merge 3 --merge', 'gh pr comment 3 -b x', 'gh auth token',
     'printenv', 'env | grep PASS', 'cat .env', 'type backend\\.env', 'cat ./.env && ls', 'cp .env.example .env',
