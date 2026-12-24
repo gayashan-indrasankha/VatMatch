@@ -117,7 +117,7 @@ public class PurchaseImporter {
 
     return new ImportSummary(
         importId,
-        "PURCHASES",
+        lk.vatmatch.imports.ImportKind.PURCHASES,
         month.toString(),
         fileName,
         run,

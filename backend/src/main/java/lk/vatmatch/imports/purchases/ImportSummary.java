@@ -5,7 +5,7 @@ import java.time.OffsetDateTime;
 /** The schema Import of docs/api.yaml, for a purchase upload. */
 public record ImportSummary(
     long id,
-    String kind,
+    lk.vatmatch.imports.ImportKind kind,
     String month,
     String fileName,
     int run,

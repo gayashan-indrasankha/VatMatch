@@ -12,14 +12,14 @@ import lk.vatmatch.history.HistoryDetails;
 import lk.vatmatch.imports.UploadGate;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
-import org.springframework.http.ResponseEntity;
+import org.springframework.web.ErrorResponseException;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -32,7 +32,6 @@ class PurchaseUploadController {
 
   private static final Logger log = LoggerFactory.getLogger(PurchaseUploadController.class);
   private static final Pattern MONTH = Pattern.compile("20\\d{2}-(0[1-9]|1[0-2])");
-  private static final int RETRY_AFTER_SECONDS = 10;
 
   private final UploadGate gate;
   private final PurchaseFileReader reader = new PurchaseFileReader();
@@ -47,18 +46,20 @@ class PurchaseUploadController {
 
   @PostMapping(
       path = "/api/months/{month}/purchases",
-      consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-  ResponseEntity<?> upload(
+      consumes = MediaType.MULTIPART_FORM_DATA_VALUE,
+      produces = MediaType.APPLICATION_JSON_VALUE)
+  @ResponseStatus(HttpStatus.CREATED)
+  ImportSummary upload(
       @PathVariable String month,
       @RequestParam("file") MultipartFile file,
       @RequestParam(name = "confirmedRemovals", required = false) Integer confirmedRemovals) {
     try (UploadGate.Place place = gate.enter()) {
       if (!MONTH.matcher(month).matches()) {
-        return problem(
+        throw problem(
             HttpStatus.BAD_REQUEST, "INVALID_REQUEST", "The month must look like 2026-10.");
       }
       if (confirmedRemovals != null && confirmedRemovals < 0) {
-        return problem(
+        throw problem(
             HttpStatus.BAD_REQUEST, "INVALID_REQUEST", "confirmedRemovals cannot be below zero.");
       }
       String name = displayName(file.getOriginalFilename());
@@ -67,14 +68,14 @@ class PurchaseUploadController {
         parsed = reader.read(file.getInputStream());
       } catch (FileRefusedException refused) {
         refuse(month, name, "FILE_REFUSED");
-        return problem(HttpStatus.BAD_REQUEST, "FILE_REFUSED", refused.getMessage());
+        throw problem(HttpStatus.BAD_REQUEST, "FILE_REFUSED", refused.getMessage());
       } catch (IOException e) {
         throw new UncheckedIOException(e);
       }
       try {
         ImportSummary summary =
             importer.save(YearMonth.parse(month), name, parsed, confirmedRemovals);
-        return ResponseEntity.status(HttpStatus.CREATED).body(summary);
+        return summary;
       } catch (RemovalsNotConfirmed question) {
         ProblemDetail body =
             Problems.of(
@@ -87,11 +88,10 @@ class PurchaseUploadController {
                     + " to go ahead.");
         body.setProperty("removals", question.removals());
         body.setProperty("examples", question.examples());
-        return ResponseEntity.status(HttpStatus.CONFLICT)
-            .contentType(MediaType.APPLICATION_PROBLEM_JSON)
-            .body(body);
-      } catch (PessimisticLockingFailureException waited) {
-        throw new BusyException(RETRY_AFTER_SECONDS);
+        throw new ErrorResponseException(HttpStatus.CONFLICT, body, null);
+      } catch (BusyException busy) {
+        // Waiting for the lock is not a refused file, so it is not history.
+        throw busy;
       } catch (RuntimeException failed) {
         refuse(month, name, "UNEXPECTED_ERROR");
         throw failed;
@@ -112,11 +112,8 @@ class PurchaseUploadController {
     }
   }
 
-  private static ResponseEntity<ProblemDetail> problem(
-      HttpStatus status, String code, String text) {
-    return ResponseEntity.status(status)
-        .contentType(MediaType.APPLICATION_PROBLEM_JSON)
-        .body(Problems.of(status, code, text));
+  private static ErrorResponseException problem(HttpStatus status, String code, String text) {
+    return new ErrorResponseException(status, Problems.of(status, code, text), null);
   }
 
   /** The name is only displayed. The folders and control characters of a client are dropped. */

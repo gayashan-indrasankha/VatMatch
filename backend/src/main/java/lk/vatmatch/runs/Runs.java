@@ -1,9 +1,12 @@
 package lk.vatmatch.runs;
 
+import java.sql.SQLException;
 import java.time.Duration;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import lk.vatmatch.common.BusyException;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -19,6 +22,9 @@ public class Runs {
   private static final String[] RESULTS = {
     "MATCHED", "AMOUNT_DIFFERS", "POSSIBLE_DUPLICATE", "NOT_REPORTED", "UNCLEAR"
   };
+
+  private static final String LOCK_NOT_AVAILABLE = "55P03";
+  private static final int RETRY_AFTER_SECONDS = 10;
 
   private final JdbcTemplate jdbc;
   private final Duration lockWait;
@@ -36,10 +42,19 @@ public class Runs {
   @Transactional(propagation = Propagation.MANDATORY)
   public int lockCompany() {
     jdbc.execute("SET LOCAL lock_timeout = '" + lockWait.toMillis() + "ms'");
-    Integer run =
-        jdbc.queryForObject(
-            "SELECT current_run FROM company WHERE id = 1 FOR UPDATE", Integer.class);
-    return run == null ? 0 : run;
+    try {
+      Integer run =
+          jdbc.queryForObject(
+              "SELECT current_run FROM company WHERE id = 1 FOR UPDATE", Integer.class);
+      return run == null ? 0 : run;
+    } catch (DataAccessException e) {
+      // Spring does not know this state, so it arrives as an uncategorized error.
+      if (e.getRootCause() instanceof SQLException sql
+          && LOCK_NOT_AVAILABLE.equals(sql.getSQLState())) {
+        throw new BusyException(RETRY_AFTER_SECONDS);
+      }
+      throw e;
+    }
   }
 
   @Transactional(propagation = Propagation.MANDATORY)
