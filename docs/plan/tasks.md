@@ -128,7 +128,7 @@ InvoiceNumber and Amounts, which say whether two numbers are the same, a short f
 
 Sign-in with a session cookie, the two accounts, the role table, one error format, and a test that holds the server to the contract.
 
-- **Who and where:** backend-engineer, on `feature/VM-06-add-sign-in-and-roles`, in `backend/src/main/java/lk/vatmatch/security/**`, `backend/src/test/java/lk/vatmatch/security/**`, `backend/src/main/java/lk/vatmatch/common/**`, `backend/src/test/java/lk/vatmatch/common/**`
+- **Who and where:** backend-engineer, on `feature/VM-06-add-sign-in-and-roles`, in `backend/src/main/java/lk/vatmatch/security/**`, `backend/src/test/java/lk/vatmatch/security/**`, `backend/src/main/java/lk/vatmatch/common/**`, `backend/src/test/java/lk/vatmatch/common/**`, `backend/src/test/java/lk/vatmatch/DatabaseTestBase.java`, `backend/src/test/java/lk/vatmatch/InfoIT.java`
 - **Read first:** [design.md, when the application starts](../design.md#when-the-application-starts), [security.md, who may do what](../security.md#who-may-do-what), [api.yaml](../api.yaml)
 - **Tests that must exist and pass:** `SignInIT`, `StartupIT`, `ContractIT`, `ScreenAddressIT`
 - **Checked with:** `mvnw -B -ntp verify`
@@ -140,6 +140,7 @@ Sign-in with a session cookie, the two accounts, the role table, one error forma
   - /api/info names the two demo accounts in demo mode, and none without it. Switching demo mode off closes them
   - ContractIT, in the tests of the package security, fails when a path, parameter, status code or field differs from docs/api.yaml
   - The address of a screen still opens after a reload, and an unknown address below /api is refused in the error format and never gets the page
+  - Every answer carries the headers listed in docs/security.md#who-may-do-what
 
 ## VM-07 Match records in three rounds
 
