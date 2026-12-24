@@ -102,3 +102,52 @@ test('the osv gate ignores a hole without a fix, but not a file that was not rea
   assert.equal(gate(scanned([{ package: { name: 'a' } }]), 'package-lock.json').ok, false, 'packages without a version prove nothing');
   assert.equal(gate(scanned([{ package: { name: 'a', version: '1' } }]), 'package-lock.json').ok, true);
 });
+
+test('a describe that is switched off takes its tests with it', () => {
+  const inside = (open) => `${open}('group', () => {\n  it('[R1] x', () => {});\n});\nit('[R2] y', () => {});`;
+  for (const open of ['describe.skip', 'xdescribe', 'describe.todo', 'describe.skipIf(true)', 'test.describe.skip', 'describe.skip.each([1])']) {
+    assert.deepEqual([...namedIn('a.test.ts', inside(open))], ['R2'], open);
+  }
+  assert.deepEqual([...namedIn('a.test.ts', inside('describe'))].sort(), ['R1', 'R2']);
+});
+
+test('skipIf switches a test off like skip does', () => {
+  for (const call of ["it.skipIf(isCi)('[R1] x'", "test.skipIf(true)('[R1] x'", "it.skipIf(a(b))('[R1] x'"]) {
+    assert.deepEqual([...namedIn('a.test.ts', `${call}, () => {});\nit('[R2] y', () => {});`)], ['R2'], call);
+  }
+});
+
+test('a test after a describe that was switched off is not swallowed by it', () => {
+  const text = "describe.skip('a (b) {', () => { it('[R1] x', () => { expect(f('(')).toBe(1); }); });\nit('[R2] y', () => {});";
+  assert.deepEqual([...namedIn('a.test.ts', text)], ['R2']);
+});
+
+test('@Disabled on an enclosing nested class takes its tests with it', () => {
+  const text = `class Outer {
+  @Tag("R1") @Test void a() {}
+  @Nested
+  @Disabled("later")
+  class Inner {
+    @Test @Tag("R2") void b() {}
+    @Nested class Deeper { @Tag("R3") @Test void c() {} }
+  }
+  @Nested class Other { @Tag("R4") @Test void d() { String s = "}"; } }
+  @Tag("R5") @Test void e() {}
+}`;
+  assert.deepEqual([...namedIn('A.java', text)].sort(), ['R1', 'R4', 'R5']);
+  assert.deepEqual([...namedIn('A.java', '@Disabled class A { @Tag("R1") @Test void a() {} }')], []);
+  assert.deepEqual([...namedIn('A.java', 'class A { @Tag("R1") @Test @Disabled void a() {} }')], []);
+  assert.deepEqual([...namedIn('A.java', 'class A { @Test @Tag("R1") @Disabled("x { y") void a() {} }')], []);
+});
+
+test('the gate needs a library that only comes from a parent pom, so a scan without resolving fails', () => {
+  const pom = '/x/backend/pom.xml';
+  const direct = scanned([{ package: { name: 'org.flywaydb:flyway-core', version: '11.0.0' } }], pom);
+  const resolved = scanned([{ package: { name: 'org.springframework:spring-core', version: '7.1.1' } }], pom);
+  const needed = 'backend/pom.xml#org.springframework:spring-core';
+  const bad = gate(direct, needed);
+  assert.equal(bad.ok, false);
+  assert.match(bad.text, /libraries were not resolved/);
+  assert.equal(gate({ results: [...direct.results, ...resolved.results] }, needed).ok, true, 'the pom has two results');
+  assert.equal(gate(scanned([{ package: { name: 'org.springframework:spring-core' } }], pom), needed).ok, false, 'without a version');
+});
