@@ -245,8 +245,8 @@ class InvoiceNumberTest {
   // Speed: linear in the length
 
   /**
-   * The limit is about ten times what the linear code needs on a slow computer. Work that grows
-   * with the square of the length would need minutes for these sizes.
+   * The limit leaves room for a slow computer. Work that grows with the square of the length runs
+   * far longer than the limit for these sizes.
    */
   private static final Duration LIMIT = Duration.ofSeconds(2);
 
