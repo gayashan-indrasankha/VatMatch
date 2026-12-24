@@ -2,10 +2,15 @@ package lk.vatmatch.imports;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.sql.Connection;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
+import javax.sql.DataSource;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 
 /** The upload of purchase records, from the file to the saved results (R1, R2, R18). */
@@ -13,6 +18,8 @@ import org.springframework.boot.test.context.SpringBootTest;
     webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
     properties = "vatmatch.demo=false")
 class ImportPurchasesIT extends ImportTestBase {
+
+  @Autowired DataSource dataSource;
 
   private static final String TIN = "999100001";
 
@@ -295,7 +302,7 @@ class ImportPurchasesIT extends ImportTestBase {
   }
 
   @Test
-  @Tag("R18")
+  @Tag("R6")
   void writesNetLeftAndVatLeftAsTheViewWorksThemOut() throws Exception {
     seedInvoice(TIN, "Lanka Traders", "INV-001", "2026-10-05", "1000.00", "180.00");
     seedCreditNote(TIN, "CN-1", "INV-001", "100.00", "18.00");
@@ -318,7 +325,7 @@ class ImportPurchasesIT extends ImportTestBase {
   }
 
   @Test
-  @Tag("R16")
+  @Tag("R9")
   void doesNotMatchTheInvoiceOfAnApprovedRecordAgain() throws Exception {
     seedInvoice(TIN, "Lanka Traders", "INV-001", "2026-10-05", "1000.00", "180.00");
     Session preparer = signInAsPreparer();
@@ -342,6 +349,75 @@ class ImportPurchasesIT extends ImportTestBase {
                 "SELECT result FROM match_result m JOIN purchase p ON p.id = m.purchase_id WHERE p.record_ref = 'PV-3'",
                 String.class))
         .isEqualTo("POSSIBLE_DUPLICATE");
+  }
+
+  @Test
+  @Tag("R2")
+  void takesTheCompanyLockBeforeReadingWhatIsSaved() throws Exception {
+    seedInvoice(TIN, "Lanka Traders", "INV-001", "2026-10-05", "1000.00", "180.00");
+    Session preparer = signInAsPreparer();
+    String saved =
+        HEADER + line("PV-1", TIN, "Lanka Traders", "INV-001", "2026-10-05", "1000.00", "180.00");
+    upload(preparer, "2026-10", saved, null);
+
+    // An approval holds the lock and has not committed yet. The upload that changes PV-1 must wait
+    // for it and then see PV-1 as approved. Read before the lock, it would see an unapproved
+    // record,
+    // and the update would meet the rule that an approved record cannot change.
+    try (Connection holder = dataSource.getConnection()) {
+      holder.setAutoCommit(false);
+      var statement = holder.createStatement();
+      statement.execute("SELECT 1 FROM company WHERE id = 1 FOR UPDATE");
+      statement.execute(
+          "INSERT INTO approval (id, request_key, request_hash, viewed_run, approved_by)"
+              + " VALUES (nextval('approval_seq'), gen_random_uuid(), 'h', 1,"
+              + " (SELECT id FROM app_user WHERE username = 'approver'))");
+      statement.execute(
+          "INSERT INTO approval_item (purchase_id, invoice_id, approval_id, net, vat)"
+              + " SELECT m.purchase_id, m.invoice_id, (SELECT max(id) FROM approval), m.net_left,"
+              + " m.vat_left FROM match_result m");
+      CompletableFuture<Answer> later =
+          CompletableFuture.supplyAsync(() -> {
+            try {
+              return upload(
+                  preparer,
+                  "2026-10",
+                  HEADER
+                      + line(
+                          "PV-1",
+                          TIN,
+                          "Lanka Traders",
+                          "INV-001",
+                          "2026-10-05",
+                          "1000.00",
+                          "181.00"),
+                  null);
+            } catch (Exception e) {
+              throw new IllegalStateException(e);
+            }
+          });
+      long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(30);
+      while (System.nanoTime() < deadline
+          && jdbc.queryForObject(
+                  "SELECT count(*) FROM pg_stat_activity WHERE wait_event_type = 'Lock'"
+                      + " AND query LIKE '%FROM company%FOR UPDATE'",
+                  Integer.class)
+              < 1) {
+        Thread.onSpinWait();
+      }
+      holder.commit();
+
+      Answer answer = later.get(30, TimeUnit.SECONDS);
+
+      assertThat(answer.status()).isEqualTo(201);
+      assertThat(answer.body().path("rejected").asInt()).isEqualTo(1);
+    }
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT vat::text FROM purchase WHERE record_ref = 'PV-1'", String.class))
+        .isEqualTo("180.00");
+    assertThat(jdbc.queryForList("SELECT action FROM audit_event", String.class))
+        .doesNotContain("IMPORT_REFUSED");
   }
 
   /** What the approval of a later task writes, straight into the tables. */
