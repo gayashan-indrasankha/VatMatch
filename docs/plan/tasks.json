@@ -36,7 +36,7 @@
       "read": ["docs/plan/roadmap.md#day-0-before-the-seven-days", "docs/delivery.md#who-appears-on-github"],
       "deliver": "The approved plan and agent setup on main, a PC that passes the preflight, and proof of who GitHub shows",
       "accept": [
-        "Requirements, design and decisions say that they are approved, with the date",
+        "The requirements, the design, the decisions and docs/README.md say that they are approved, with the date",
         "The preflight shows no failed line, which includes the tests of the scripts and hooks on this PC",
         "On GitHub, the author and committer of every commit in the first pull request are Gayashan, there is no trailer, and no app is named"
       ],
@@ -54,6 +54,7 @@
         "PIT is set up with its JUnit plugin, only for the matching package, and fails below 85%",
         "The first migration creates exactly what docs/schema.sql describes, and a test compares the two",
         "A test fails when a package uses another one that the design does not allow",
+        "Git has backend/mvnw as executable, or no check starts on Linux. Windows does not do this by itself: git update-index --chmod=+x backend/mvnw",
         "The formatter runs in the build, and the health check answers without touching the database",
         "compose.yaml starts PostgreSQL 18 with a made-up password, open to this computer only, and mvnw spring-boot:run finds it through the profile local, without any setting"
       ],
@@ -102,19 +103,21 @@
         "Amounts never agree with an invoice that has nothing left",
         "The learning note explains the slip check with a drawing"
       ],
-      "tests": ["InvoiceNumberTest", "AmountsTest"], "verify": ["unit"], "learn": "docs/learn/matching.md"
+      "tests": ["InvoiceNumberTest", "AmountsTest"], "verify": ["unit", "mutation"], "learn": "docs/learn/matching.md"
     },
     {
       "id": "VM-06", "title": "Add sign-in and roles", "kind": "feature", "epic": "Access", "day": 2,
-      "agent": "backend-engineer", "size": "L", "after": ["VM-02"], "covers": ["R17", "T15"],
+      "agent": "backend-engineer", "size": "L", "after": ["VM-02"], "covers": ["R17", "R19", "T15"],
       "packages": ["security", "common"], "files": [],
       "read": ["docs/design.md#when-the-application-starts", "docs/security.md#who-may-do-what", "docs/api.yaml"],
       "deliver": "Sign-in with a session cookie, the two accounts, the role table, one error format, and a test that holds the server to the contract",
       "accept": [
-        "Everything is refused unless a rule allows it",
+        "Everything is refused unless a rule allows it. The rules already cover the whole role table, also for endpoints that later tasks add",
+        "Every package can ask who is signed in without using the package security",
         "A wrong name and a wrong password get the same answer",
-        "An empty database gets its company and both accounts from the settings, with demo mode and without it. Switching demo mode off closes the demo accounts. If a setting is missing, the application stops and says which",
-        "A path, parameter, status code or field that differs from docs/api.yaml fails the build",
+        "An empty database gets its company and both accounts from the settings, with demo mode and without it. If a setting is missing, the application stops and says which",
+        "/api/info names the two demo accounts in demo mode, and none without it. Switching demo mode off closes them",
+        "ContractIT, in the tests of the package security, fails when a path, parameter, status code or field differs from docs/api.yaml",
         "The address of a screen still opens after a reload, and an unknown address below /api is refused in the error format and never gets the page"
       ],
       "tests": ["SignInIT", "StartupIT", "ContractIT", "ScreenAddressIT"], "verify": ["backend"]
@@ -230,7 +233,7 @@
         "Sorting picks from a fixed list, and a search with SQL in it finds nothing and breaks nothing",
         "The run number is read before the rows",
         "Select all returns exactly the records that an approval would accept, and their VAT to claim",
-        "A page of 50 from 5,000 records takes less than 200 ms in the test"
+        "A page of 50 records needs no more database queries than a page of 1"
       ],
       "tests": ["OverviewIT", "RecordSearchIT"], "verify": ["backend"]
     },
@@ -471,7 +474,8 @@
         "Three reviewers each took one part: files and matching; approvals, access and history; screens, demo and delivery",
         "Together they name every package, threat and requirement, and say what was not looked at",
         "Each finding has a level, an owner, and steps that show it",
-        "The lead saved the three reports as one list, because a reviewer changes nothing"
+        "The lead saved the three reports as one list, because a reviewer changes nothing",
+        "For findings outside the backend, new small tasks were added on this branch, all at once. VM-34 waits for them"
       ],
       "tests": [], "verify": ["docs"]
     },
@@ -483,21 +487,21 @@
       "deliver": "Fixes for every High and Medium finding in the backend, each with a test that failed first",
       "accept": [
         "No High finding is open in the backend",
-        "A finding in another part has its own small task for the owner of that file",
-        "Every open Medium finding is in the table of accepted risks, with a reason Gayashan agreed to"
+        "A Medium finding that stays open is reported to the lead with the reason, for the table of accepted risks (VM-33)"
       ],
       "tests": [], "verify": ["backend", "browser"]
     },
     {
       "id": "VM-33", "title": "Write the README and the runbook", "kind": "docs", "epic": "Release", "day": 6,
-      "agent": "lead", "size": "M", "after": ["VM-25", "VM-29", "VM-30"], "covers": [],
-      "files": ["README.md", "docs/runbook.md", "docs/images/**"],
+      "agent": "lead", "size": "M", "after": ["VM-29", "VM-31"], "covers": [],
+      "files": ["README.md", "docs/runbook.md", "docs/images/**", "docs/security.md"],
       "read": ["docs/plan/interview.md#what-to-say-and-what-not-to-say", "docs/delivery.md#when-something-breaks"],
       "deliver": "A README that a recruiter understands in two minutes, and a runbook for running, restoring and rolling back",
       "accept": [
         "Every number comes from docs/benchmarks and names its commit",
         "It says how the project was built, including the use of AI agents",
-        "A stranger can start it with the commands as written, tried on a clean copy"
+        "A stranger can start it with the commands as written, tried on a clean copy",
+        "Every Medium finding that stays open after VM-32 and the other fixes is in the table of accepted risks in docs/security.md, with a reason that Gayashan agreed to"
       ],
       "tests": [], "verify": ["docs"]
     },

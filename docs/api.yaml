@@ -9,7 +9,9 @@ info:
     Sign-in uses a session cookie. Every request that changes something must repeat the value of the
     `XSRF-TOKEN` cookie in the `X-XSRF-TOKEN` header, or the answer is 403 with the code CSRF_TOKEN_MISSING.
 
-    Any request can also be answered with 500 and the code UNEXPECTED_ERROR. The body never says more than that.
+    A path, query or body value that does not fit its schema is answered with 400 and the code INVALID_REQUEST,
+    also where an endpoint does not list that answer. Any request can also be answered with 500 and the code
+    UNEXPECTED_ERROR. The body never says more than that.
 servers:
   - url: /
 security:

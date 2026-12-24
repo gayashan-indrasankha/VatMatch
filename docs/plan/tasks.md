@@ -15,7 +15,7 @@ Sizes are estimates of the agents' time from start to merge, with checks, review
 | [VM-03](#vm-03-create-the-frontend-skeleton) | Create the frontend skeleton | frontend-engineer | M | 1 | VM-01 | R19, R20 |
 | [VM-04](#vm-04-run-every-check-on-each-push) | Run every check on each push | platform-engineer | M | 1 | VM-02, VM-03 | Q4, Q7 |
 | [VM-05](#vm-05-compare-invoice-numbers-and-amounts) | Compare invoice numbers and amounts | matching-engineer | M | 1 | VM-02 | R6 |
-| [VM-06](#vm-06-add-sign-in-and-roles) | Add sign-in and roles | backend-engineer | L | 2 | VM-02 | R17, T15 |
+| [VM-06](#vm-06-add-sign-in-and-roles) | Add sign-in and roles | backend-engineer | L | 2 | VM-02 | R17, R19, T15 |
 | [VM-07](#vm-07-match-records-in-three-rounds) | Match records in three rounds | matching-engineer | L | 2 | VM-05 | R6, R7, R8, R9 |
 | [VM-08](#vm-08-keep-a-history-of-who-did-what) | Keep a history of who did what | backend-engineer | M | 2 | VM-06 | R18 |
 | [VM-09](#vm-09-read-purchase-files) | Read purchase files | backend-engineer | M | 2 | VM-02 | R1, R2 |
@@ -42,7 +42,7 @@ Sizes are estimates of the agents' time from start to merge, with checks, review
 | [VM-30](#vm-30-measure-the-speed) | Measure the speed | qa-engineer | S | 5 | VM-20, VM-25 | Q3 |
 | [VM-31](#vm-31-review-the-whole-code-base) | Review the whole code base | reviewer | L | 6 | VM-22, VM-25, VM-27, VM-28, VM-30 | - |
 | [VM-32](#vm-32-fix-what-the-review-found) | Fix what the review found | backend-engineer | M | 6 | VM-31 | - |
-| [VM-33](#vm-33-write-the-readme-and-the-runbook) | Write the README and the runbook | lead | M | 6 | VM-25, VM-29, VM-30 | - |
+| [VM-33](#vm-33-write-the-readme-and-the-runbook) | Write the README and the runbook | lead | M | 6 | VM-29, VM-31 | - |
 | [VM-34](#vm-34-go-live) | Go live | platform-engineer | M | 6 | VM-29, VM-32, VM-33 | R19 |
 | [VM-35](#vm-35-compare-the-documents-with-the-code) | Compare the documents with the code | lead | S | 7 | VM-33, VM-34 | - |
 | [VM-36](#vm-36-write-the-video-script) | Write the video script | lead | S | 7 | VM-34 | - |
@@ -58,7 +58,7 @@ The approved plan and agent setup on main, a PC that passes the preflight, and p
 - **Needs Gayashan's yes:** Pasting the master prompt approves the plan (G0)
 - **Checked with:** `node --test "scripts/**/*.test.mjs"`, `node scripts/check-docs.mjs`
 - **Accepted when:**
-  - Requirements, design and decisions say that they are approved, with the date
+  - The requirements, the design, the decisions and docs/README.md say that they are approved, with the date
   - The preflight shows no failed line, which includes the tests of the scripts and hooks on this PC
   - On GitHub, the author and committer of every commit in the first pull request are Gayashan, there is no trailer, and no app is named
 
@@ -75,6 +75,7 @@ A Spring Boot application that starts, creates the tables and answers /api/info.
   - PIT is set up with its JUnit plugin, only for the matching package, and fails below 85%
   - The first migration creates exactly what docs/schema.sql describes, and a test compares the two
   - A test fails when a package uses another one that the design does not allow
+  - Git has backend/mvnw as executable, or no check starts on Linux. Windows does not do this by itself: git update-index --chmod=+x backend/mvnw
   - The formatter runs in the build, and the health check answers without touching the database
   - compose.yaml starts PostgreSQL 18 with a made-up password, open to this computer only, and mvnw spring-boot:run finds it through the profile local, without any setting
 
@@ -116,7 +117,7 @@ InvoiceNumber and Amounts, which say whether two numbers are the same, a short f
 - **Read first:** [design.md, 1 tidy the numbers](../design.md#1-tidy-the-numbers), [design.md, 2 compare two numbers](../design.md#2-compare-two-numbers)
 - **Explain it in:** `docs/learn/matching.md`
 - **Tests that must exist and pass:** `InvoiceNumberTest`, `AmountsTest`
-- **Checked with:** `mvnw -B -ntp test`
+- **Checked with:** `mvnw -B -ntp test`, `mvnw -B -ntp test-compile org.pitest:pitest-maven:mutationCoverage`
 - **Accepted when:**
   - Every example in the design's table is a test
   - Comparing is never slower than the length of the numbers, and works for letters outside A to Z
@@ -132,10 +133,12 @@ Sign-in with a session cookie, the two accounts, the role table, one error forma
 - **Tests that must exist and pass:** `SignInIT`, `StartupIT`, `ContractIT`, `ScreenAddressIT`
 - **Checked with:** `mvnw -B -ntp verify`
 - **Accepted when:**
-  - Everything is refused unless a rule allows it
+  - Everything is refused unless a rule allows it. The rules already cover the whole role table, also for endpoints that later tasks add
+  - Every package can ask who is signed in without using the package security
   - A wrong name and a wrong password get the same answer
-  - An empty database gets its company and both accounts from the settings, with demo mode and without it. Switching demo mode off closes the demo accounts. If a setting is missing, the application stops and says which
-  - A path, parameter, status code or field that differs from docs/api.yaml fails the build
+  - An empty database gets its company and both accounts from the settings, with demo mode and without it. If a setting is missing, the application stops and says which
+  - /api/info names the two demo accounts in demo mode, and none without it. Switching demo mode off closes them
+  - ContractIT, in the tests of the package security, fails when a path, parameter, status code or field differs from docs/api.yaml
   - The address of a screen still opens after a reload, and an unknown address below /api is refused in the error format and never gets the page
 
 ## VM-07 Match records in three rounds
@@ -255,7 +258,7 @@ The months, the overview, the suppliers, the records, and the ids behind Select 
   - Sorting picks from a fixed list, and a search with SQL in it finds nothing and breaks nothing
   - The run number is read before the rows
   - Select all returns exactly the records that an approval would accept, and their VAT to claim
-  - A page of 50 from 5,000 records takes less than 200 ms in the test
+  - A page of 50 records needs no more database queries than a page of 1
 
 ## VM-15 Answer the Record and Imports screens
 
@@ -496,6 +499,7 @@ A list of findings with file, line, level and an example of what goes wrong.
   - Together they name every package, threat and requirement, and say what was not looked at
   - Each finding has a level, an owner, and steps that show it
   - The lead saved the three reports as one list, because a reviewer changes nothing
+  - For findings outside the backend, new small tasks were added on this branch, all at once. VM-34 waits for them
 
 ## VM-32 Fix what the review found
 
@@ -506,20 +510,20 @@ Fixes for every High and Medium finding in the backend, each with a test that fa
 - **Checked with:** `mvnw -B -ntp verify`, `npm ci --no-audit --no-fund && npm run e2e`
 - **Accepted when:**
   - No High finding is open in the backend
-  - A finding in another part has its own small task for the owner of that file
-  - Every open Medium finding is in the table of accepted risks, with a reason Gayashan agreed to
+  - A Medium finding that stays open is reported to the lead with the reason, for the table of accepted risks (VM-33)
 
 ## VM-33 Write the README and the runbook
 
 A README that a recruiter understands in two minutes, and a runbook for running, restoring and rolling back.
 
-- **Who and where:** lead, on `docs/VM-33-write-the-readme-and-the-runbook`, in `README.md`, `docs/runbook.md`, `docs/images/**`
+- **Who and where:** lead, on `docs/VM-33-write-the-readme-and-the-runbook`, in `README.md`, `docs/runbook.md`, `docs/images/**`, `docs/security.md`
 - **Read first:** [interview.md, what to say and what not to say](interview.md#what-to-say-and-what-not-to-say), [delivery.md, when something breaks](../delivery.md#when-something-breaks)
 - **Checked with:** `node scripts/check-docs.mjs`
 - **Accepted when:**
   - Every number comes from docs/benchmarks and names its commit
   - It says how the project was built, including the use of AI agents
   - A stranger can start it with the commands as written, tried on a clean copy
+  - Every Medium finding that stays open after VM-32 and the other fixes is in the table of accepted risks in docs/security.md, with a reason that Gayashan agreed to
 
 ## VM-34 Go live
 

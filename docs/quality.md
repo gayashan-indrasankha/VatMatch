@@ -172,7 +172,7 @@ The small evaluation notices when a change breaks the rules. It fails above 3 wr
 | C11 | The database fails after the approval was written but before its records | Nothing is saved. The same key works afterwards |
 | C12 | An import holds the lock longer than 10 seconds | 503 with `Retry-After`. The same key works afterwards |
 | C13 | The demo is reset while someone is reviewing (tested with the demo, VM-26) | 409. Old ids never approve new records |
-| C14 | Direct SQL tries to break each guarantee in [design.md](design.md#database) | PostgreSQL refuses every one |
+| C14 | Direct SQL tries to break each guarantee in [design.md](design.md#database) | PostgreSQL refuses every one. For money, the test looks at the column types, because PostgreSQL rounds a third decimal place instead of refusing it |
 
 The SQL behind C1 to C5, C7 to C9 and C11 to C14 already passed on PostgreSQL 18, with two sessions where the row needs two. That tested the design, not the application.
 

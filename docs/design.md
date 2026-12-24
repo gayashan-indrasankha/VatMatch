@@ -56,12 +56,12 @@ Versions were checked on 23 December 2026 by resolving every dependency together
 | `matching` | The matching rules. Plain Java without Spring or a database, so it can be tested alone and rewritten in Scala later | Only the JDK |
 | `imports` | Reads CSV, XML and zip files, works out what is new, and saves it | `runs`, `history` |
 | `runs` | Matches everything again, and saves only the results that changed | `matching` |
-| `review` | Month overview, record table and details, notes, supplier list | `history` |
+| `review` | Month overview, record table and details, notes, supplier list, and approved records that changed later | `history` |
 | `approvals` | Approves records safely | `history` |
 | `history` | Saves and shows history events | Nothing |
 | `security` | Sign-in and roles | `history` |
 | `demo` | Sample data, sample files and the reset button. Off unless demo mode is on. Its part `generator` makes the test months, and the evaluation uses it too | `imports`, `history` |
-| `common` | The error format, and small types such as the month | Nothing |
+| `common` | The error format, and small types such as the month and the signed-in user | Nothing |
 
 All of them are below `lk.vatmatch`, and every package except `matching` may also use `common`. A test checks this table, so a shortcut between packages fails the build. The repository has `backend/`, `frontend/` and `docs/`. The React screens are built into the backend, so there is one thing to deploy.
 

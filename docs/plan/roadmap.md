@@ -11,8 +11,8 @@ Draft 2, 24 December 2026. Day 1 is the day Gayashan chooses. Every task with it
 | G1 | Both halves build, and every pull request is checked | Foundation | |
 | G2 | Files become results that can be read on a screen | Matching, Imports, Access | U1, U2, U3 |
 | G3 | Records can be approved, nobody can break it, and every screen is there | Approvals, Review | U4 to U9 |
-| G4 | Everything is built and proven, features are frozen | Proof, Demo | U10 |
-| G5 | It is safe and ready to be shown | Delivery | |
+| G4 | Everything is built and proven, features are frozen | Proof, Demo, Delivery | U10 |
+| G5 | It is safe and ready to be shown | | |
 | G6 | Version 1.0.0 | Release | |
 
 ## The order
@@ -27,7 +27,7 @@ Each line shows what runs side by side. `A` and `B` are the two engineers. The r
 | 3 | VM-12 save and match, then VM-13 supplier documents, then VM-17 one record, then VM-19 image | VM-14 and VM-15 answers for the screens, then VM-16 uploads, then VM-18 test months | 2 h 55 |
 | 4 | VM-20 approve, then VM-21 notes and supplier list, then VM-22 break approvals | VM-23 approve in the browser, then VM-24 suppliers and notes, then VM-25 four methods | 2 h 55 |
 | 5 | VM-26 demo, then VM-27 attacks. VM-30 speed, alone at the end | VM-29 staging, then VM-28 browser tests | 2 h |
-| 6 | VM-31 whole review, then VM-32 fixes, then VM-34 go live | VM-33 README and runbook | 2 h 20 |
+| 6 | VM-31 whole review, then VM-32 fixes, then VM-34 go live | VM-33 README and runbook, once VM-31 is merged | 2 h 20 |
 | 7 | VM-35 documents against code, VM-36 video script, VM-37 release | | 45 min, and the rest of the day is spare |
 
 **The longest chain** decides the end date. A delay here delays everything:

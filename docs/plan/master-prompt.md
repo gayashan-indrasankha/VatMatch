@@ -26,8 +26,8 @@ defend every core part in an interview, so the learning notes are part of the wo
 2. Start with VM-01. Its branch is already on this PC:
    a. Run "node scripts/preflight.mjs". Fix what you can, and tell me what I have
       to do. Continue only when no line has failed.
-   b. Write into the requirements, the design and the decisions that I approved
-      them today. Commit that.
+   b. Write into docs/README.md, the requirements, the design and the decisions
+      that I approved them today. Commit that.
    c. Take it through the same steps as every task: "task.mjs verify", the agent
       "reviewer", and the pull request. Before you merge this first one, show me
       its link and who GitHub names as author and committer, and wait until I

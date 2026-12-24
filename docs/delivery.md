@@ -202,7 +202,7 @@ The identity may change the staging application, and from VM-34 on also the prod
 3. A copy of the production database is saved with `pg_dump`.
 4. The workflow starts the image that staging already runs, by its digest. If it does not become healthy, Azure keeps the old one running.
 5. `deploy/smoke.mjs` checks the public address: the commit in `/api/info`, both sign-ins, one refused request for each role, and the security headers.
-6. For a release, the lead tags the commit that is running, such as `v1.0.0`, and publishes the release notes, which were written from the merge messages. Then the tag, the image and `/api/info` name the same commit.
+6. For a release, the lead tags the commit that is running, such as `v1.0.0`, and publishes the release notes, which were written from the merge messages and passed `node scripts/check-git.mjs text <file>`. Then the tag, the image and `/api/info` name the same commit.
 
 **Going back** is the same workflow with the digest of the version before. It is tried once before the first release, and the time it took is written in the runbook.
 

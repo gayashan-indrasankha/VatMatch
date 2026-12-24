@@ -73,11 +73,11 @@ The order of checks is: size of the upload, zip or XML by its first bytes, count
 
 ## Who may do what
 
-This table is the source for `RoleMatrixIT`. The test calls every endpoint as each kind of user. It asks Spring for the list of its endpoints and fails if one is missing here, which is why every one is named.
+This table is the source for `RoleMatrixIT`. The test calls every endpoint as each kind of user. It asks Spring for the endpoints of all classes below `lk.vatmatch` and fails if one is missing here, which is why every one is named. Endpoints that come from libraries are in the first line, or refused by the last one.
 
 | Endpoint | Nobody signed in | Preparer | Approver |
 |---|---|---|---|
-| `GET /api/info`, `POST /api/login`, the screens, `/actuator/health/**`, `/v3/api-docs`, `/swagger-ui/**` | Yes | Yes | Yes |
+| `GET /api/info`, `POST /api/login`, the screens, `/actuator/health/**`, `/v3/api-docs/**`, `/v3/api-docs.yaml`, `/swagger-ui.html`, `/swagger-ui/**` | Yes | Yes | Yes |
 | `POST /api/logout`, `GET /api/me`, `GET /api/history`, `GET /api/record-history` | 401 | Yes | Yes |
 | `GET /api/months`, and below `/api/months/{month}`: `GET overview`, `suppliers`, `records`, `supplier-list`, `supplier-list.csv` | 401 | Yes | Yes |
 | `GET /api/records/{id}`, `GET /api/imports`, `GET /api/imports/{id}/problems` | 401 | Yes | Yes |
