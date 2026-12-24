@@ -118,6 +118,26 @@ function Result({ result }: { result: Import }) {
   );
 }
 
+/** Tab and Shift+Tab go round inside the dialog, so the focus cannot reach the page behind it. */
+function keepFocusInside(event: React.KeyboardEvent, box: HTMLElement | null, heading: HTMLElement | null) {
+  if (!box) return;
+  const items = Array.from(box.querySelectorAll<HTMLElement>('input, button, a[href], select, textarea')).filter((item) => !(item as HTMLButtonElement).disabled);
+  const first = items[0];
+  const last = items[items.length - 1];
+  if (!first || !last) {
+    event.preventDefault();
+    return;
+  }
+  const active = document.activeElement;
+  if (event.shiftKey && (active === first || active === heading)) {
+    event.preventDefault();
+    last.focus();
+  } else if (!event.shiftKey && active === last) {
+    event.preventDefault();
+    first.focus();
+  }
+}
+
 /**
  * The dialog of one upload. A purchase file that would remove records is not saved until the preparer types the number
  * that the server found (R2). Only made-up data may be uploaded (R20).
@@ -132,6 +152,7 @@ export function UploadDialog({ kind, defaultMonth, demo, onClose }: { kind: Uplo
   const [problem, setProblem] = useState<{ text: string; signIn?: boolean } | null>(null);
   const [typed, setTyped] = useState('');
   const heading = useRef<HTMLHeadingElement>(null);
+  const box = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
     heading.current?.focus();
@@ -165,12 +186,14 @@ export function UploadDialog({ kind, defaultMonth, demo, onClose }: { kind: Uplo
   return (
     <div className="fixed inset-0 z-10 flex items-start justify-center overflow-y-auto bg-slate-900/40 p-4">
       <dialog
+        ref={box}
         open
         aria-modal="true"
         aria-labelledby={titleId}
         className="static w-full max-w-xl space-y-3 rounded border border-slate-500 bg-white p-4 text-slate-900 shadow-lg"
         onKeyDown={(event) => {
           if (event.key === 'Escape' && !busy) onClose();
+          if (event.key === 'Tab') keepFocusInside(event, box.current, heading.current);
         }}
       >
         <h2 id={titleId} ref={heading} tabIndex={-1} className="text-lg font-semibold">

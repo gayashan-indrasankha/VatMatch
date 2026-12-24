@@ -58,7 +58,7 @@ function Invoices() {
       {list.data && list.data.items.length > 0 ? (
         <>
           <div className="overflow-x-auto">
-            <table className="w-full text-sm">
+            <table className="w-full min-w-[52rem] text-sm">
               <caption className="sr-only">Supplier invoices that fit none of your records</caption>
               <thead className="text-left text-slate-700">
                 <tr>
@@ -112,7 +112,7 @@ function CreditNotes() {
       {list.data && list.data.items.length > 0 ? (
         <>
           <div className="overflow-x-auto">
-            <table className="w-full text-sm">
+            <table className="w-full min-w-[52rem] text-sm">
               <caption className="sr-only">Credit notes that wait for their invoice</caption>
               <thead className="text-left text-slate-700">
                 <tr>

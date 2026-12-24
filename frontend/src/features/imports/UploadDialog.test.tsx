@@ -11,8 +11,12 @@ const problem = (status: number, code: string, title: string, extra: object = {}
 
 const csv = new File(['supplier_tin,invoice_number\n'], 'october.csv', { type: 'text/csv' });
 
+/** Handlers that must win over the usual answers of a signed-in server. */
+let later: Parameters<typeof server.use> = [];
+
 async function open(button: string, demo = false) {
-  server.use(...signedInHandlers(demo));
+  server.use(...later, ...signedInHandlers(demo));
+  later = [];
   renderApp('/imports');
   const user = userEvent.setup();
   await user.click(await screen.findByRole('button', { name: button }));
@@ -34,6 +38,21 @@ describe('UploadDialog', () => {
     await user.keyboard('{Escape}');
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(screen.getByRole('button', { name: 'Upload purchase records' })).toHaveFocus();
+  });
+
+  it('[R20] keeps Tab and Shift+Tab inside the dialog', async () => {
+    const { user, dialog } = await open('Upload purchase records');
+    const monthField = within(dialog).getByLabelText(/Month of these records/);
+    const cancel = within(dialog).getByRole('button', { name: 'Cancel' });
+    await user.tab({ shift: true });
+    expect(cancel).toHaveFocus();
+    await user.tab();
+    expect(monthField).toHaveFocus();
+    cancel.focus();
+    await user.tab();
+    expect(monthField).toHaveFocus();
+    await user.tab({ shift: true });
+    expect(cancel).toHaveFocus();
   });
 
   it('[R2] sends the file to the chosen month and shows what changed', async () => {
@@ -143,14 +162,14 @@ describe('UploadDialog', () => {
 
   it('[R19] offers the sample files in demo mode and uploads the chosen one', async () => {
     let posted = false;
-    server.use(
+    later = [
       http.get('/api/demo/samples', () => HttpResponse.json([
         { name: 'purchases.csv', description: 'Purchase records for October 2026', bytes: 5000 },
         { name: 'supplier-documents.zip', description: 'Invoices and credit notes', bytes: 9000 },
       ])),
       http.get('/api/demo/samples/:name', () => new HttpResponse('a,b\n', { headers: { 'Content-Type': 'application/octet-stream' } })),
       http.post('/api/months/:month/purchases', () => { posted = true; return HttpResponse.json(imp(), { status: 201 }); }),
-    );
+    ];
     const { user, dialog } = await open('Upload purchase records', true);
     expect(await within(dialog).findByRole('button', { name: 'Use purchases.csv' })).toBeVisible();
     expect(within(dialog).queryByRole('button', { name: 'Use supplier-documents.zip' })).toBeNull();

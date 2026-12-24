@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router';
 import { getOverview } from '../../api/client';
+import { useMe } from '../../app/session';
 import type { Import, Overview, Result } from '../../api/types';
 import { formatMoney, formatMonth, isMonth } from '../../ui/money';
 import { Money } from '../../ui/MoneyCell';
@@ -47,6 +48,17 @@ function Table({ caption, vatHeading, children }: { caption: string; vatHeading:
         <tbody>{children}</tbody>
       </table>
     </div>
+  );
+}
+
+/** Links to the Imports screen, which opens the right dialog. Only a preparer can upload. */
+function UploadLinks({ month }: { month: string }) {
+  const button = 'inline-block rounded border border-blue-800 px-3 py-1 font-medium text-blue-900 hover:bg-blue-50';
+  return (
+    <p className="flex flex-wrap gap-2">
+      <Link to={`/imports?${new URLSearchParams({ upload: 'purchases', month })}`} className={button}>Upload purchase records</Link>
+      <Link to="/imports?upload=supplier" className={button}>Upload supplier invoices</Link>
+    </p>
   );
 }
 
@@ -157,9 +169,11 @@ export function MonthScreen() {
 }
 
 function MonthLoaded({ month }: { month: string }) {
+  const preparer = useMe().data?.role === 'PREPARER';
   const overview = useQuery({ queryKey: ['overview', month], queryFn: () => getOverview(month), retry: false });
   return (
     <Screen title={`Month, ${formatMonth(month)}`}>
+      {preparer && overview.data ? <UploadLinks month={month} /> : null}
       {overview.isPending ? <Loading what="the month" /> : null}
       {overview.isError ? <QueryError error={overview.error} what="This month" onRetry={() => void overview.refetch()} /> : null}
       {overview.data ? (

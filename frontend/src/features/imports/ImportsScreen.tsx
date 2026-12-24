@@ -4,7 +4,7 @@ import { useSearchParams } from 'react-router';
 import { listImportProblems, listImports } from '../../api/client';
 import type { Import } from '../../api/types';
 import { useInfo, useMe, useMonths } from '../../app/session';
-import { formatMonth } from '../../ui/money';
+import { formatMonth, isMonth } from '../../ui/money';
 import { Pager } from '../../ui/Pager';
 import { Screen } from '../../ui/Screen';
 import { Empty, Loading, QueryError } from '../../ui/states';
@@ -94,11 +94,15 @@ export function ImportsScreen() {
   const me = useMe();
   const info = useInfo();
   const months = useMonths();
-  const [dialog, setDialog] = useState<UploadKind | null>(null);
+  const [dialog, setDialog] = useState<UploadKind | null>(() =>
+    params.get('upload') === 'purchases' ? 'PURCHASES' : params.get('upload') === 'supplier' ? 'SUPPLIER_DOCUMENTS' : null,
+  );
+  const monthOfLink = params.get('month') ?? '';
   const opener = useRef<HTMLButtonElement | null>(null);
   const page = Math.max(0, Number.isInteger(Number(params.get('page'))) ? Number(params.get('page')) : 0);
   const list = useQuery({ queryKey: ['imports', page, SIZE], queryFn: () => listImports(page, SIZE), retry: false });
   const isPreparer = me.data?.role === 'PREPARER';
+  const dialogOpen = dialog !== null && isPreparer;
 
   function open(kind: UploadKind, button: HTMLButtonElement) {
     opener.current = button;
@@ -122,7 +126,7 @@ export function ImportsScreen() {
       {list.data && list.data.items.length > 0 ? (
         <div className="space-y-2">
           <div className="overflow-x-auto">
-            <table className="w-full text-sm">
+            <table className="w-full min-w-[52rem] text-sm">
               <caption className="pb-1 text-left text-base font-semibold">Uploads, newest first</caption>
               <thead className="text-left text-slate-700">
                 <tr>
@@ -151,13 +155,16 @@ export function ImportsScreen() {
         </div>
       ) : null}
 
-      {dialog ? (
+      {dialogOpen ? (
         <UploadDialog
           kind={dialog}
-          defaultMonth={months.data?.[0]?.month ?? ''}
+          defaultMonth={isMonth(monthOfLink) ? monthOfLink : (months.data?.[0]?.month ?? '')}
           demo={info.data?.demo === true}
           onClose={() => {
             setDialog(null);
+            if (params.has('upload') || params.has('month')) {
+              setParams((current) => { const copy = new URLSearchParams(current); copy.delete('upload'); copy.delete('month'); return copy; }, { replace: true });
+            }
             opener.current?.focus();
           }}
         />

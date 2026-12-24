@@ -50,7 +50,7 @@ describe('NotInYourRecordsScreen', () => {
   it('[R7] sends the search and the supplier of the address, and the page', async () => {
     let asked = '';
     serve(() => pageOf([invoice]), () => pageOf([]));
-    server.use(http.get('/api/unrecorded-invoices', ({ request }) => { asked = new URL(request.url).search; return pageOf([invoice], 120); }));
+    server.use(http.get('/api/unrecorded-invoices', ({ request }) => { asked = new URL(request.url).search; return HttpResponse.json({ page: 1, size: 50, total: 120, items: [invoice] }); }));
     renderApp('/unrecorded?search=inv&supplier=999100001&page=1');
     await screen.findByRole('row', { name: /INV-0031/ });
     expect(new URLSearchParams(asked).get('search')).toBe('inv');
@@ -71,7 +71,7 @@ describe('NotInYourRecordsScreen', () => {
     serve(() => pageOf([]), () => pageOf([]));
     renderApp('/unrecorded');
     expect(await screen.findByText(/Every supplier invoice fits a record/)).toBeVisible();
-    expect(screen.getByRole('link', { name: 'Imports' })).toBeVisible();
+    expect(within(screen.getByRole('main')).getByRole('link', { name: 'Imports' })).toBeVisible();
     expect(await screen.findByText(/No credit note is waiting/)).toBeVisible();
   });
 

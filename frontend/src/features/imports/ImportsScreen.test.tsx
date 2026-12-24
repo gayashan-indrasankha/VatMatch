@@ -63,7 +63,7 @@ describe('ImportsScreen', () => {
 
   it('asks the server for the page in the address', async () => {
     let asked = '';
-    server.use(http.get('/api/imports', ({ request }) => { asked = new URL(request.url).search; return page([imp()], 60); }), ...signedInHandlers());
+    server.use(http.get('/api/imports', ({ request }) => { asked = new URL(request.url).search; return HttpResponse.json({ page: 1, size: 25, total: 60, items: [imp()] }); }), ...signedInHandlers());
     renderApp('/imports?page=1');
     await screen.findByRole('row', { name: /october.csv/ });
     expect(asked).toBe('?page=1&size=25');
