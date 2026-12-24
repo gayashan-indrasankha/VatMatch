@@ -45,7 +45,9 @@ describe('SignInScreen', () => {
     const router = renderApp('/sign-in');
     const buttons = await screen.findAllByRole('button', { name: /^Sign in as/ });
     expect(buttons.map((b) => b.textContent)).toEqual(['Sign in as Preparer (Nimal)', 'Sign in as Approver (Kamala)']);
-    await userEvent.click(buttons[0]!);
+    const preparer = buttons.find((b) => b.textContent?.includes('Preparer'));
+    if (!preparer) throw new Error('no button for the preparer');
+    await userEvent.click(preparer);
     await waitFor(() => expect(router.state.location.pathname).toBe('/months/2026-10'));
     expect(body).toEqual({ username: 'nimal', password: 'demo-pass-1' });
     // Wait until the frame has loaded all it asks for, so that no request is left over for the next test.
