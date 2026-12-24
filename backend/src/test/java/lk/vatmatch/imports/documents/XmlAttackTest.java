@@ -263,7 +263,7 @@ class XmlAttackTest {
 
   @Test
   void theRuleFindsAClassThatMakesItsOwnParser() {
-    JavaClasses fixture = new ClassFileImporter().importPackages("lk.vatmatch.testfixture.imports");
+    JavaClasses fixture = new ClassFileImporter().importPackages("lk.vatmatch.imports.documents");
 
     assertThat(parserMakers(fixture))
         .containsExactly("lk.vatmatch.testfixture.imports.UnsafeParserMaker");

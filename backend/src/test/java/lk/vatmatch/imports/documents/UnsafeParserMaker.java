@@ -1,11 +1,11 @@
-package lk.vatmatch.testfixture.imports;
+package lk.vatmatch.imports.documents;
 
 import javax.xml.parsers.DocumentBuilderFactory;
 
 /** Makes an XML parser outside XmlParsers. A test must find it. */
-public class UnsafeParserMaker {
+class UnsafeParserMaker {
 
-  public Object make() {
+  Object make() {
     return DocumentBuilderFactory.newInstance();
   }
 }

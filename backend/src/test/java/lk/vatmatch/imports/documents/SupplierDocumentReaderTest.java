@@ -13,6 +13,8 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 @Tag("R3")
+@Tag("R4")
+@Tag("R5")
 @Tag("T5")
 class SupplierDocumentReaderTest {
 
