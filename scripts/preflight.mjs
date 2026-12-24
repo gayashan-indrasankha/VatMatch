@@ -38,7 +38,8 @@ const repositoryOwner = /github\.com[/:]([^/]+)\//.exec(remote)?.[1];
 const attribution = (file) => attempt(() => JSON.parse(readFileSync(file, 'utf8')).attribution);
 const off = (value) => value === false || (value?.commit === '' && value?.pr === '' && value?.sessionUrl === false);
 const memory = gb(os.freemem());
-// Claude Code may write the folder of the hooks as a full path when it makes a worktree. Both forms point to the same folder.
+// Claude Code may write the folder of the hooks as a full path to the main folder when it makes a worktree.
+// So the hooks of this folder and those of the main folder both count.
 const hooks = tryGit('config', 'core.hooksPath');
 const folder = (value) => { const full = path.resolve(top, value); return process.platform === 'win32' ? full.toLowerCase() : full; };
 console.log('This can take a few minutes, because it also tests the scripts and hooks ...');
@@ -56,7 +57,7 @@ const lines = [
   ['Docker is running', !!attempt(() => run('docker', ['info', '--format', '{{.ServerVersion}}'], { timeout: 20000 })), '', 'start Docker Desktop'],
   ['gh is signed in as the owner of the repository', !!login && login.toLowerCase() === repositoryOwner?.toLowerCase(), login ?? 'not signed in', 'gh auth login'],
   ['Commits get the name of the first commit', named, tryGit('var', 'GIT_AUTHOR_IDENT')?.replace(/ \d+ [+-]\d+$/, '') ?? 'no name', setup],
-  ['The Git checks are on', !!hooks && folder(hooks) === folder('.githooks'), hooks ?? 'off', setup],
+  ['The Git checks are on', !!hooks && [folder('.githooks'), folder(path.join(path.resolve(top, git('rev-parse', '--git-common-dir')), '..', '.githooks'))].includes(folder(hooks)), hooks ?? 'off', setup],
   ['The scripts and hooks work on this computer', !!attempt(() => run(process.execPath, ['--test', 'scripts/**/*.test.mjs'], { cwd: top, timeout: 600000 })), '', 'node --test "scripts/**/*.test.mjs" shows what fails'],
   ['This project adds no signature to commits', off(attribution(path.join(top, '.claude/settings.json'))), '', 'restore .claude/settings.json'],
   ['Your own settings add none either', off(attribution(path.join(os.homedir(), '.claude/settings.json'))), '', 'optional, for your other projects', true],
