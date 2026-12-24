@@ -4,7 +4,7 @@ import { HttpResponse, http } from 'msw';
 import { describe, expect, it } from 'vitest';
 import type { RecordPage, RecordRow } from '../../api/types';
 import { renderApp } from '../../test/render';
-import { notSignedIn, server, signedInHandlers, unexpected } from '../../test/server';
+import { emptyOverview, notSignedIn, server, signedInHandlers, unexpected } from '../../test/server';
 import { HONESTY_LINE } from '../../ui/HonestyLine';
 
 const row = (id: number, patch: Partial<RecordRow> = {}): RecordRow => ({
@@ -76,6 +76,24 @@ describe('RecordsScreen', () => {
     expect(screen.getByText(/VAT to claim of the matched records: Rs 3,240.00/)).toBeVisible();
   });
 
+  it('[R11] each result chip says how many records wait, in its name and on screen', async () => {
+    serve();
+    const counts = { MATCHED: 4412, AMOUNT_DIFFERS: 120, POSSIBLE_DUPLICATE: 41, NOT_REPORTED: 160, UNCLEAR: 88 } as const;
+    server.use(
+      http.get('/api/months/2026-10/overview', () =>
+        HttpResponse.json({ ...emptyOverview('2026-10'), results: Object.entries(counts).map(([result, records]) => ({ result, records, vat: '1.00' })) }),
+      ),
+    );
+    renderApp('/months/2026-10/records');
+    const matched = await screen.findByRole('button', { name: 'Matched, 4,412 waiting' });
+    expect(matched).toHaveTextContent('Matched 4,412');
+    expect(screen.getByRole('button', { name: 'Amount differs, 120 waiting' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Not reported, 160 waiting' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Unclear, 88 waiting' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'All mismatches, 409 waiting' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'All results' })).toBeVisible();
+  });
+
   it('[R11] filters from the address are sent to the server and shown', async () => {
     const sent = serve();
     renderApp('/months/2026-10/records?result=AMOUNT_DIFFERS&difference=NET&approved=false&supplier=999100001&search=pv&sort=vat&page=1');
@@ -88,7 +106,7 @@ describe('RecordsScreen', () => {
     expect(q.get('search')).toBe('pv');
     expect(q.get('sort')).toBe('vat');
     expect(q.get('page')).toBe('1');
-    expect(screen.getByRole('button', { name: 'Amount differs' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: /^Amount differs/ })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByLabelText('Search')).toHaveValue('pv');
     expect(screen.getByLabelText('Sort')).toHaveValue('vat');
     expect(screen.getByText(/Only records that differ in net/)).toBeVisible();
@@ -99,15 +117,15 @@ describe('RecordsScreen', () => {
     const user = userEvent.setup();
     const router = renderApp('/months/2026-10/records?page=2');
     await screen.findByText('List from run 17');
-    await user.click(screen.getByRole('button', { name: 'Unclear' }));
+    await user.click(screen.getByRole('button', { name: /^Unclear/ }));
     expect(router.state.location.search).toBe('?result=UNCLEAR');
     await user.selectOptions(screen.getByLabelText('Sort'), 'recordRef');
     expect(router.state.location.search).toBe('?result=UNCLEAR&sort=recordRef');
-    await user.click(screen.getByRole('button', { name: 'All mismatches' }));
+    await user.click(screen.getByRole('button', { name: /^All mismatches/ }));
     expect(router.state.location.search).toBe('?sort=recordRef&result=AMOUNT_DIFFERS&result=POSSIBLE_DUPLICATE&result=NOT_REPORTED&result=UNCLEAR');
     await router.navigate(-1);
     await waitFor(() => expect(router.state.location.search).toBe('?result=UNCLEAR&sort=recordRef'));
-    expect(screen.getByRole('button', { name: 'Unclear' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: /^Unclear/ })).toHaveAttribute('aria-pressed', 'true');
   });
 
   it('[R11] search and supplier go in the address', async () => {
@@ -190,7 +208,7 @@ describe('RecordsScreen', () => {
     const user = userEvent.setup();
     const router = renderApp('/months/2026-10/records');
     await screen.findByText('List from run 17');
-    screen.getByRole('button', { name: 'Unclear' }).focus();
+    screen.getByRole('button', { name: /^Unclear/ }).focus();
     await user.keyboard('{Enter}');
     expect(router.state.location.search).toBe('?result=UNCLEAR');
     screen.getByLabelText('Search').focus();

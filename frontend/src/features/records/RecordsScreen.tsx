@@ -1,7 +1,7 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
-import { listRecords, listSuppliers } from '../../api/client';
+import { getOverview, listRecords, listSuppliers } from '../../api/client';
 import type { RecordRow, Result } from '../../api/types';
 import { formatCents, formatMonth, toCents } from '../../ui/money';
 import { Money } from '../../ui/MoneyCell';
@@ -102,6 +102,7 @@ export function RecordsScreen() {
     placeholderData: keepPreviousData,
     retry: false,
   });
+  const overview = useQuery({ queryKey: ['overview', month], queryFn: () => getOverview(month), retry: false });
   const suppliers = useQuery({ queryKey: ['suppliers', month], queryFn: () => listSuppliers(month), retry: false });
 
   /** Changing a filter starts again from the first page. Each change is a step of Back. */
@@ -121,6 +122,12 @@ export function RecordsScreen() {
   const data = records.data;
   const pages = data ? Math.max(1, Math.ceil(data.total / data.size)) : 1;
   const filtered = filters.results.length > 0 || filters.approved !== null || filters.supplier !== '' || filters.search !== '' || filters.difference !== null;
+  /** The counts of the Month screen: records that wait, so approved ones are not in them. */
+  const waitingFor = (value: Result[]) => {
+    const counts = overview.data?.results;
+    if (!counts || value.length === 0) return null;
+    return counts.filter((entry) => value.includes(entry.result)).reduce((sum, entry) => sum + entry.records, 0);
+  };
   const chips: [string, Result[]][] = [
     ['All results', []],
     ...RESULTS.map((result): [string, Result[]] => [result === 'MATCHED' ? 'Matched' : { AMOUNT_DIFFERS: 'Amount differs', POSSIBLE_DUPLICATE: 'Possible duplicate', NOT_REPORTED: 'Not reported', UNCLEAR: 'Unclear' }[result], [result]]),
@@ -134,15 +141,19 @@ export function RecordsScreen() {
       <div role="group" aria-label="Show results" className="flex flex-wrap gap-1">
         {chips.map(([label, value]) => {
           const on = same(filters.results, value);
+          const waiting = waitingFor(value);
+          const shown = waiting === null ? null : waiting.toLocaleString('en-US');
           return (
             <button
               key={label}
               type="button"
               aria-pressed={on}
+              aria-label={shown === null ? undefined : `${label}, ${shown} waiting`}
               onClick={() => setResults(value)}
               className={`rounded border px-3 py-1 text-sm ${on ? 'border-blue-900 bg-blue-900 font-semibold text-white' : 'border-slate-500 bg-white hover:bg-slate-100'}`}
             >
-              {label}
+              {label}{shown === null ? null : ' '}
+              {shown === null ? null : <span className={`ml-1 tabular-nums ${on ? '' : 'text-slate-700'}`}>{shown}</span>}
             </button>
           );
         })}
