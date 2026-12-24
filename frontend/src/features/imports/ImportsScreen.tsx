@@ -4,7 +4,7 @@ import { useSearchParams } from 'react-router';
 import { listImportProblems, listImports } from '../../api/client';
 import type { Import } from '../../api/types';
 import { useInfo, useMe, useMonths } from '../../app/session';
-import { formatCount, formatDate, formatMonth, isMonth, plural } from '../../ui/money';
+import { formatCount, formatDateTime, formatMonth, isMonth, plural } from '../../ui/money';
 import { Pager } from '../../ui/Pager';
 import { Screen } from '../../ui/Screen';
 import { Empty, Loading, QueryError } from '../../ui/states';
@@ -15,8 +15,6 @@ const PROBLEMS = 50;
 const primary = 'rounded bg-blue-800 px-3 py-1 font-medium text-white hover:bg-blue-900';
 const secondary = 'rounded border border-slate-500 bg-white px-3 py-1 hover:bg-slate-100';
 const num = 'px-2 py-1 text-right tabular-nums';
-
-const when = (iso: string) => `${formatDate(iso)}, ${iso.slice(11, 16)} UTC`;
 
 function Problems({ item }: { item: Import }) {
   const [page, setPage] = useState(0);
@@ -59,7 +57,7 @@ function ImportRow({ item }: { item: Import }) {
       <tr className="border-t border-slate-200 align-top">
         <th scope="row" className="py-1 pr-2 text-left font-normal">
           <span className="block break-all">{item.fileName}</span>
-          <span className="block text-slate-700">{when(item.importedAt)}, {item.importedBy}</span>
+          <span className="block text-slate-700">{formatDateTime(item.importedAt)}, {item.importedBy}</span>
         </th>
         <td className="px-2 py-1">{purchases ? 'Purchase records' : 'Supplier invoices'}</td>
         <td className="px-2 py-1">{item.month ? formatMonth(item.month) : 'All months'}</td>
@@ -124,7 +122,7 @@ export function ImportsScreen() {
       {list.data && list.data.items.length === 0 && list.data.total > 0 ? (
         <Empty>
           <p>This page is past the last page. There are {plural(list.data.total, 'upload', 'uploads')}, on {plural(pages, 'page', 'pages')}.</p>
-          <button type="button" onClick={() => goTo(pages - 1)} className={`mt-2 ${primary}`}>Go to the last page</button>
+          <button type="button" onClick={() => goTo(pages - 1)} className={`mt-2 ${secondary}`}>Go to the last page</button>
         </Empty>
       ) : null}
       {list.data && list.data.items.length === 0 && list.data.total === 0 ? <Empty>Nothing was uploaded yet. {isPreparer ? 'Upload the purchase records of a month first, then the supplier invoices.' : 'A preparer has to upload the files first.'}</Empty> : null}

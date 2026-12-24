@@ -53,7 +53,7 @@ function Invoices({ onSettled }: { onSettled: () => void }) {
         </div>
         <div>
           <label htmlFor="unrecorded-supplier" className="block text-sm font-medium">Supplier TIN (9 digits)</label>
-          <input id="unrecorded-supplier" className={control} inputMode="numeric" maxLength={9} defaultValue={supplier} value={tin} aria-describedby={partialTin ? 'unrecorded-tin-hint' : undefined} onChange={(event) => { const value = event.target.value.trim(); setTin(value); set('supplier', /^\d{9}$/.test(value) ? value : ''); }} />
+          <input id="unrecorded-supplier" className={control} inputMode="numeric" maxLength={9} value={tin} aria-describedby={partialTin ? 'unrecorded-tin-hint' : undefined} onChange={(event) => { const value = event.target.value.trim(); setTin(value); set('supplier', /^\d{9}$/.test(value) ? value : ''); }} />
           {partialTin ? <p id="unrecorded-tin-hint" className="max-w-xs text-sm text-slate-700">Not used yet. A TIN has 9 digits, so the list is not filtered by this supplier.</p> : null}
         </div>
       </div>
