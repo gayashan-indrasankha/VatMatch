@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { HttpResponse, http } from 'msw';
 import { describe, expect, it } from 'vitest';
 import type { RemovalsProblem } from '../../api/types';
+import { forms } from '../../test/formData';
 import { renderApp } from '../../test/render';
 import { imp, server, signedInHandlers } from '../../test/server';
 
@@ -31,16 +32,37 @@ async function sendPurchases(user: ReturnType<typeof userEvent.setup>, dialog: H
 }
 
 describe('UploadDialog', () => {
-  it('[R20] asks for made-up data only, names itself and gives the focus back when it is closed', async () => {
-    const { user, dialog } = await open('Upload purchase records');
-    expect(within(dialog).getByRole('heading', { name: 'Upload purchase records' })).toHaveFocus();
-    expect(within(dialog).getByText(/made-up data only/i)).toBeVisible();
-    await user.keyboard('{Escape}');
-    expect(screen.queryByRole('dialog')).toBeNull();
-    expect(screen.getByRole('button', { name: 'Upload purchase records' })).toHaveFocus();
+  it('[R20] says that the upload is for made-up data and that other visitors see it, in the words of the design', async () => {
+    const { dialog } = await open('Upload purchase records');
+    expect(within(dialog).getByText('Upload made-up data only. Other visitors can see what you upload.')).toBeVisible();
   });
 
-  it('[R20] keeps Tab and Shift+Tab inside the dialog', async () => {
+  it('puts the focus on the title, and gives it back to the button of the same kind when it is closed', async () => {
+    const { user, dialog } = await open('Upload purchase records');
+    expect(within(dialog).getByRole('heading', { name: 'Upload purchase records' })).toHaveFocus();
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Upload purchase records' })).toHaveFocus());
+  });
+
+  it('gives the focus back to the Imports button when the dialog was opened from a link of the Month screen', async () => {
+    server.use(...signedInHandlers());
+    renderApp('/imports?upload=supplier');
+    const user = userEvent.setup();
+    expect(await screen.findByRole('dialog', { name: 'Upload supplier invoices' })).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Upload supplier invoices' })).toHaveFocus());
+  });
+
+  it('makes the page behind the dialog inert while it is open, and not afterwards', async () => {
+    const { user } = await open('Upload purchase records');
+    const page = screen.getByRole('navigation', { name: 'Screens', hidden: true }).closest('body > div');
+    expect(page).toHaveAttribute('inert');
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(page).not.toHaveAttribute('inert'));
+  });
+
+  it('keeps Tab and Shift+Tab inside the dialog', async () => {
     const { user, dialog } = await open('Upload purchase records');
     const monthField = within(dialog).getByLabelText(/Month of these records/);
     const cancel = within(dialog).getByRole('button', { name: 'Cancel' });
@@ -57,12 +79,18 @@ describe('UploadDialog', () => {
 
   it('[R2] sends the file to the chosen month and shows what changed', async () => {
     let url = '';
-    server.use(http.post('/api/months/:month/purchases', ({ request }) => { url = request.url; return HttpResponse.json(imp({ added: 10, changed: 2 }), { status: 201 }); }));
+    let contentType = '';
+    server.use(http.post('/api/months/:month/purchases', ({ request }) => { url = request.url; contentType = request.headers.get('content-type') ?? ''; return HttpResponse.json(imp({ added: 10, changed: 2 }), { status: 201 }); }));
     const { user, dialog } = await open('Upload purchase records');
     await sendPurchases(user, dialog);
     expect(await screen.findByText(/Saved october.csv for October 2026/)).toBeVisible();
     expect(new URL(url).pathname).toBe('/api/months/2026-10/purchases');
     expect(new URL(url).searchParams.has('confirmedRemovals')).toBe(false);
+    // docs/api.yaml and the controller: one multipart part called "file", with the chosen file
+    expect(forms).toHaveLength(1);
+    expect(forms[0]).toEqual([['file', expect.objectContaining({ name: 'october.csv' })]]);
+    expect(contentType).not.toMatch(/json/i);
+    expect(contentType).not.toBe('');
     expect(screen.getByText('10 added')).toBeVisible();
     expect(screen.getByText('2 changed')).toBeVisible();
   });
@@ -142,7 +170,7 @@ describe('UploadDialog', () => {
     const { user, dialog } = await open('Upload supplier invoices');
     await user.upload(within(dialog).getByLabelText(/File of supplier invoices/), new File(['x'], 'docs.zip', { type: 'application/zip' }));
     await user.click(within(dialog).getByRole('button', { name: 'Upload' }));
-    expect(await screen.findByRole('heading', { name: '1 files rejected' })).toBeVisible();
+    expect(await screen.findByRole('heading', { name: '1 file rejected' })).toBeVisible();
     expect(await screen.findByText(/october\/INV-0031.xml/)).toBeVisible();
     expect(screen.getByText(/the VAT does not add up/)).toBeVisible();
     expect(screen.getByText('3 added')).toBeVisible();
@@ -150,7 +178,7 @@ describe('UploadDialog', () => {
 
   it.each([
     ['[R2] says that nothing was saved when the file is too large', () => problem(413, 'TOO_LARGE', 'Too large'), /larger than 20 MB. Nothing was saved/],
-    ['[R2] says how long to wait when two uploads are running', () => problem(503, 'BUSY', 'Busy', {}, { 'Retry-After': '10' }), /Two uploads are already running.*Nothing was saved. Try again in 10 seconds/],
+    ['[R2] says how long to wait when two uploads are running', () => problem(503, 'BUSY', 'Busy', {}, { 'Retry-After': '10' }), /The server is busy with another upload, approval or reset.*Nothing was saved. Try again in 10 seconds/],
     ['[R1] shows the reason when the whole file is refused', () => problem(400, 'FILE_REFUSED', 'Refused', { detail: 'The header is missing the column vat.' }), /The header is missing the column vat. Nothing was saved/],
   ])('%s', async (_name, answer, words) => {
     server.use(http.post('/api/months/:month/purchases', answer));
@@ -179,6 +207,27 @@ describe('UploadDialog', () => {
     await user.type(within(dialog).getByLabelText(/Month of these records/), '2026-10');
     await user.click(within(dialog).getByRole('button', { name: 'Upload' }));
     await waitFor(() => expect(posted).toBe(true));
+  });
+
+  it('writes the counts of the result with thousands separators', async () => {
+    server.use(http.post('/api/months/:month/purchases', () => HttpResponse.json(imp({ added: 4821 }), { status: 201 })));
+    const { user, dialog } = await open('Upload purchase records');
+    await sendPurchases(user, dialog);
+    expect(await screen.findByText('4,821 added')).toBeVisible();
+  });
+
+  it('offers a retry when the reasons cannot be loaded, and gets them on the retry', async () => {
+    let fail = true;
+    server.use(
+      http.post('/api/months/:month/purchases', () => HttpResponse.json(imp({ rejected: 1 }), { status: 201 })),
+      http.get('/api/imports/7/problems', () => (fail ? new HttpResponse(null, { status: 500 }) : HttpResponse.json({ page: 0, size: 20, total: 1, items: [{ place: 'line 3', problem: 'vat is not an amount' }] }))),
+    );
+    const { user, dialog } = await open('Upload purchase records');
+    await sendPurchases(user, dialog);
+    expect(await screen.findByText(/The reasons could not be loaded/)).toBeVisible();
+    fail = false;
+    await user.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByText(/vat is not an amount/)).toBeVisible();
   });
 
   it('[R19] offers no sample files outside demo mode', async () => {

@@ -1,7 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
-import { Link, useSearchParams } from 'react-router';
+import { useEffect, useState } from 'react';
+import { Link, useLocation, useSearchParams } from 'react-router';
 import { listUnrecordedInvoices, listWaitingCreditNotes } from '../../api/client';
-import { formatMoney } from '../../ui/money';
+import { formatDate, formatMoney, plural } from '../../ui/money';
 import { Money } from '../../ui/MoneyCell';
 import { Pager } from '../../ui/Pager';
 import { Screen } from '../../ui/Screen';
@@ -16,7 +17,7 @@ const pageOf = (value: string | null) => {
   return Number.isInteger(page) && page > 0 ? page : 0;
 };
 
-function Invoices() {
+function Invoices({ onSettled }: { onSettled: () => void }) {
   const [params, setParams] = useSearchParams();
   const page = pageOf(params.get('page'));
   const supplierText = params.get('supplier') ?? '';
@@ -25,6 +26,13 @@ function Invoices() {
   const search = searchText.length <= 40 ? searchText : '';
   const list = useQuery({ queryKey: ['unrecorded', page, supplier, search], queryFn: () => listUnrecordedInvoices(page, SIZE, supplier, search), retry: false });
   const filtered = supplier !== '' || search !== '';
+  const [tin, setTin] = useState(supplier);
+  const partialTin = tin !== '' && !/^\d{9}$/.test(tin);
+  const pages = list.data ? Math.max(1, Math.ceil(list.data.total / list.data.size)) : 1;
+  const settled = list.isSuccess || list.isError;
+  useEffect(() => {
+    if (settled) onSettled();
+  }, [settled, onSettled]);
   const set = (name: string, value: string) =>
     setParams((current) => {
       const next = new URLSearchParams(current);
@@ -45,12 +53,19 @@ function Invoices() {
         </div>
         <div>
           <label htmlFor="unrecorded-supplier" className="block text-sm font-medium">Supplier TIN (9 digits)</label>
-          <input id="unrecorded-supplier" className={control} inputMode="numeric" maxLength={9} defaultValue={supplier} onChange={(event) => set('supplier', /^\d{9}$/.test(event.target.value.trim()) || event.target.value.trim() === '' ? event.target.value.trim() : supplier)} />
+          <input id="unrecorded-supplier" className={control} inputMode="numeric" maxLength={9} defaultValue={supplier} value={tin} aria-describedby={partialTin ? 'unrecorded-tin-hint' : undefined} onChange={(event) => { const value = event.target.value.trim(); setTin(value); set('supplier', /^\d{9}$/.test(value) ? value : ''); }} />
+          {partialTin ? <p id="unrecorded-tin-hint" className="max-w-xs text-sm text-slate-700">Not used yet. A TIN has 9 digits, so the list is not filtered by this supplier.</p> : null}
         </div>
       </div>
       {list.isPending ? <Loading what="the invoices" /> : null}
       {list.isError ? <QueryError error={list.error} what="The invoices" onRetry={() => void list.refetch()} /> : null}
-      {list.data && list.data.items.length === 0 ? (
+      {list.data && list.data.items.length === 0 && list.data.total > 0 ? (
+        <Empty>
+          <p>This page is past the last page. There are {plural(list.data.total, 'invoice', 'invoices')}, on {plural(pages, 'page', 'pages')}.</p>
+          <button type="button" onClick={() => set('page', String(pages - 1))} className="mt-2 rounded bg-blue-800 px-3 py-1 font-medium text-white hover:bg-blue-900">Go to the last page</button>
+        </Empty>
+      ) : null}
+      {list.data && list.data.items.length === 0 && list.data.total === 0 ? (
         <Empty>
           {filtered ? 'No invoice fits this search. Clear the search to see all of them.' : <>Every supplier invoice fits a record. To add more, upload supplier invoices on the <Link to="/imports" className={link}>Imports</Link> screen.</>}
         </Empty>
@@ -79,7 +94,7 @@ function Invoices() {
                       <span className="block text-slate-700">TIN {invoice.supplierTin}</span>
                     </th>
                     <td className="px-2 py-1">{invoice.number}</td>
-                    <td className="px-2 py-1 whitespace-nowrap">{invoice.issueDate}</td>
+                    <td className="px-2 py-1 whitespace-nowrap">{formatDate(invoice.issueDate)}</td>
                     <td className="px-2 py-1"><Money amount={invoice.net} /></td>
                     <td className="px-2 py-1"><Money amount={invoice.vat} /></td>
                     <td className="px-2 py-1"><Money amount={invoice.vatLeft} /></td>
@@ -98,17 +113,39 @@ function Invoices() {
   );
 }
 
-function CreditNotes() {
+function CreditNotes({ ready }: { ready: boolean }) {
   const [params, setParams] = useSearchParams();
   const page = pageOf(params.get('notePage'));
   const list = useQuery({ queryKey: ['waiting-credit-notes', page], queryFn: () => listWaitingCreditNotes(page, SIZE), retry: false });
+  const { hash } = useLocation();
+  const [heading, setHeading] = useState<HTMLHeadingElement | null>(null);
+  const pages = list.data ? Math.max(1, Math.ceil(list.data.total / list.data.size)) : 1;
+  // The address ends in #credit-notes: go to the heading once the list above has its final height, and put the focus there.
+  useEffect(() => {
+    if (hash === '#credit-notes' && ready && heading) {
+      heading.scrollIntoView?.();
+      heading.focus();
+    }
+  }, [hash, ready, heading]);
   return (
     <section aria-labelledby="credit-notes" className="space-y-2">
-      <h2 id="credit-notes" className="text-base font-semibold">Credit notes that wait for their invoice</h2>
+      <h2 id="credit-notes" ref={setHeading} tabIndex={-1} className="text-base font-semibold">Credit notes that wait for their invoice</h2>
       <p className="text-sm text-slate-700">A credit note takes effect when the invoice it names arrives. Until then it changes no record.</p>
       {list.isPending ? <Loading what="the credit notes" /> : null}
       {list.isError ? <QueryError error={list.error} what="The credit notes" onRetry={() => void list.refetch()} /> : null}
-      {list.data && list.data.items.length === 0 ? <Empty>No credit note is waiting. Every credit note found its invoice.</Empty> : null}
+      {list.data && list.data.items.length === 0 && list.data.total > 0 ? (
+        <Empty>
+          <p>This page is past the last page. There are {plural(list.data.total, 'credit note', 'credit notes')}, on {plural(pages, 'page', 'pages')}.</p>
+          <button
+            type="button"
+            onClick={() => setParams((current) => { const copy = new URLSearchParams(current); copy.set('notePage', String(pages - 1)); return copy; })}
+            className="mt-2 rounded bg-blue-800 px-3 py-1 font-medium text-white hover:bg-blue-900"
+          >
+            Go to the last page
+          </button>
+        </Empty>
+      ) : null}
+      {list.data && list.data.items.length === 0 && list.data.total === 0 ? <Empty>No credit note is waiting. Every credit note found its invoice.</Empty> : null}
       {list.data && list.data.items.length > 0 ? (
         <>
           <div className="overflow-x-auto">
@@ -133,7 +170,7 @@ function CreditNotes() {
                     </th>
                     <td className="px-2 py-1">{note.number}</td>
                     <td className="px-2 py-1">{note.invoiceNumber}</td>
-                    <td className="px-2 py-1 whitespace-nowrap">{note.issueDate}</td>
+                    <td className="px-2 py-1 whitespace-nowrap">{formatDate(note.issueDate)}</td>
                     <td className="px-2 py-1"><Money amount={note.net} /></td>
                     <td className="pl-2 py-1"><Money amount={note.vat} /></td>
                   </tr>
@@ -156,11 +193,12 @@ function CreditNotes() {
 
 /** Supplier invoices that fit none of the records (R7), and credit notes that wait for their invoice (R5). Both are for all months. */
 export function NotInYourRecordsScreen() {
+  const [invoicesSettled, setInvoicesSettled] = useState(false);
   return (
     <Screen title="Not in your records">
       <p className="text-sm text-slate-700">These lists are for all months.</p>
-      <Invoices />
-      <CreditNotes />
+      <Invoices onSettled={() => setInvoicesSettled(true)} />
+      <CreditNotes ready={invoicesSettled} />
     </Screen>
   );
 }

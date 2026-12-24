@@ -1,9 +1,10 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Link } from 'react-router';
 import { ApiError, fetchSample, importPurchases, importSupplierDocuments, listImportProblems, listSamples, removalsOf } from '../../api/client';
 import type { Import, RemovalsProblem } from '../../api/types';
-import { formatMonth, isMonth } from '../../ui/money';
+import { formatCount, formatMonth, isMonth, plural } from '../../ui/money';
 
 export type UploadKind = 'PURCHASES' | 'SUPPLIER_DOCUMENTS';
 
@@ -28,7 +29,7 @@ function failure(error: unknown): { text: string; signIn?: boolean } {
     if (error.status === 413) return { text: 'The file is larger than 20 MB. Nothing was saved. Split it, or remove what you do not need.' };
     if (error.status === 503) {
       const wait = error.retryAfter ? ` Try again in ${error.retryAfter} seconds.` : ' Try again in a moment.';
-      return { text: `Two uploads are already running, so this one did not start. Nothing was saved.${wait}` };
+      return { text: `The server is busy with another upload, approval or reset, so this upload did not start. Nothing was saved.${wait}` };
     }
     if (error.status === 400) return { text: `${error.problem?.detail ?? 'The file was refused.'} Nothing was saved.` };
     if (error.status === 403) return { text: error.problem?.detail ?? 'Only a preparer can upload files.' };
@@ -69,12 +70,17 @@ function Samples({ kind, onPick }: { kind: UploadKind; onPick: (file: File) => v
 
 function Rejected({ result }: { result: Import }) {
   const problems = useQuery({ queryKey: ['import-problems', result.id, 0, PROBLEMS_SHOWN], queryFn: () => listImportProblems(result.id, 0, PROBLEMS_SHOWN), retry: false });
-  const what = result.kind === 'PURCHASES' ? 'rows' : 'files';
+  const what = result.kind === 'PURCHASES' ? plural(result.rejected, 'row', 'rows') : plural(result.rejected, 'file', 'files');
   return (
     <section aria-labelledby="rejected-heading" className="space-y-1">
-      <h3 id="rejected-heading" className="text-sm font-semibold">{result.rejected} {what} rejected</h3>
+      <h3 id="rejected-heading" className="text-sm font-semibold">{what} rejected</h3>
       {problems.isPending ? <p role="status" className="text-sm">Loading the reasons...</p> : null}
-      {problems.isError ? <p className="text-sm">The reasons could not be loaded. They are on the <Link to="/imports" className={link}>Imports</Link> screen.</p> : null}
+      {problems.isError ? (
+        <p role="alert" className="text-sm">
+          The reasons could not be loaded.{' '}
+          <button type="button" onClick={() => void problems.refetch()} className={secondary}>Try again</button>
+        </p>
+      ) : null}
       {problems.data ? (
         <>
           <ul className="max-h-40 space-y-0.5 overflow-y-auto text-sm">
@@ -83,7 +89,7 @@ function Rejected({ result }: { result: Import }) {
             ))}
           </ul>
           {problems.data.total > problems.data.items.length ? (
-            <p className="text-sm">{problems.data.total - problems.data.items.length} more are on the <Link to="/imports" className={link}>Imports</Link> screen.</p>
+            <p className="text-sm">{formatCount(problems.data.total - problems.data.items.length)} more are not shown here. Close this window and use "Show rejected" in the table of uploads to read them.</p>
           ) : null}
         </>
       ) : null}
@@ -102,15 +108,15 @@ function Result({ result }: { result: Import }) {
         {result.run}.
       </p>
       <ul className="text-sm">
-        <li>{result.added} added</li>
-        <li>{result.changed} changed</li>
-        <li>{result.removed} removed</li>
-        <li>{result.repeated} already known and ignored</li>
-        <li>{result.rejected} rejected</li>
+        <li>{formatCount(result.added)} added</li>
+        <li>{formatCount(result.changed)} changed</li>
+        <li>{formatCount(result.removed)} removed</li>
+        <li>{formatCount(result.repeated)} already known and ignored</li>
+        <li>{formatCount(result.rejected)} rejected</li>
       </ul>
       {purchases && result.outsideMonth > 0 ? (
         <p role="alert" className="rounded border border-amber-600 bg-amber-50 p-2 text-amber-950">
-          Warning: {result.outsideMonth} good {result.outsideMonth === 1 ? 'row is' : 'rows are'} dated in another month than {result.month ? formatMonth(result.month) : 'this one'}. Many of them can mean that you chose the wrong month.
+          Warning: {formatCount(result.outsideMonth)} good {result.outsideMonth === 1 ? 'row is' : 'rows are'} dated in another month than {result.month ? formatMonth(result.month) : 'this one'}. Many of them can mean that you chose the wrong month.
         </p>
       ) : null}
       {result.rejected > 0 ? <Rejected result={result} /> : null}
@@ -182,8 +188,20 @@ export function UploadDialog({ kind, defaultMonth, demo, onClose }: { kind: Uplo
     }
   }
 
+  // The page behind the dialog cannot be reached with the keyboard or a click while the dialog is open.
+  useEffect(() => {
+    const made: HTMLElement[] = [];
+    for (const child of Array.from(document.body.children)) {
+      if (child instanceof HTMLElement && !child.contains(box.current) && !child.hasAttribute('inert')) {
+        child.setAttribute('inert', '');
+        made.push(child);
+      }
+    }
+    return () => made.forEach((child) => { child.removeAttribute('inert'); });
+  }, []);
+
   const titleId = 'upload-title';
-  return (
+  return createPortal(
     <div className="fixed inset-0 z-10 flex items-start justify-center overflow-y-auto bg-slate-900/40 p-4">
       <dialog
         ref={box}
@@ -208,7 +226,7 @@ export function UploadDialog({ kind, defaultMonth, demo, onClose }: { kind: Uplo
               void send();
             }}
           >
-            <p className="text-sm">Upload made-up data only. Do not upload real invoices, names or TINs.</p>
+            <p className="text-sm">Upload made-up data only. Other visitors can see what you upload.</p>
             {kind === 'PURCHASES' ? (
               <div className="space-y-1">
                 <label htmlFor="upload-month" className="block text-sm font-medium">Month of these records, as year and month, for example 2026-10</label>
@@ -289,6 +307,7 @@ export function UploadDialog({ kind, defaultMonth, demo, onClose }: { kind: Uplo
           </>
         ) : null}
       </dialog>
-    </div>
+    </div>,
+    document.body,
   );
 }

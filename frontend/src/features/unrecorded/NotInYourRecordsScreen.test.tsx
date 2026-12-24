@@ -1,7 +1,7 @@
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { HttpResponse, http } from 'msw';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { CreditNote, Invoice } from '../../api/types';
 import { renderApp } from '../../test/render';
 import { server, signedInHandlers, unexpected } from '../../test/server';
@@ -33,6 +33,7 @@ describe('NotInYourRecordsScreen', () => {
     const row = await screen.findByRole('row', { name: /INV-0031/ });
     expect(within(row).getByText('Ceylon Stationers')).toBeVisible();
     expect(within(row).getByText('TIN 999100001')).toBeVisible();
+    expect(within(row).getByText('5 Oct 2026')).toBeVisible();
     expect(within(row).getByText('Rs 1,800.00')).toBeVisible();
     expect(within(row).getByText('Rs 1,710.00')).toBeVisible();
     expect(within(row).getByText(/CN-1, -Rs 90.00/)).toBeVisible();
@@ -65,6 +66,36 @@ describe('NotInYourRecordsScreen', () => {
     const user = userEvent.setup();
     await user.type(await screen.findByLabelText('Invoice number'), 'INV');
     expect(router.state.location.search).toBe('?search=INV');
+  });
+
+  it('[R5] goes to the credit notes and puts the focus on their heading when the address ends in #credit-notes', async () => {
+    const scroll = vi.fn();
+    Element.prototype.scrollIntoView = scroll;
+    serve(() => pageOf([invoice]), () => pageOf([note]));
+    renderApp('/unrecorded#credit-notes');
+    const heading = await screen.findByRole('heading', { name: 'Credit notes that wait for their invoice' });
+    await waitFor(() => expect(heading).toHaveFocus());
+    expect(scroll.mock.contexts).toContain(heading);
+  });
+
+  it('[R7] says that a page past the last one is past the end, and leads to the last page', async () => {
+    serve(() => HttpResponse.json({ page: 3, size: 50, total: 38, items: [] }), () => pageOf([]));
+    const router = renderApp('/unrecorded?page=3');
+    expect(await screen.findByText(/This page is past the last page. There are 38 invoices, on 1 page./)).toBeVisible();
+    expect(screen.queryByText(/Every supplier invoice fits a record/)).toBeNull();
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Go to the last page' }));
+    expect(router.state.location.search).toBe('?page=0');
+  });
+
+  it('[R7] says that a part-typed TIN is not used and does not keep the old filter', async () => {
+    const asked: string[] = [];
+    server.use(http.get('/api/unrecorded-invoices', ({ request }) => { asked.push(new URL(request.url).search); return pageOf([invoice]); }), http.get('/api/waiting-credit-notes', () => pageOf([])), ...signedInHandlers());
+    const router = renderApp('/unrecorded?supplier=999100001');
+    const user = userEvent.setup();
+    const field = await screen.findByLabelText('Supplier TIN (9 digits)');
+    await user.type(field, '{Backspace}');
+    expect(screen.getByText(/Not used yet. A TIN has 9 digits/)).toBeVisible();
+    expect(router.state.location.search).toBe('');
   });
 
   it('shows two empty states with a next step', async () => {

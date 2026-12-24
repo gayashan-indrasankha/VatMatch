@@ -27,7 +27,8 @@ describe('ImportsScreen', () => {
     const row = await screen.findByRole('row', { name: /october.csv/ });
     expect(within(row).getByText('Purchase records')).toBeVisible();
     expect(within(row).getByText('October 2026')).toBeVisible();
-    expect(within(row).getByText('4821')).toBeVisible();
+    expect(within(row).getByText('4,821')).toBeVisible();
+    expect(within(row).getByText('31 Oct 2026, 10:00 UTC, nimal')).toBeVisible();
     expect(within(row).getByText('12')).toBeVisible();
     expect(within(row).getByText('340')).toBeVisible();
     expect(within(screen.getByRole('row', { name: /docs.zip/ })).getByText('All months')).toBeVisible();
@@ -43,6 +44,15 @@ describe('ImportsScreen', () => {
     await user.click(toggle);
     expect(await screen.findByRole('row', { name: /line 14 supplier_tin must be 9 digits/ })).toBeVisible();
     expect(screen.getByRole('button', { name: 'Hide 3 rejected' })).toHaveAttribute('aria-expanded', 'true');
+  });
+
+  it('says that a page past the last one is past the end, and leads to the last page', async () => {
+    serve(() => HttpResponse.json({ page: 4, size: 25, total: 3, items: [] }));
+    const router = renderApp('/imports?page=4');
+    expect(await screen.findByText(/This page is past the last page. There are 3 uploads, on 1 page./)).toBeVisible();
+    expect(screen.queryByText(/Nothing was uploaded yet/)).toBeNull();
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Go to the last page' }));
+    expect(router.state.location.search).toBe('?page=0');
   });
 
   it('shows an empty list with a next step for a preparer', async () => {
