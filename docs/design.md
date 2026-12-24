@@ -1,49 +1,88 @@
 # VatMatch: design
 
-Draft 1, 23 December 2026. This covers everything in [requirements.md](requirements.md). Numbers such as R14 and Q1 refer to it.
+Draft 2, 24 December 2026. **Approved by Gayashan on 24 December 2026.** This covers everything in [requirements.md](requirements.md). Numbers such as R14 and Q1 refer to it. What changed since draft 1 is listed [at the end](#what-changed-in-draft-2).
+
+| For | Read |
+|---|---|
+| Every endpoint, field and answer | [api.yaml](api.yaml) |
+| Every table and constraint | [schema.sql](schema.sql) |
+| Why each choice was made | [decisions.md](decisions.md) |
+| Threats and protections | [security.md](security.md) |
+| Tests, evaluation and benchmarks | [quality.md](quality.md) |
+| Git, CI/CD, hosting and running costs | [delivery.md](delivery.md) |
 
 ## In short
 
 VatMatch is one Java application with one PostgreSQL database. The application serves both the API and the screens.
 
 1. The preparer uploads the company's purchase records (CSV) and the suppliers' invoices (XML).
-2. Each upload starts a **run**, which matches every unapproved record again using fixed rules.
+2. Each upload that changes something starts a **run**, which matches every unapproved record again using fixed rules.
 3. The preparer works through the mismatches. The approver approves the matched records in one step.
 
 Two things are hard, and most of this design is about them: matching without wrong matches, and never approving something based on old information.
 
+```mermaid
+flowchart LR
+    P([Preparer]) -- CSV, XML, zip, notes --> V
+    A([Approver]) -- bulk approval --> V
+    S([Visitor]) -- demo sign-in, reset --> V
+    subgraph V [VatMatch]
+        UI[React screens] --> API[Spring Boot API]
+        API --> DB[(PostgreSQL)]
+    end
+    V -. no connection .- X[Any real tax system]
+```
+
 ## Technology
 
-Versions were checked on 23 December 2026. Spring Boot chooses the versions of its own libraries.
+Versions were checked on 23 December 2026 by resolving every dependency together, not only by reading release pages. Spring Boot chooses the versions of its own libraries.
 
 | Part | Choice |
 |---|---|
-| Backend | Java 21, Spring Boot 4.2.1 |
+| Backend | Java 21, Spring Boot 4.2.1 (Spring Security 7.2, Jackson 3.1 with packages under `tools.jackson`) |
 | Data access | Spring Data JPA with Hibernate 7.4, and Flyway 12.11 for schema changes |
 | Database | PostgreSQL 18 |
-| API | REST with JSON, documented with springdoc-openapi 3.3.0 |
+| API | REST with JSON. [api.yaml](api.yaml) is the contract, and springdoc-openapi 3.3.1 publishes what the code really does |
 | Reading files | Apache Commons CSV 1.14.1, and Java's own XML and zip libraries |
 | Screens | React 19.3, TypeScript 7.1, Vite 8.4, React Router 8.5, TanStack Query 5, Tailwind CSS 4.3 |
-| Tests | JUnit 6.1, Mockito 5.24, Testcontainers 2.0 (a real PostgreSQL in Docker), Vitest 5.1, Playwright 1.66 |
+| Tests | JUnit 6.1, Mockito 5.24, Testcontainers 2.0 (a real PostgreSQL in Docker), Vitest 5.1, Playwright 1.66. In tests only: ArchUnit 1.4.1 for the package rules, and ph-ubl21 10.3 for the official UBL 2.1 schema |
+| Checks | For Java: Spotless 3.12.0 for the format, and PIT 1.31.1 with its JUnit plugin 1.2.3 for the strength of the matching tests. For TypeScript: Oxlint 1.99. ESLint is not used, because typescript-eslint does not support TypeScript 7 yet |
 | Delivery | Maven (its wrapper needs no install), Docker, GitHub Actions, Azure Container Apps, Neon PostgreSQL |
 
 ## Parts of the application
 
-| Package | Job |
-|---|---|
-| `matching` | The matching rules. Plain Java without Spring or a database, so it can be tested alone and rewritten in Scala later |
-| `imports` | Reads CSV, XML and zip files, saves them and starts a run |
-| `review` | Month overview, record table and details, supplier list |
-| `approvals` | Approves records safely |
-| `history` | Saves and shows history events |
-| `security` | Sign-in and roles |
-| `demo` | Sample data, sample files and the reset button. Off unless demo mode is on |
+| Package | Job | May use |
+|---|---|---|
+| `matching` | The matching rules. Plain Java without Spring or a database, so it can be tested alone and rewritten in Scala later | Only the JDK |
+| `imports` | Reads CSV, XML and zip files, works out what is new, and saves it | `runs`, `history` |
+| `runs` | Matches everything again, and saves only the results that changed | `matching` |
+| `review` | Month overview, record table and details, notes, supplier list, and approved records that changed later | `history` |
+| `approvals` | Approves records safely | `history` |
+| `history` | Saves and shows history events | Nothing |
+| `security` | Sign-in and roles | `history` |
+| `demo` | Sample data, sample files and the reset button. Off unless demo mode is on. Its part `generator` makes the test months, and the evaluation uses it too | `imports`, `history` |
+| `common` | The error format, and small types such as the month and the signed-in user | Nothing |
 
-The repository has `backend/`, `frontend/` and `docs/`. The React screens are built into the backend, so there is one thing to deploy.
+All of them are below `lk.vatmatch`, and every package except `matching` may also use `common`. A test checks this table, so a shortcut between packages fails the build. The repository has `backend/`, `frontend/` and `docs/`. The React screens are built into the backend, so there is one thing to deploy.
 
-The author writes the `matching` package by hand, because it is the part they must be able to explain line by line.
+### How the code is organised
+
+These patterns are here because each solves a problem VatMatch has. They are also the ones to be able to explain.
+
+| Pattern | Where | What it solves |
+|---|---|---|
+| Value object | `InvoiceNumber`, `Amounts` in `matching` | Tidying and comparing live in one place, and cannot be skipped |
+| Ordered rules | The six leftover checks are a list of small classes | One class for one line of the specification, each with its own tests |
+| Strategy | `MatchingMethod`, with four implementations in the evaluation | Four methods are compared on the same data (Q6) |
+| Plan, then write | `ImportPlan` in `imports` | What an upload would do is worked out in memory first, so it can be tested without a database and shown for confirmation (R2) |
+| Repository | Spring Data interfaces | Services do not contain queries |
+| Idempotent receiver | `approvals` | A repeated request returns the first answer (R15) |
+
+The `matching` package was reserved for the author to write by hand in draft 1. That rule is lifted. An agent may write it, but its pull requests need an explanation, an independent review and tests before they count as done (see [the learning plan](plan/interview.md)).
 
 ## Files it reads
+
+These are VatMatch's own rules for its input. They are not IRD rules, and passing them says nothing about legal compliance.
 
 ### Purchase records (R1, R2)
 
@@ -51,15 +90,23 @@ A UTF-8 CSV file for one month, which the preparer chooses when uploading. Examp
 
 | Column | Rule |
 |---|---|
-| `record_ref` | The company's own reference, such as a voucher number. Never used twice |
+| `record_ref` | The company's own reference, such as a voucher number. Up to 40 characters. Never used twice |
 | `supplier_tin` | 9 digits |
-| `supplier_name` | Not empty |
-| `invoice_number` | As the company typed it. Up to 40 characters, with at least one letter or digit |
-| `invoice_date` | `2026-10-05` style |
-| `net_amount` | The amount without VAT. Above zero, at most two decimals, no thousands separators |
+| `supplier_name` | Not empty. Up to 200 characters |
+| `invoice_number` | As the company typed it. Up to 40 characters, with at least one letter (A to Z) or digit |
+| `invoice_date` | `2026-10-05` style, and a real date |
+| `net_amount` | The amount without VAT. Above zero, at most 13 digits before the point and two after, no thousands separators |
 | `vat_amount` | Same rule as `net_amount` |
 
-A wrong header rejects the whole file. A bad row is rejected alone. When a month's file is uploaded again:
+Commas separate the columns, and quotes work as in any CSV file. Spaces around a value and empty lines are ignored. So is the invisible mark (BOM) that Excel puts at the start of a UTF-8 file.
+
+These refuse the whole file, and nothing is saved: a wrong header, text that is not UTF-8, more than 10,000 rows, or a quote that is not closed in its own line. Such a quote would swallow the rows after it, and they would then look as if they were missing. The answer names the line. A bad row is rejected alone. Three more cases need a rule:
+
+- If several rows in the file share a `record_ref`, all of them are rejected, because VatMatch cannot know which one is right.
+- If a `record_ref` already belongs to another month, the row is rejected.
+- If there are rows but none is good, nothing in the month changes. The upload is still saved with every reason, because this is what happens when a spreadsheet rewrites all the dates.
+
+When a month's file is uploaded again:
 
 | The row | Not approved yet | Already approved |
 |---|---|---|
@@ -68,17 +115,21 @@ A wrong header rejects the whole file. A bad row is rejected alone. When a month
 | has changed | Updated | Rejected |
 | is missing from the new file | Removed, once the preparer confirms how many | Kept |
 
-A rejected row never counts as missing, so a typing mistake cannot remove a record.
+A rejected row never counts as missing, so a typing mistake cannot remove a record. A file with only the header empties the month, after the same confirmation. That is also how an upload to the wrong month is taken back. To notice such a mistake early, the answer says how many good rows are dated in another month.
+
+A supplier is its TIN. The name is only shown and never compared, so a different spelling is not a change. The latest upload decides which name is shown, also if it changes nothing else. Within one upload, the last name read wins.
 
 ### Supplier documents (R3, R4, R5)
 
-UBL 2.1 XML, one document per file. Examples: [invoice.xml](samples/invoice.xml) and [credit-note.xml](samples/credit-note.xml). Both pass the official UBL 2.1 schema.
+UBL 2.1 XML, one document per file. Examples: [invoice.xml](samples/invoice.xml), [credit-note.xml](samples/credit-note.xml), and a zip with [14 documents](samples/supplier-documents.zip). All pass the official UBL 2.1 schema.
+
+VatMatch checks the short contract below and not the whole UBL schema. UBL allows far more than VatMatch needs, and a full check would reject nothing that matters here. Tests use the official schema to prove that every sample and every made-up file is real UBL 2.1.
 
 | Field | Where it is |
 |---|---|
-| Type | The outermost element, `Invoice` or `CreditNote` |
-| Number | `ID` |
-| Date | `IssueDate` |
+| Type | The outermost element, `Invoice` or `CreditNote`, in its UBL 2.1 namespace |
+| Number | `ID`. Same rule as `invoice_number` above |
+| Date | `IssueDate`, `2026-10-05` style |
 | Currency | `DocumentCurrencyCode`, which must be `LKR` |
 | Supplier name | `AccountingSupplierParty/Party/PartyName/Name` |
 | Supplier TIN | `AccountingSupplierParty/Party/PartyTaxScheme/CompanyID` |
@@ -87,15 +138,23 @@ UBL 2.1 XML, one document per file. Examples: [invoice.xml](samples/invoice.xml)
 | VAT amount | `TaxTotal/TaxAmount` |
 | Invoice it reduces (credit notes only) | `BillingReference/InvoiceDocumentReference/ID` |
 
-Each field must appear exactly once. A document that was already received, with the same supplier, type and number, is ignored if its details are the same and rejected if they differ.
+- Each field must appear exactly once at that path. `ID` also appears deeper in the document, so the reader follows the path one child at a time and never searches for a name.
+- Every amount must say `currencyID="LKR"` and follow the amount rule above. If `TaxInclusiveAmount` is there, it must equal net plus VAT.
+- Everything else in the file is ignored.
 
-A credit note is linked to its invoice by supplier and number, not by a database id. It can therefore arrive first, and is counted as soon as the invoice is there.
+A document that was already received, with the same supplier, type and number, is ignored if its date, amounts and referenced invoice are the same, and rejected if they differ. If two files in one upload contradict each other, both are rejected. That way the result does not depend on their order in the zip.
 
-Limits: 20 MB for each upload, 5,000 files in a zip, and after unzipping 1 MB for each file and 100 MB in total. These are counted while reading, because a zip file can lie about its own size.
+A credit note is linked to its invoice by supplier and exact number, not by a database id. It can therefore arrive first, and is counted as soon as the invoice is there. Until then the overview counts it as waiting for its invoice, so a mistyped reference is not lost.
+
+| Refuses the whole upload, and nothing is saved | Rejects only that file, with a reason |
+|---|---|
+| More than 20 MB, a damaged zip, more than 5,000 files, or more than 100 MB after unzipping | More than 1 MB after unzipping, broken or unsafe XML, anything that is not XML (including another zip), and everything the contract above does not allow |
+
+Sizes are counted while reading, because a zip file can lie about its own. A zip is recognised by its first bytes and not by its name. Everything else is read as one XML file. How the parser is made safe is in [security.md](security.md#reading-xml-safely).
 
 ## Matching rules (R6 to R9)
 
-The input is every unapproved purchase record, and every supplier invoice with the amounts left on it after credit notes. The output is one result for each record.
+The input is every unapproved purchase record, and every supplier invoice with the amounts left on it after credit notes. The output is one result for each record, and the invoices that are not in the company's records.
 
 ```java
 record PurchaseLine(long id, String recordRef, String supplierTin, String invoiceNumber,
@@ -104,12 +163,17 @@ record PurchaseLine(long id, String recordRef, String supplierTin, String invoic
 record InvoiceLine(long id, String supplierTin, String number, BigDecimal net, BigDecimal vat,
                    BigDecimal netLeft, BigDecimal vatLeft, boolean usedByApprovedRecord) {}
 
-record MatchOutcome(long purchaseId, Reason reason, Long invoiceId, Set<Long> candidateIds) {}
+record MatchOutcome(long purchaseId, Reason reason, Difference difference,
+                    Long invoiceId, List<Long> couldBeIds, int couldBe) {}
+
+record Matching(List<MatchOutcome> outcomes, List<Long> unrecordedInvoiceIds) {}
 ```
+
+`Difference` is `NET`, `VAT` or `BOTH`, and is only there when the result is Amount differs. It says which amounts are more than Rs 1.00 away from what is left on the invoice. If nothing is left, it is always `BOTH`.
 
 ### 1. Tidy the numbers
 
-Split each invoice number into groups of letters and groups of digits, and ignore everything else. Use capitals, and drop zeros at the start of a digit group. `26OCT_COL_00125` becomes `26 · OCT · COL · 125`.
+Split each invoice number into groups of letters (A to Z) and groups of digits (0 to 9), and ignore everything else. Use capitals, and drop zeros at the start of a digit group. A group of only zeros becomes `0`. `26OCT_COL_00125` becomes `26 · OCT · COL · 125`.
 
 ### 2. Compare two numbers
 
@@ -119,7 +183,7 @@ Split each invoice number into groups of letters and groups of digits, and ignor
 | Short form | The record leaves out some groups. The others are in the same order, and the last group is equal | `COL-00125`, `125` |
 | Mistyped | Same number of groups, and exactly one has one slip: a character changed, missing or extra, or two neighbours swapped | `26OCT_COL_00152` |
 
-Amounts **agree** when net and VAT are each within Rs 1.00 of what is left on the invoice.
+Amounts **agree** when something is left on the invoice, and net and VAT are each within Rs 1.00 of what is left. Something is left when both amounts left are above zero. An invoice that credit notes have used up is therefore never matched, not even to a record of a few cents.
 
 ### 3. Match in three rounds
 
@@ -156,7 +220,9 @@ For each record that still has no result, the first line that applies decides:
 | 5 | An unused invoice from this supplier has agreeing amounts, but an unrelated number | Unclear |
 | 6 | Nothing fits | Not reported by supplier |
 
-An invoice is **Not in your records** if it has VAT left to claim and no record uses it or could be it.
+If check 1 finds several invoices, the one whose number comes first in plain character order is named. Nothing in these rules may depend on a database id or on the order of arrival, because R9 promises the same answer in any order.
+
+An invoice is **Not in your records** if it has VAT left to claim, no approved record has it, and no result names it, neither as its invoice nor as one it could be.
 
 ### 5. Say why
 
@@ -175,11 +241,20 @@ An invoice is **Not in your records** if it has VAT left to claim and no record 
 | Unclear | `ONLY_AMOUNT_FITS` | An invoice has this amount, but its number is different. | Preparer |
 | Not reported by supplier | `NOTHING_FOUND` | No invoice fits. Check your record first, then ask the supplier. | Preparer, then supplier |
 
-An Unclear record keeps a list of every invoice it could be, so the screen can show them.
+`CREDIT_NOTE_NOT_DEDUCTED` applies when the invoice has a credit note and the record agrees with the full amounts from before it. For `AMOUNTS_DIFFER` the text names the net amount, the VAT or both, whichever differ. The server writes these sentences, so every screen says the same thing.
+
+The list for the supplier (R12) has its own sentences, because its reader is the supplier:
+
+| Reason | In the supplier list |
+|---|---|
+| `AMOUNTS_DIFFER` | You reported Rs 15,000.00 net and Rs 2,700.00 VAT, with credit notes taken off. We recorded Rs 16,500.00 and Rs 2,970.00. Please check this invoice. |
+| `NOTHING_FOUND` | We recorded this invoice, but we found nothing like it in what you reported. Please check whether you reported it. |
+
+An Unclear record says how many invoices it could be, and keeps the first 20 of them for the screen, ordered by number and then by supplier TIN, in plain character order. Without this limit, a supplier with 5,000 invoices for the same amount could fill the database with 25 million rows. Whether an invoice is in the company's records is still worked out from all of them.
 
 ### Worked examples
 
-These are the first tests to write. The records are the ones in [purchases.csv](samples/purchases.csv). Supplier A is 999100001 and supplier B is 999100002.
+These are the first tests to write. The records are the ones in [purchases.csv](samples/purchases.csv), and the invoices and the credit note are in [supplier-documents.zip](samples/supplier-documents.zip), so the same twelve results can be checked in the running application. Supplier A is 999100001 and supplier B is 999100002.
 
 | Supplier | Invoice | Net | VAT |
 |---|---|---|---|
@@ -206,8 +281,8 @@ One credit note takes 5,000.00 and 900.00 VAT off 26OCT_COL_00140.
 | PV-1003 | A | 126 | 8,000.00 | 1,440.00 | `SHORT_NUMBER` | 26OCT_KAN_00126 |
 | PV-1004 | A | 26OCT_COL_00113 | 60,000.00 | 10,800.00 | `MISTYPED_NUMBER` | 26OCT_COL_00131 |
 | PV-1005 | A | 26OCT_COL_00125 | 10,000.00 | 1,800.00 | `INVOICE_ALREADY_USED` | 26OCT_COL_00125 |
-| PV-1006 | A | 26OCT_COL_00140 | 40,000.00 | 7,200.00 | `CREDIT_NOTE_NOT_DEDUCTED` | 26OCT_COL_00140 |
-| PV-1007 | A | 26OCT_COL_00150 | 16,500.00 | 2,970.00 | `AMOUNTS_DIFFER` | 26OCT_COL_00150 |
+| PV-1006 | A | 26OCT_COL_00140 | 40,000.00 | 7,200.00 | `CREDIT_NOTE_NOT_DEDUCTED`, both | 26OCT_COL_00140 |
+| PV-1007 | A | 26OCT_COL_00150 | 16,500.00 | 2,970.00 | `AMOUNTS_DIFFER`, both | 26OCT_COL_00150 |
 | PV-1008 | A | 26OCT_COL_00170 | 14,000.00 | 2,520.00 | `NUMBER_AND_AMOUNT_DISAGREE` | 26OCT_COL_00170 or 26OCT_COL_00171 |
 | PV-1009 | B | 26OCT_GAL_00021 | 30,000.00 | 5,400.00 | `SEVERAL_INVOICES_FIT` | 26OCT_GAL_00011 or 26OCT_GAL_00012 |
 | PV-1010 | A | INV 9913 | 9,000.00 | 1,620.00 | `ONLY_AMOUNT_FITS` | 26OCT_COL_00160 |
@@ -216,27 +291,22 @@ One credit note takes 5,000.00 and 900.00 VAT off 26OCT_COL_00140.
 
 26OCT_COL_00190 is Not in your records.
 
-### How well the rules work
+Two more examples cover the rules added in draft 2:
 
-A throwaway script tried the rules on 64 made-up months with known answers, about 4,900 records each. The months had four different levels of mistakes.
-
-| Method | True matches found |
+| Situation | Answer |
 |---|---|
-| Exact number and amount | 38% to 78% |
-| Tidied number, and amounts within Rs 1.00 | 70% to 90% |
-| These rules | 98.0% to 99.6% |
+| A credit note takes the whole Rs 0.90 off an invoice, and a record for Rs 0.90 has its number | `CREDIT_NOTE_NOT_DEDUCTED`, both. Draft 1 would have matched it |
+| Two used invoices, `A-1` and `A-01`, tidy to the same number, and a record has that number with other amounts | `INVOICE_ALREADY_USED`, naming `A-01`, whichever arrived first |
 
-- **Wrong matches:** 20 of 281,748, or 0.07 in every 1,000. In all 20, the record had the number and amounts of a different real invoice, so these fields alone could not show the mistake.
-- **Unclear:** 1% to 4% of the records.
-- **Entered twice:** 97.5% of these records were caught.
-- **Not reported by supplier:** right for 79% to 93% of the records marked this way. Most of the others had a mistake in the company's own record, which is why the screen says to check that first.
-- **What the trial changed:** in an early version, approving some records could change the results of others, and only 66% to 73% of the records marked as not reported were right. Treating a used invoice as a possible duplicate in every round fixed the first, and the other-supplier check improved the second.
+### What the trials showed
 
-The mistake rates were guesses. These numbers compare the methods, and do not predict results on a real company's data.
+Throwaway scripts tried these rules on made-up months with known answers. They found far more true matches than comparing exact numbers, with far fewer wrong ones than a loose method. They also led to two rules: treat a used invoice as a possible duplicate in every round, and check other suppliers before saying a supplier has not reported an invoice.
+
+Those scripts are not in this repository, so their numbers are kept only in [plan/review.md](plan/review.md#preliminary-numbers) and must not be quoted. The numbers that count come from [the evaluation](quality.md#matching-evaluation-q1-q2-q6), which anyone can repeat.
 
 ### Keeping it fast
 
-Never compare every record with every invoice. Look invoices up by supplier and last number group, and by supplier and whole rupees of VAT (checking one rupee either side). In a test with 10,000 records and 10,000 invoices, comparing everything took 11.5 seconds and a lookup took 7 milliseconds.
+Never compare every record with every invoice. Look invoices up by supplier and last number group, by supplier and whole rupees of VAT (checking one rupee either side), and by the whole tidied number for the other-supplier check. The slowest case is one supplier with thousands of invoices for the same amount, so the speed tests include it.
 
 ## Database
 
@@ -247,42 +317,73 @@ erDiagram
     supplier ||--o{ purchase : "sold"
     supplier ||--o{ supplier_invoice : "reported"
     supplier ||--o{ credit_note : "reported"
-    file_import ||--o{ purchase : "added"
+    file_import ||--o{ purchase : "last changed"
     file_import ||--o{ supplier_invoice : "added"
     file_import ||--o{ credit_note : "added"
     file_import ||--o{ import_problem : "rejected"
+    file_import ||--o{ record_change : "caused"
     purchase ||--o| match_result : "has"
     supplier_invoice |o--o{ match_result : "decides"
     match_result ||--o{ match_candidate : "could be"
     supplier_invoice ||--o{ match_candidate : "is one"
     approval ||--|{ approval_item : "contains"
-    purchase ||--o| approval_item : "approved in"
+    match_result ||--o| approval_item : "approved in"
     supplier_invoice ||--o| approval_item : "claimed in"
+    app_user ||--o{ file_import : "uploaded"
+    app_user ||--o{ approval : "approved"
+    app_user ||--o{ review_note : "wrote"
 ```
 
-`app_user`, `company` and `audit_event` stand alone in this picture.
+`company` and `audit_event` stand alone in this picture. `record_change` and `review_note` keep the record's reference as text, so they outlive a record that is removed.
 
 The database itself guarantees these, so a bug in the Java code cannot break them:
 
 - An invoice is matched to at most one record.
 - A record is approved once, and an invoice is claimed once.
-- Approvals and history cannot be changed or deleted row by row.
-- Money is exact to the cent.
+- Only a matched record can be approved, together with the invoice it matched, and it stays matched afterwards.
+- Only a preparer imports, and only an approver approves. Someone who has done one cannot be given the other role.
+- Supplier documents, imports with their problems, notes, approvals and history cannot be changed or deleted row by row. Neither can the values of an approved record.
+- A result that says that nothing is left on its invoice cannot be Matched.
+- Money is stored as decimal numbers with two places, never as floating point.
+
+It cannot know whether a match is right, or whether the amounts left were worked out correctly. Tests prove that.
 
 Two numbers make safe approval possible. `company.current_run` counts the runs. `match_result.changed_in_run` is the last run that changed that result.
 
-## Importing, step by step (R1 to R6)
+## When the application starts
 
-1. Read and check the whole upload before touching the database.
-2. Start a transaction and lock the `company` row. Every import and approval takes this lock, so they happen one at a time.
-3. Save what is new or changed. If a purchase file would remove records and the preparer has not confirmed that number, undo everything and ask.
-4. Match all unapproved records again.
-5. Compare the new results with the saved ones, and write only those that changed, with the new run number.
-6. Save the import summary and a history event, update `current_run`, and commit.
+It answers no request before these steps are done, in this order:
 
-If any step fails, nothing is saved. A result counts as changed if its reason, invoice, possible invoices or invoice amounts are different, or if the purchase record itself changed.
+1. Flyway creates the tables, or brings them up to date.
+2. An empty database gets its one `company` row from the settings `VATMATCH_COMPANY_TIN` and `VATMATCH_COMPANY_NAME`. If a different TIN is already saved, the application stops, because every saved supplier document was checked against the saved one.
+3. The two accounts are created, one for each role, or get the password of the current settings. With demo mode these are the demo accounts, whose passwords are public on purpose. Without it, the accounts are called `preparer` and `approver`, and their BCrypt hashes come from `VATMATCH_PREPARER_HASH` and `VATMATCH_APPROVER_HASH`. Accounts that do not belong to the current mode cannot sign in, so switching demo mode off also closes the public accounts.
+4. With demo mode, the application checks whether it has to [reset itself](#resetting-the-demo-step-by-step-r19).
 
-Ids come from database sequences in blocks of 50. Hibernate cannot save rows in batches when the database creates each id (`IDENTITY`).
+If a setting is missing or cannot be right, the application stops with one sentence that names the setting, and never shows its value. On the development PC no setting is needed: a local profile has the made-up company, demo mode, and the address of the database in `compose.yaml`.
+
+The settings are listed in [delivery.md](delivery.md#where-it-runs).
+
+## Importing, step by step (R1 to R6, R22)
+
+1. Read and check the whole upload before touching the database. Keep only the fields above from each file, not the file itself.
+2. Start a transaction and lock the `company` row. Every import, approval and reset takes this lock, so they happen one at a time.
+3. Compare the upload with what is saved, and work out the plan: what to add, change, remove, ignore and reject. If a purchase file would remove records and the preparer has not confirmed that number, stop and ask. If the plan would take the database above the limits in the settings, refuse the upload. Only the demo sets them ([T21](security.md#threats)).
+4. If the plan changes nothing, save the supplier names and the import with the current run number, its counts and its problems, and go to step 8. No new run starts, so an approver's open list stays valid.
+5. Save the import with its counts and problems and the next run number, then what is new, changed or removed.
+6. Match all unapproved records again. Compare the new results with the saved ones, and write only those that changed, with the new run number. Bring `unrecorded_invoice` up to date.
+7. Add one `record_change` row for each record that was removed, or whose version changed. A version is what [api.yaml](api.yaml) calls `RecordVersion`: the values, the result, and what is left on its invoice. The row holds the version before and after. Update `current_run`.
+8. Save a history event with the counts for each result and the number of new credit notes, and commit.
+
+If any step fails, nothing is saved. A result counts as changed if its reason, difference, invoice, possible invoices or invoice amounts are different, or if the purchase record itself changed.
+
+Details that are easy to get wrong:
+
+- **Delete changed results first, then insert the new ones.** The rule that an invoice has one match is checked row by row. If PV-2 takes over an invoice from PV-1, writing PV-2 first fails. Hibernate runs inserts before deletes when it saves, so this step uses plain SQL.
+- **Ids come from database sequences in blocks of 50.** Hibernate cannot save rows in batches when the database creates each id (`IDENTITY`).
+- **A record's first result needs no `record_change` row.** It is the "before" of its first change, or the current result. This keeps a first import of 5,000 records from writing 5,000 extra rows.
+- **More possible invoices alone add no `record_change` row.** The result gets the new run number, because the approver should not rely on an old list. But both versions would look the same, and one new invoice with a common amount could write thousands of such rows.
+- **A refused file is still history.** The import is undone, so its `IMPORT_REFUSED` event needs a transaction of its own. Asking whether records may be removed is a question and not a refusal, so it writes no event.
+- **A waiting import gives up after 10 seconds** if another one holds the lock, and the answer is 503 with `Retry-After`.
 
 ## Approving, step by step (R13 to R16)
 
@@ -295,14 +396,14 @@ Every result remembers the last run that changed it, and the screen remembers wh
 | 10:06 | The approver clicks Approve, and the request says the list was from run 17 | 18 |
 | 10:06 | PV-1006 changed in run 18, so nothing is approved and the screen points to PV-1006 | 18 |
 
-The server does this in one transaction:
+The server first checks the request itself: 1 to 5,000 different ids, and a run that exists. Then it does this in one transaction, at PostgreSQL's normal isolation level (`READ COMMITTED`):
 
-1. Lock the `company` row.
-2. Look for the request key. If this approval was already saved, return the same answer. If the key belongs to a different request, refuse.
+1. Lock the `company` row, waiting at most 10 seconds.
+2. Look for the request key. If this approval was already saved, return the same answer. If the key belongs to a different request or another user, refuse.
 3. Find the selected records that cannot be approved. If there are any, refuse and list them.
 
 ```sql
-SELECT s.id AS purchase_id,
+SELECT s.id AS purchase_id, p.record_ref,
        CASE WHEN p.id IS NULL THEN 'REMOVED'
             WHEN a.purchase_id IS NOT NULL THEN 'ALREADY_APPROVED'
             WHEN m.changed_in_run > :viewedRun THEN 'CHANGED'
@@ -329,41 +430,62 @@ WHERE purchase_id = ANY(:ids) AND result = 'MATCHED' AND changed_in_run <= :view
 
 Details that are easy to get wrong:
 
+- **Do not raise the isolation level.** With `REPEATABLE READ`, a transaction that waited for the lock still sees the data from before the wait, and misses the approval it waited for. A test on PostgreSQL 18 showed this.
 - **Lock first, then read.** Otherwise Hibernate may use rows it loaded before the lock.
 - **Read the run number before the rows** when a list is loaded. If an import finishes in between, the list looks older than it is, which is safe. The other way round, someone could approve a change they never saw.
-- **Save the supplier's amounts**, after credit notes, not the ones the company typed.
-- **A refused approval is undone**, so its history event needs a transaction of its own.
+- **Save the supplier's amounts**, after credit notes, not the ones the company typed. They can differ by up to a rupee for each record, so the approver's list, total and dialog show the same amounts that will be saved. The API calls them the VAT to claim.
+- **A refused approval is undone**, so its history event is saved in a second transaction, after the first has ended and released the lock.
+- **A refusal because of the role never reaches this code.** Spring Security answers 403, and its handler writes the history event. A request without the CSRF token ends in the same handler, but it says nothing about the role. It gets its own code and no event.
 - **A credit note after approval** changes nothing that was saved. The record is listed because the approved amounts no longer equal what is left on the invoice.
 
-Approving does not start a new run. In all 64 trial months, approving half of the matched records changed no other result.
+Approving does not start a new run, because it does not change any other record's result. The evaluation tests that claim on every made-up month.
+
+## Resetting the demo, step by step (R19)
+
+Only in demo mode. Any signed-in visitor can press the button. The application also resets by itself when it starts and the last reset is more than 20 hours old, or when there has been none. It is 20 hours and not 24, so that the [daily check](delivery.md#watching-it-run) wakes the application and does this, and not the first visitor of the day.
+
+In one transaction:
+
+1. Lock the `company` row, like every import and approval. For the automatic reset, check only now how old the last one is.
+2. Empty every table in [schema.sql](schema.sql) except `app_user` and `company` with a single `TRUNCATE`. Name them one by one: Flyway's own table must keep its rows, or the next start would try to create everything again. **The run counter and the sequences go on counting.** So an old list, an old record id or an old request key can never fit the new data, and approving from a list that was open before the reset gets 409.
+3. Save a `DEMO_RESET` event with the visitor's name, or `system` for the automatic one.
+4. Import the sample month through the same code as an upload, in the name of the demo preparer, because the database lets nobody else import. This starts new runs.
+
+The sample month is September 2026. The generator makes it with 2,000 records of the typical kind, which is enough to show bulk approval and small enough for a quick reset, and with suppliers that appear nowhere else. The files a visitor can download are [purchases.csv](samples/purchases.csv) and [supplier-documents.zip](samples/supplier-documents.zip) for October 2026. After a reset, uploading them removes nothing and gives the [twelve results](#worked-examples) of this document.
 
 ## API
 
-`{month}` is written like `2026-10`.
+[api.yaml](api.yaml) is the contract. The screens are built against it before the server exists, and a test fails if the server's own description differs from it. `{month}` is written like `2026-10`.
 
 | Request | Who | What it does |
 |---|---|---|
-| `POST /api/login`, `POST /api/logout`, `GET /api/me` | Everyone | Sign in, sign out, and see who is signed in (R17) |
+| `GET /api/info` | Everyone | Version, and the demo accounts when demo mode is on (R19) |
+| `POST /api/login` | Everyone | Sign in (R17) |
+| `POST /api/logout`, `GET /api/me` | Both | Sign out, and see who is signed in (R17) |
 | `GET /api/months` | Both | The months that have records |
-| `GET /api/months/{month}/overview` | Both | Records and VAT for each result, and what is approved (R10) |
+| `GET /api/months/{month}/suppliers` | Both | The month's suppliers, for the filter (R11) |
+| `GET /api/months/{month}/overview` | Both | Everything on the Month screen (R10) |
 | `POST /api/months/{month}/purchases?confirmedRemovals=12` | Preparer | Upload a month's purchase records (R1, R2) |
 | `POST /api/supplier-documents` | Preparer | Upload XML or a zip (R3 to R5) |
-| `GET /api/imports`, `GET /api/imports/{id}` | Both | Past uploads, with rejected rows and files |
-| `GET /api/months/{month}/records` | Both | One page of records, filtered by result, approved or supplier, and sorted (R11) |
-| `GET /api/months/{month}/record-ids` | Approver | The ids of all matched records, for Select all |
-| `GET /api/records/{id}` | Both | Both sides of one record, with the reason (R11) |
+| `GET /api/imports`, `GET /api/imports/{id}/problems` | Both | Past uploads, and what was rejected in one of them |
+| `GET /api/months/{month}/records` | Both | One page of records, filtered, searched and sorted (R11) |
+| `GET /api/months/{month}/record-ids` | Approver | The ids of all matched records that fit the filter and their VAT to claim, for Select all |
+| `GET /api/records/{id}` | Both | Both sides of one record, the reason, notes and earlier versions (R11, R21, R22) |
+| `GET /api/record-history?recordRef=PV-1006` | Both | Notes and earlier versions by reference, also after the record was removed (R22) |
+| `POST /api/records/{id}/notes` | Preparer | Add a note to a mismatch (R21) |
 | `GET /api/unrecorded-invoices` | Both | Invoices that are not in your records (R7) |
-| `GET /api/months/{month}/supplier-list` | Both | What each supplier needs to check, as JSON or CSV (R12) |
+| `GET /api/waiting-credit-notes` | Both | Credit notes whose invoice has not arrived (R5) |
+| `GET /api/months/{month}/supplier-list`, and the same with `.csv` | Both | What each supplier needs to check, for all suppliers or for one (R12) |
 | `POST /api/approvals` | Approver | Approve records (R13 to R15) |
-| `GET /api/approvals/changed-later` | Both | Approved records that need an adjustment (R16) |
+| `GET /api/approvals/changed-later` | Both | Approved records that need an adjustment, for all months or for one (R16) |
 | `GET /api/history` | Both | History, newest first (R18) |
-| `GET /api/demo/samples/{name}`, `POST /api/demo/reset` | Both, in demo mode | Sample files and reset (R19) |
+| `GET /api/demo/samples`, `GET /api/demo/samples/{name}`, `POST /api/demo/reset` | Both, in demo mode | Sample files and reset (R19) |
 
 An approval looks like this. The browser makes one key for each decision to approve, and sends the same key if it has to try again. A request that is safe to repeat like this is called idempotent.
 
 ```http
 POST /api/approvals
-Idempotency-Key: 5f0c2a52-6f6e-4a55-9a38-0f6d1f1c7b11
+Idempotency-Key: 00000000-0000-4000-8000-000000000017
 
 { "viewedRun": 17, "recordIds": [1051, 1052, 1053] }
 ```
@@ -372,94 +494,121 @@ Idempotency-Key: 5f0c2a52-6f6e-4a55-9a38-0f6d1f1c7b11
 |---|---|
 | 201 | Approved |
 | 200 | This was already approved with the same key. The body is the first answer |
-| 400 | Nothing selected, more than 5,000 selected, or a run number that does not exist yet |
+| 400 | Nothing selected, more than 5,000 selected, the same record twice, or a run number that does not exist yet |
 | 403 | Not an approver |
 | 409 | Something changed. The body lists the records and why |
 | 422 | The key was already used for a different request |
+| 503 | An import is still running. Try again with the same key |
 
-Errors use the standard problem format (RFC 9457).
+Errors use the standard problem format (RFC 9457), with a `code` that tests and screens can rely on. Money is sent as text with two decimals, such as `"1800.00"`, because JavaScript numbers are not exact. The browser turns it into whole cents before adding.
 
 ## Screens
 
 | Screen | What it is for |
 |---|---|
 | Sign in | One button for each demo role |
-| Month | Records and VAT for each result, what is approved, uploads, and a warning if approved records changed later |
-| Records | Filter, compare both sides, select and approve |
-| Suppliers | What each supplier needs to check, with a download |
+| Month | Records and VAT for each result, waiting for approval, approved, uploads, and warnings |
+| Records | Filter, search, compare both sides, select and approve |
+| Record | Both sides next to each other, the reason, notes, and earlier versions |
+| Suppliers | What each supplier needs to check, with one download for each supplier |
+| Not in your records | Supplier invoices that fit none of the records (R7), and credit notes that wait for their invoice (R5) |
 | Imports | What each upload added, changed, removed and rejected |
-| History | Who did what, and when |
+| History | Who did what, and when. Searching for a record's reference shows its earlier versions, also after it was removed |
+
+The Month screen. Every number is a link to the records behind it.
+
+```text
+October 2026                                        Preparer: Nimal (demo)   [Sign out]
+Made-up data. Not connected to any tax system. Not affiliated with the IRD.   [Reset the demo]
+
+[Upload purchase records]  [Upload supplier invoices]
+
+Waiting for approval   4,412 records   Rs 31,204,118.20 VAT
+Approved                   0 records   Rs          0.00 VAT
+In mismatches            409 records   Rs  2,118,340.75 VAT
+
+Amount differs     120   Rs 812,400.10   (net 14, VAT 9, both 97)
+Possible duplicate  41   Rs 219,300.00
+Not reported       160   Rs 861,940.65
+Unclear             88   Rs 224,700.00
+
+Not in your records     38 invoices      Approved, changed later      0
+Credit notes waiting     2               Rejected in latest uploads   3 rows, 5 files
+```
+
+The first two lines show the VAT to claim, which comes from the suppliers' documents. The other amounts are the company's own, because they are the ones in question.
 
 The Records screen for an approver:
 
 ```text
 October 2026                                                  List from run 17
 [Matched 4,412] [Amount differs 120] [Possible duplicate 41] [Not reported 160] [Unclear 88]
+Search [ record or invoice number ]   Supplier [ all ]   Sort [ VAT, largest first ]
 
-[x] Select all 4,412                  VAT selected: Rs 31,204,118.20     [Approve]
+[x] Select all 4,412                  VAT to claim: Rs 31,204,118.20     [Approve]
 ----------------------------------------------------------------------------------
 [x] PV-1001  Sample Paper  26OCT_COL_00125   Rs  1,800.00   Matched: same number
 [x] PV-1003  Sample Paper  126               Rs  1,440.00   Matched: short form of 26OCT_KAN_00126
 [x] PV-1004  Sample Paper  26OCT_COL_00113   Rs 10,800.00   Matched: one slip from 26OCT_COL_00131
 ```
 
-If a new run arrives while someone is selecting, the screen says so and clears the selection. Every screen has a line saying that the data is made up and no tax system is connected (R20).
+The Record screen for a mismatch:
 
-## Security
+```text
+PV-1006   Amount differs: a credit note took Rs 5,000.00 off this invoice. Your record has the full amount.
 
-| Risk | Protection |
+                 Your books            Supplier
+Number           26OCT_COL_00140       26OCT_COL_00140
+Date             12 Oct 2026           12 Oct 2026
+Net              Rs 40,000.00          Rs 35,000.00   (40,000.00 less credit note 26OCT_COLCN_00003)
+VAT              Rs  7,200.00          Rs  6,300.00   (7,200.00 less 900.00)
+
+Notes      [Asked the supplier | Fixing our books | No action | Other]  [comment]  [Save]
+Earlier    Run 18: Matched became Amount differs (credit-notes.zip, uploaded by Nimal, 10:05)
+```
+
+How it must behave:
+
+- **One run at a time.** The approval sends the run of the list on the screen. If any answer comes from another run, the screen says so, clears the selection and starts again from the first page. The list is refreshed when the window gets focus again and not on a timer, because a timer would keep the free database awake all day.
+- **Before approving**, a dialog repeats the number of records and the VAT to claim, which is exactly the total that will be saved. After a refusal, the list shows the changed records first, each with its reason.
+- **Results** always have an icon and a word, never only a colour. The pairs below come from Tailwind's palette and were measured. All are above the 4.5:1 that WCAG AA asks for.
+
+| Result | Text on background | Contrast |
+|---|---|---|
+| Matched | `green-800` on `green-100` | 6.5 |
+| Amount differs | `amber-900` on `amber-100` | 8.2 |
+| Possible duplicate | `purple-800` on `purple-100` | 7.5 |
+| Not reported by supplier | `blue-800` on `blue-100` | 7.2 |
+| Unclear | `slate-800` on `slate-200` | 11.9 |
+| Approved | `teal-800` on `teal-100` | 6.7 |
+
+- **Every screen has four states:** loading, empty with a next step, error with a retry, and data. An expired session leads to the sign-in screen and back.
+- **Keyboard:** everything is reachable with Tab in reading order, focus is visible, Escape closes a dialog, and focus returns to the button that opened it.
+- **Reload and bookmarks:** every screen has its own address. The server answers an address that is neither a file nor below `/api` with the page itself, and the page then opens the right screen. An unknown address below `/api` never gets the page.
+- **Width:** designed for a laptop. On a phone, Sign in and Month work fully and wide tables scroll sideways, because a visitor may open the link from a phone.
+- **Demo mode (R19)** adds three things: a button for each role on the sign-in screen, the sample files next to the file field in both upload dialogs, and **Reset the demo** on every page after signing in. The reset asks once and says that everybody's uploads go. Then it opens the Month screen of the newest month.
+- **Honesty line:** every screen shows the sentence from R20. The upload screen adds: "Upload made-up data only. Other visitors can see what you upload."
+
+## What changed in draft 2
+
+| Change | Why |
 |---|---|
-| XML that makes the server reveal its own files (XXE) or run out of memory | DTDs and external entities are switched off. In a test, Java's default settings revealed a local file, and these settings rejected it |
-| A small zip that unpacks to a huge size | The limits above, counted while reading |
-| File names in a zip that point outside it | Names are only displayed, never used to save a file |
-| Someone using the wrong role | The server checks the role on every request. Hiding a button is not protection |
-| Another website sending requests as the user (CSRF) | Spring Security's protection for single-page apps, and a same-site cookie |
-| Stolen passwords or sessions | Passwords are stored as BCrypt hashes. The session cookie is `HttpOnly` and `Secure` |
-| Formulas hidden in the supplier list CSV | Cells starting with `=`, `+`, `-` or `@` are written as text |
-| Secrets in the repository | The database password and accounts come from environment settings |
-
-The two demo accounts are public on purpose, and only reach made-up data. Version 1 does not limit sign-in attempts.
-
-## Tests
-
-| What is tested | How | Covers |
-|---|---|---|
-| The matching rules | JUnit: the worked examples, then every line of every rule | R6, R7, R8 |
-| What must always be true | Many made-up months: one result each, no invoice used twice, same answer in any order, approving changes nothing else | R9 |
-| Accuracy | Made-up months with known answers. The build fails if a target is missed | Q1, Q2 |
-| Reading files | Good, broken, unsafe, oversized and repeated files | R1, R3, R4 |
-| API and database | Testcontainers with PostgreSQL 18 | R2, R5, R7, R10, R11, R12, R16, R17, R18 |
-| Approving at the same time | Two approvers at once, a double click, an import during an approval, and a failure halfway | R13, R14, R15 |
-| The whole demo in a browser | Playwright, including keyboard use and the made-up data notice | R11, R19, R20, Q5 |
-| Speed | A timed run with 5,000 files | Q3 |
-
-GitHub Actions runs all of them on every push (Q4), except the timed run, which is done by hand.
-
-The approval SQL and the database rules passed 32 checks on PostgreSQL 18 and 19 while this was being written. Those checks sent one request at a time, so the tests with two people at once still matter most.
-
-## Running and deploying
-
-- **On the PC:** Docker runs PostgreSQL, Maven runs the backend, and Vite serves the screens and passes `/api` calls to the backend.
-- **On a push to `main`:** GitHub Actions runs the tests, builds one Docker image and deploys it.
-- **Online:** one copy of the app on Azure Container Apps, with the database on Neon. Both sleep when nobody uses them, which keeps them free. The first visit after a quiet time will be slow, and visitors have to sign in again.
-- **Time limit:** Container Apps stops a request after [240 seconds](https://learn.microsoft.com/en-us/azure/container-apps/ingress-overview), far above the 15-second target for an import.
-- **Reset:** empties the data and loads the samples again, but never sets the run number back. Otherwise an old browser tab could approve new records.
-
-## Decisions
-
-| Decision | Why | What it costs |
-|---|---|---|
-| One application, not microservices | One person builds it, and each import or approval fits in one database transaction | It can only grow as one piece |
-| One lock for all imports and approvals | Easy to explain and hard to get wrong | They wait for each other, which is fine for one company |
-| Match everything again after each import | Late documents need no special handling, and matching takes a fraction of a second | Some work is repeated |
-| Fixed rules, not AI or a score | Every result has a reason a person can check | Some true matches are left to a person |
-| Corrections come from the company's file | The books stay the only source | No quick fix inside the app |
-| Session cookie, not a token (JWT) | One application, and signing out works at once | Sessions end when the app sleeps |
-| Plain SQL for approvals, Hibernate for the rest | Two statements handle 5,000 records | Two ways of reading data to learn |
-| One shared public demo | Simple | Visitors see each other's uploads until someone resets it |
-
-## Still open
-
-1. Azure for Students may allow only some regions, according to [reports in Microsoft's forum](https://learn.microsoft.com/en-us/answers/questions/5826596/my-subscription-is-restricted-to-certain-regions-i). Check it before anything depends on Azure.
-2. Deploying from GitHub needs an app registration in the university's Microsoft directory, which students may not be allowed to create. If so, deploy from the PC instead.
-3. How slow the first visit is after a quiet time. Measure it on the first deployment.
+| The rule that the author writes `matching` by hand is gone | The brief lifts it, and asks for explanations, reviews and tests instead |
+| An invoice with nothing left never matches. Ties are settled by invoice number. A group of zeros becomes `0` | 542,672 random cases found 18,451 where draft 1 matched a fully credited invoice, and 7 where the answer depended on order. The corrected rules had neither in 543,327 cases |
+| `Difference` says net, VAT or both | R6 and R10 |
+| A list of possible invoices has at most 20 entries, and the matcher says which invoices are not in the records | A test with one supplier and one amount for 1,000 records and 1,000 invoices wrote a million rows |
+| The approver sees and confirms the supplier's amounts, the VAT to claim | Draft 1 showed one total and saved another. They could differ by a rupee for each record |
+| An upload that changes nothing starts no run | It would have cleared the approver's selection for no reason |
+| How the demo is reset, step by step | Draft 1 only named the button |
+| New package `runs`, and a table of which package may use which | Imports and matching can be built by two agents at once |
+| CSV: BOM, encoding, open quotes, row limit, repeated and foreign references, amount size | Draft 1 did not say what happens |
+| XML: namespace, currency on amounts, total check, contradicting files, direct children only | Draft 1 did not say what happens. `ID` appears several times in a UBL file |
+| Database: roles, matched pairs, supplier documents and approved records are now protected by constraints | Tests on PostgreSQL 18 showed that draft 1 let a preparer be saved as the approver, and let supplier invoices be overwritten |
+| New tables `record_change` and `review_note` | R21 and R22 |
+| New screen for what is not in the records, and places for the reset button and the sample files | R5, R7 and R19 |
+| What happens when the application starts | Draft 1 did not say where the company and the first accounts come from |
+| Approving: isolation level, lock timeout, repeated ids, key tied to the user | Tests with two sessions at once, which draft 1 had not run |
+| API: `info`, `notes`, `record-history`, `suppliers`, `waiting-credit-notes`, `imports/{id}/problems`, `samples`, search and filters. Money as text | R5, R10, R11, R19, R21, R22 |
+| ESLint replaced by Oxlint, springdoc 3.3.0 by 3.3.1 | typescript-eslint and TypeScript 7 cannot be installed together |
+| Trial numbers moved out | The scripts behind them are not in the repository |
+| Security, tests, delivery and decisions have their own documents | They grew, and different agents need them |

@@ -1,0 +1,143 @@
+# VatMatch: security
+
+Draft 2, 24 December 2026. This is the threat model and the security design. Every threat marked **High** needs an automatic test that fails when its protection is taken away (Q7). The test names below are the ones to write.
+
+VatMatch handles made-up data, but it is built as if the data were real. The most valuable things in it are:
+
+1. **The approvals.** A wrong or forged approval would claim the wrong tax.
+2. **The history.** It has to stay true, or nobody can explain a claim.
+3. **The server.** It opens files from strangers, on a public address.
+
+## Where untrusted data enters
+
+```mermaid
+flowchart TB
+    F[CSV, XML or zip<br/>written by a stranger] --> B[Browser<br/>anyone on the internet]
+    B -- "HTTPS, session cookie" --> S
+    subgraph T [Trusted]
+        S[VatMatch server] -- "TLS, password from<br/>the environment" --> D[(PostgreSQL)]
+    end
+    S -- "CSV download" --> E[A person's<br/>spreadsheet program]
+```
+
+Everything that crosses into the trusted box is checked there, again, whatever the screens already checked. What leaves in the CSV download is made harmless too, because it is opened by another program.
+
+## Threats
+
+| No. | Threat | Level | Protection | Test |
+|---|---|---|---|---|
+| T1 | XML that makes the server show its own files or call other addresses (XXE) | High | Any file with a DOCTYPE is refused, and external access is off ([settings](#reading-xml-safely)) | `XmlAttackTest` |
+| T2 | XML that loads a DTD or schema from elsewhere | High | The same settings. VatMatch never loads a schema named in a file | `XmlAttackTest`, with a local web server that must receive no request |
+| T3 | Entity bombs that fill the memory | High | The DOCTYPE is refused before anything expands | `XmlAttackTest` |
+| T4 | Very deep or very large XML | High | 1 MB for each file, at most 100 levels | `XmlAttackTest` |
+| T5 | Broken XML, missing or repeated fields | Medium | Each field exactly once at its path. One bad file does not stop the others | `SupplierDocumentReaderTest` |
+| T6 | A small zip that unpacks to a huge size, or a zip in a zip | High | 5,000 files, 1 MB each and 100 MB in total, counted while reading. An inner zip is not opened | `ZipAttackTest` |
+| T7 | File names in a zip that point outside it | High | Names are only displayed. Nothing is ever written under an uploaded name | `ZipAttackTest`, with `../`, `/` and `C:\` names |
+| T8 | Very large uploads, or many at once | Medium | 20 MB for each upload. At most two uploads are read at the same time, and a third gets 503 | `UploadLimitIT` |
+| T9 | Spreadsheet formulas hidden in the supplier list | High | A cell that starts with `=`, `+`, `-`, `@`, a tab or a line break gets a `'` in front, and every cell is quoted | `SupplierListCsvTest` |
+| T10 | SQL hidden in a search, filter or sort | High | Values are always parameters. Sorting picks from a fixed list and never puts text from the request into SQL | `RecordSearchIT` |
+| T11 | Script hidden in a supplier name, file name or note (XSS) | High | React shows text as text, `dangerouslySetInnerHTML` is banned by the linter, and the page only runs its own scripts (CSP) | `xss.spec.ts` |
+| T12 | A preparer who approves, or an approver who uploads | High | The server checks the role on every request, and the database refuses the wrong role | `RoleMatrixIT`, `DatabaseRulesIT` |
+| T13 | A new endpoint that somebody forgot to protect | High | Everything is refused unless a rule allows it. The test lists every endpoint and fails if one is missing from the table below | `RoleMatrixIT` |
+| T14 | Another website that sends requests as the user (CSRF) | High | Spring Security's protection for single-page apps (`csrf.spa()`), and a `SameSite=Lax` cookie | `CsrfIT` |
+| T15 | A stolen or planted session | Medium | The cookie is `HttpOnly`, `Secure` and `SameSite=Lax`. The session id changes at sign-in and ends after 30 minutes without use | `SignInIT` |
+| T16 | Approving twice, approving old information, or approving during an import | High | One lock, the run number, the idempotency key and unique constraints ([design](design.md#approving-step-by-step-r13-to-r16)) | `ApprovalConcurrencyIT` |
+| T17 | Changing the history, a supplier's invoice, or an approved record | High | Triggers and foreign keys refuse it, whatever the code does | `DatabaseRulesIT` |
+| T18 | Error messages that show SQL, paths or stack traces | Medium | One error format with a code and a plain sentence. Details only go to the log | `ErrorFormatIT` |
+| T19 | Secrets in the repository, the image or the logs | High | Secrets come from the environment. A secret scan runs on every push. The log never has passwords, TINs, amounts or file contents | `gitleaks` in CI, `LogContentIT` |
+| T20 | A dependency or GitHub Action with a known hole, or one that was taken over | Medium | Lock files, Dependabot alerts, a scan on every push, and actions pinned to an exact commit | The scan in CI |
+| T21 | Visitors who fill the public demo or upload real data | Medium | At most 50,000 records and 50,000 supplier documents, at most 20 saved suggestions for each record, a reset button, a warning next to the upload button, and a fresh start when the application wakes up more than 20 hours after the last reset | `DemoLimitIT` |
+| T22 | The page shown inside another site, or a file read as the wrong type | Low | `frame-ancestors 'none'`, `nosniff` and a strict `Referrer-Policy` | `SecurityHeadersIT` |
+
+## Reading XML safely
+
+These settings were tried on Java 21 with the attacks in T1 to T4. With Java's defaults, a file revealed a local file, and a DOCTYPE made the server call another address. With these settings both are refused, no request leaves the server, and it makes no difference whether the file is UTF-8 or UTF-16. The two samples are accepted.
+
+```java
+var factory = DocumentBuilderFactory.newInstance();
+factory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
+factory.setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true);
+factory.setAttribute(XMLConstants.ACCESS_EXTERNAL_DTD, "");
+factory.setAttribute(XMLConstants.ACCESS_EXTERNAL_SCHEMA, "");
+factory.setAttribute("jdk.xml.maxElementDepth", "100");
+factory.setXIncludeAware(false);
+factory.setExpandEntityReferences(false);
+factory.setNamespaceAware(true);
+```
+
+- There is one class that creates parsers, and a test that fails if any other class does.
+- Without the depth limit, a 980 KB file with 140,000 nested elements was accepted. That is why it is there.
+- Switching DTDs off in Java's other parser (StAX) is not the same. It reads a file with a DOCTYPE without complaint.
+
+The order of checks is: size of the upload, zip or XML by its first bytes, count and size while unpacking, parser settings, the contract in [design.md](design.md#supplier-documents-r3-r4-r5), then the database. Each file is dropped after its fields are read.
+
+## Who may do what
+
+This table is the source for `RoleMatrixIT`. The test calls every endpoint as each kind of user. It asks Spring for the endpoints of all classes below `lk.vatmatch` and fails if one is missing here, which is why every one is named. Endpoints that come from libraries are in the first line, or refused by the last one.
+
+| Endpoint | Nobody signed in | Preparer | Approver |
+|---|---|---|---|
+| `GET /api/info`, `POST /api/login`, the screens, `/actuator/health/**`, `/v3/api-docs/**`, `/v3/api-docs.yaml`, `/swagger-ui.html`, `/swagger-ui/**` | Yes | Yes | Yes |
+| `POST /api/logout`, `GET /api/me`, `GET /api/history`, `GET /api/record-history` | 401 | Yes | Yes |
+| `GET /api/months`, and below `/api/months/{month}`: `GET overview`, `suppliers`, `records`, `supplier-list`, `supplier-list.csv` | 401 | Yes | Yes |
+| `GET /api/records/{id}`, `GET /api/imports`, `GET /api/imports/{id}/problems` | 401 | Yes | Yes |
+| `GET /api/unrecorded-invoices`, `GET /api/waiting-credit-notes`, `GET /api/approvals/changed-later` | 401 | Yes | Yes |
+| `GET /api/months/{month}/record-ids`, `POST /api/approvals` | 401 | 403 | Yes |
+| `POST /api/months/{month}/purchases`, `POST /api/supplier-documents`, `POST /api/records/{id}/notes` | 401 | Yes | 403 |
+| `GET /api/demo/samples`, `GET /api/demo/samples/{name}`, `POST /api/demo/reset` | 401 | Yes, or 404 without demo mode | Yes, or 404 without demo mode |
+| Anything else below `/api` or `/actuator` | 401 | 403 | 403 |
+
+- A refused approval or upload because of the role is written to the history, with the user's name. A missing CSRF token is refused with its own code and is not written there, because it says nothing about the person.
+- Passwords are stored as BCrypt hashes. A wrong name and a wrong password get the same answer.
+- The API description is public on purpose, because it is part of the portfolio. It shows nothing that is not in this repository.
+
+Every page is sent with these headers. The styles exception is not needed, because Tailwind writes a normal style sheet.
+
+```text
+Content-Security-Policy: default-src 'self'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'
+X-Content-Type-Options: nosniff
+Referrer-Policy: same-origin
+Strict-Transport-Security: max-age=31536000
+```
+
+Swagger's page may need a looser policy of its own. If so, it applies to `/swagger-ui/**` only.
+
+## Secrets
+
+| Secret | Where it lives | Who can see it |
+|---|---|---|
+| Database password for staging and production | Container Apps secret, set once by Gayashan | Gayashan |
+| Hash of each account's password | Container Apps secret or environment setting | Gayashan. The demo passwords are public on purpose |
+| Azure sign-in for GitHub Actions | None. GitHub proves who it is with a short-lived token (OIDC) | Nobody |
+| Local database password | None. `compose.yaml` has a made-up one, and that database only answers on the PC it runs on | Everybody, on purpose |
+
+VatMatch needs no `.env` file. If somebody makes one, Git ignores it and agents may not open it. They also never print environment settings, and never put a secret in a command line. If a secret is ever committed, it is replaced first and removed from history second, because it has to be treated as known.
+
+## What is a standard, what is a rule, and what is our choice
+
+| Statement | Kind |
+|---|---|
+| Supplier documents are UBL 2.1, and the samples pass its official schema | Standard (OASIS UBL 2.1). Checked |
+| Errors use RFC 9457, and CSV quoting follows RFC 4180 | Standard |
+| Text contrast is at least 4.5:1 | Standard (WCAG 2.2, level AA). Checked for the result colours. No full audit is claimed |
+| A buyer reviews and approves a supplier's record before claiming the VAT, one by one or 5,000 at once | Regulation, from the IRD notice of 4 May 2026 |
+| Invoice numbers like `26OCT_COL_00125` and nine-digit TINs | Regulation, from the prescribed VAT invoice format of October 2026. The samples only imitate its look |
+| Rs 1.00 tolerance, the matching rounds, the reason codes, LKR only, the two roles, and the file limits | VatMatch's own choices |
+| The XML and CSV contracts | VatMatch's own choices. No public description of the IRD's format was found |
+
+VatMatch is not certified, not legally reviewed and not connected to a tax system. No document, page, commit or CV line may suggest otherwise.
+
+## Risks that are accepted for now
+
+| Risk | Why it is acceptable |
+|---|---|
+| Sign-in attempts are not limited | The demo passwords are public anyway, and the accounts only reach made-up data. A real company would need limits and two-step sign-in |
+| Any visitor can reset the demo while someone else uses it | It is a shared demo. The screen says so, and the history shows the reset |
+| The application's database user could empty the history with `TRUNCATE` | The demo reset needs it. A real system would use a second user for that |
+| Staging has the same public accounts | It has the same made-up data |
+
+## When something is found
+
+1. Anything High stops the release. It gets a failing test first, then the fix.
+2. Medium is fixed before gate G5, or written into the table above with a reason that Gayashan accepts.
+3. A security finding is never closed because an agent says it is fixed. It is closed when the test that failed passes, on the commit that will be released.

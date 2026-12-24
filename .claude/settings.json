@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "attribution": { "commit": "", "pr": "", "sessionUrl": false },
+  "env": {
+    "CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS": "3",
+    "CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH": "1",
+    "CLAUDE_CODE_USE_POWERSHELL_TOOL": "0"
+  },
+  "worktree": { "baseRef": "fresh" },
+  "permissions": {
+    "allow": [
+      "Bash(git status *)", "Bash(git diff *)", "Bash(git log *)", "Bash(git show *)", "Bash(git fetch *)", "Bash(git add *)", "Bash(git commit *)",
+      "Bash(git switch *)", "Bash(git restore *)", "Bash(git merge origin/main *)", "Bash(git worktree list *)", "Bash(git branch --list *)", "Bash(git rev-parse *)",
+      "Bash(git push -u origin HEAD)", "Bash(git push)",
+      "Bash(node scripts/task.mjs *)", "Bash(node scripts/check-docs.mjs *)", "Bash(node scripts/check-git.mjs *)", "Bash(node scripts/check-tests.mjs *)",
+      "Bash(node scripts/preflight.mjs *)", "Bash(node --test *)",
+      "Bash(./mvnw *)", "Bash(mvnw.cmd *)", "Bash(npm ci *)", "Bash(npm run *)", "Bash(npm test *)",
+      "Bash(docker compose up *)", "Bash(docker compose ps *)", "Bash(docker compose logs *)", "Bash(docker compose stop *)", "Bash(docker build *)", "Bash(docker ps *)",
+      "Bash(gh pr view *)", "Bash(gh pr list *)", "Bash(gh pr checks *)", "Bash(gh run list *)", "Bash(gh run view *)", "Bash(gh run watch *)",
+      "WebSearch", "WebFetch"
+    ],
+    "ask": ["Bash(az login *)", "Bash(npm install *)", "Bash(npm publish *)"],
+    "deny": ["Read(./.env)", "Read(./**/.env)", "Edit(./.env)", "Edit(./**/.env)"]
+  },
+  "hooks": {
+    "SessionStart": [
+      { "hooks": [{ "type": "command", "command": "node", "args": ["${CLAUDE_PROJECT_DIR}/.claude/hooks/session-start.mjs"], "timeout": 30 }] }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Bash|PowerShell",
+        "hooks": [{ "type": "command", "command": "node", "args": ["${CLAUDE_PROJECT_DIR}/.claude/hooks/guard-command.mjs"], "timeout": 10, "onFailure": "block" }]
+      },
+      {
+        "matcher": "Edit|Write|NotebookEdit",
+        "hooks": [{ "type": "command", "command": "node", "args": ["${CLAUDE_PROJECT_DIR}/.claude/hooks/guard-files.mjs"], "timeout": 10, "onFailure": "block" }]
+      }
+    ]
+  }
+}

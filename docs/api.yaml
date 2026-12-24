@@ -1,0 +1,1174 @@
+openapi: 3.1.0
+info:
+  title: VatMatch API
+  version: 1.0.0-draft2
+  description: |
+    The contract between the screens and the server. Requirement numbers such as R14 are in requirements.md.
+    Everything is made-up data. No tax system is connected.
+
+    Sign-in uses a session cookie. Every request that changes something must repeat the value of the
+    `XSRF-TOKEN` cookie in the `X-XSRF-TOKEN` header, or the answer is 403 with the code CSRF_TOKEN_MISSING.
+
+    A path, query or body value that does not fit its schema is answered with 400 and the code INVALID_REQUEST,
+    also where an endpoint does not list that answer. Any request can also be answered with 500 and the code
+    UNEXPECTED_ERROR. The body never says more than that.
+servers:
+  - url: /
+security:
+  - session: []
+tags:
+  - name: Access
+  - name: Months
+  - name: Imports
+  - name: Records
+  - name: Suppliers
+  - name: Approvals
+  - name: History
+  - name: Demo
+
+paths:
+  /api/info:
+    get:
+      tags: [Access]
+      operationId: getInfo
+      summary: Version, and the demo accounts when demo mode is on (R19)
+      security: []
+      responses:
+        '200':
+          description: About this copy of the application
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Info' }
+
+  /api/login:
+    post:
+      tags: [Access]
+      operationId: login
+      summary: Sign in (R17)
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Login' }
+      responses:
+        '200':
+          description: Signed in
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+        '401': { $ref: '#/components/responses/NotSignedIn' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /api/logout:
+    post:
+      tags: [Access]
+      operationId: logout
+      summary: Sign out (R17)
+      responses:
+        '204': { description: Signed out }
+        '401': { $ref: '#/components/responses/NotSignedIn' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /api/me:
+    get:
+      tags: [Access]
+      operationId: getMe
+      summary: Who is signed in (R17)
+      responses:
+        '200':
+          description: The signed-in user
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+        '401': { $ref: '#/components/responses/NotSignedIn' }
+
+  /api/months:
+    get:
+      tags: [Months]
+      operationId: listMonths
+      summary: The months that have records, newest first
+      responses:
+        '200':
+          description: Months
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/MonthSummary' }
+        '401': { $ref: '#/components/responses/NotSignedIn' }
+
+  /api/months/{month}/overview:
+    parameters:
+      - $ref: '#/components/parameters/Month'
+    get:
+      tags: [Months]
+      operationId: getOverview
+      summary: Everything on the Month screen (R10)
+      responses:
+        '200':
+          description: The month at one run
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Overview' }
+        '401': { $ref: '#/components/responses/NotSignedIn' }
+
+  /api/months/{month}/suppliers:
+    parameters:
+      - $ref: '#/components/parameters/Month'
+    get:
+      tags: [Months]
+      operationId: listSuppliers
+      summary: The suppliers with records in this month, by name, for the filter (R11)
+      responses:
+        '200':
+          description: Suppliers
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/SupplierSummary' }
+        '401': { $ref: '#/components/responses/NotSignedIn' }
+
+  /api/months/{month}/purchases:
+    parameters:
+      - $ref: '#/components/parameters/Month'
+    post:
+      tags: [Imports]
+      operationId: importPurchases
+      summary: Upload a month's purchase records as CSV. Preparer only (R1, R2)
+      parameters:
+        - name: confirmedRemovals
+          in: query
+          description: How many records the preparer agreed to remove. Must equal the number the server found.
+          schema: { type: integer, minimum: 0 }
+      requestBody: { $ref: '#/components/requestBodies/Upload' }
+      responses:
+        '201':
+          description: Saved. Rows can still have been rejected one by one
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Import' }
+        '400': { $ref: '#/components/responses/FileRefused' }
+        '401': { $ref: '#/components/responses/NotSignedIn' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409':
+          description: Nothing was saved. The file would remove records and the number was not confirmed
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/RemovalsProblem' }
+        '413': { $ref: '#/components/responses/TooLarge' }
+        '503': { $ref: '#/components/responses/Busy' }
+
+  /api/supplier-documents:
+    post:
+      tags: [Imports]
+      operationId: importSupplierDocuments
+      summary: Upload supplier invoices and credit notes, as one XML file or a zip. Preparer only (R3 to R5)
+      requestBody: { $ref: '#/components/requestBodies/Upload' }
+      responses:
+        '201':
+          description: Saved. Files can still have been rejected one by one
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Import' }
+        '400': { $ref: '#/components/responses/FileRefused' }
+        '401': { $ref: '#/components/responses/NotSignedIn' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '413': { $ref: '#/components/responses/TooLarge' }
+        '503': { $ref: '#/components/responses/Busy' }
+
+  /api/imports:
+    get:
+      tags: [Imports]
+      operationId: listImports
+      summary: Past uploads, newest first
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Size'
+      responses:
+        '200':
+          description: One page of uploads
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ImportPage' }
+        '401': { $ref: '#/components/responses/NotSignedIn' }
+
+  /api/imports/{id}/problems:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      tags: [Imports]
+      operationId: listImportProblems
+      summary: The rows or files one upload rejected, with the reasons (R1, R4)
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Size'
+      responses:
+        '200':
+          description: One page of rejected rows or files
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ImportProblemPage' }
+        '401': { $ref: '#/components/responses/NotSignedIn' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /api/months/{month}/records:
+    parameters:
+      - $ref: '#/components/parameters/Month'
+    get:
+      tags: [Records]
+      operationId: listRecords
+      summary: One page of records, filtered, searched and sorted (R11)
+      parameters:
+        - name: result
+          in: query
+          description: Can be given several times. All mismatches are the four results other than MATCHED
+          schema:
+            type: array
+            items: { $ref: '#/components/schemas/Result' }
+        - name: difference
+          in: query
+          description: Only with result AMOUNT_DIFFERS
+          schema: { $ref: '#/components/schemas/Difference' }
+        - name: approved
+          in: query
+          schema: { type: boolean }
+        - $ref: '#/components/parameters/Supplier'
+        - $ref: '#/components/parameters/Search'
+        - name: sort
+          in: query
+          description: A minus sign means largest or latest first. Ties are settled by record reference
+          schema:
+            type: string
+            enum: [recordRef, -recordRef, vat, -vat, invoiceDate, -invoiceDate]
+            default: -vat
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Size'
+      responses:
+        '200':
+          description: One page of records
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RecordPage' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/NotSignedIn' }
+
+  /api/months/{month}/record-ids:
+    parameters:
+      - $ref: '#/components/parameters/Month'
+    get:
+      tags: [Records]
+      operationId: listApprovableIds
+      summary: Ids of matched records waiting for approval, for Select all. Approver only
+      description: At most 5,000, largest VAT to claim first. `total` says how many there really are.
+      parameters:
+        - $ref: '#/components/parameters/Supplier'
+        - $ref: '#/components/parameters/Search'
+      responses:
+        '200':
+          description: The ids at one run
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ApprovableIds' }
+        '401': { $ref: '#/components/responses/NotSignedIn' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /api/records/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      tags: [Records]
+      operationId: getRecord
+      summary: Both sides of one record, the reason, notes and earlier versions (R11, R21, R22)
+      responses:
+        '200':
+          description: The record
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RecordDetail' }
+        '401': { $ref: '#/components/responses/NotSignedIn' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /api/records/{id}/notes:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      tags: [Records]
+      operationId: addNote
+      summary: Write down what was decided about a mismatch. Preparer only (R21)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/NewNote' }
+      responses:
+        '201':
+          description: Saved
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Note' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/NotSignedIn' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: The record is Matched, so there is nothing to decide (code NOT_A_MISMATCH)
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+
+  /api/record-history:
+    get:
+      tags: [Records]
+      operationId: getRecordHistory
+      summary: Notes and earlier versions of a record by its reference, also after it was removed (R22)
+      parameters:
+        - name: recordRef
+          in: query
+          required: true
+          description: The whole reference, exactly as in the file
+          schema: { type: string, minLength: 1, maxLength: 40 }
+      responses:
+        '200':
+          description: Everything that is known about the reference
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RecordHistory' }
+        '401': { $ref: '#/components/responses/NotSignedIn' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /api/unrecorded-invoices:
+    get:
+      tags: [Suppliers]
+      operationId: listUnrecordedInvoices
+      summary: Supplier invoices that fit none of the records, for all months (R7)
+      parameters:
+        - $ref: '#/components/parameters/Supplier'
+        - $ref: '#/components/parameters/Search'
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Size'
+      responses:
+        '200':
+          description: One page of invoices
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InvoicePage' }
+        '401': { $ref: '#/components/responses/NotSignedIn' }
+
+  /api/waiting-credit-notes:
+    get:
+      tags: [Suppliers]
+      operationId: listWaitingCreditNotes
+      summary: Credit notes whose invoice has not arrived (R5)
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Size'
+      responses:
+        '200':
+          description: One page of credit notes
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CreditNotePage' }
+        '401': { $ref: '#/components/responses/NotSignedIn' }
+
+  /api/months/{month}/supplier-list:
+    parameters:
+      - $ref: '#/components/parameters/Month'
+    get:
+      tags: [Suppliers]
+      operationId: getSupplierList
+      summary: What each supplier needs to check (R12)
+      description: Without CREDIT_NOTE_NOT_DEDUCTED, because there the supplier has nothing to check.
+      parameters:
+        - $ref: '#/components/parameters/Supplier'
+      responses:
+        '200':
+          description: One entry for each supplier that has something to check
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/SupplierToAsk' }
+        '401': { $ref: '#/components/responses/NotSignedIn' }
+
+  /api/months/{month}/supplier-list.csv:
+    parameters:
+      - $ref: '#/components/parameters/Month'
+    get:
+      tags: [Suppliers]
+      operationId: downloadSupplierList
+      summary: The same list as a CSV download, with spreadsheet formulas made harmless (R12)
+      parameters:
+        - $ref: '#/components/parameters/Supplier'
+      responses:
+        '200':
+          description: The file
+          content:
+            text/csv:
+              schema: { type: string }
+        '401': { $ref: '#/components/responses/NotSignedIn' }
+
+  /api/approvals:
+    post:
+      tags: [Approvals]
+      operationId: approve
+      summary: Approve matched records, all or none. Approver only (R13 to R15)
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          description: Made once for each decision to approve. A retry sends the same key
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ApprovalRequest' }
+      responses:
+        '201':
+          description: Approved
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Approval' }
+        '200':
+          description: Already approved with the same key. The body is the first answer
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Approval' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/NotSignedIn' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409':
+          description: Nothing was approved, because something changed (code RECORDS_CHANGED)
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/ApprovalProblem' }
+        '422':
+          description: The key was already used for a different request (code KEY_REUSED)
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '503': { $ref: '#/components/responses/Busy' }
+
+  /api/approvals/changed-later:
+    get:
+      tags: [Approvals]
+      operationId: listChangedLater
+      summary: Approved records whose invoice changed afterwards (R16)
+      parameters:
+        - name: month
+          in: query
+          description: Only records claimed in this month
+          schema: { type: string, pattern: '^20\d{2}-(0[1-9]|1[0-2])$' }
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Size'
+      responses:
+        '200':
+          description: One page of approved records that need an adjustment
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ChangedLaterPage' }
+        '401': { $ref: '#/components/responses/NotSignedIn' }
+
+  /api/history:
+    get:
+      tags: [History]
+      operationId: listHistory
+      summary: Who did what and when, newest first (R18)
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Size'
+      responses:
+        '200':
+          description: One page of events
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HistoryPage' }
+        '401': { $ref: '#/components/responses/NotSignedIn' }
+
+  /api/demo/samples:
+    get:
+      tags: [Demo]
+      operationId: listSamples
+      summary: Sample files a visitor can download (R19). 404 when demo mode is off
+      responses:
+        '200':
+          description: The files
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Sample' }
+        '401': { $ref: '#/components/responses/NotSignedIn' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /api/demo/samples/{name}:
+    parameters:
+      - name: name
+        in: path
+        required: true
+        description: One of the names from the list. Anything else is 404, and it is never used as a path
+        schema: { type: string }
+    get:
+      tags: [Demo]
+      operationId: downloadSample
+      summary: Download one sample file
+      responses:
+        '200':
+          description: The file
+          content:
+            application/octet-stream:
+              schema: { type: string, format: binary }
+        '401': { $ref: '#/components/responses/NotSignedIn' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /api/demo/reset:
+    post:
+      tags: [Demo]
+      operationId: resetDemo
+      summary: Empty the data and load the samples again (R19). 404 when demo mode is off
+      responses:
+        '204': { description: Reset }
+        '401': { $ref: '#/components/responses/NotSignedIn' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/Busy' }
+
+components:
+  securitySchemes:
+    session:
+      type: apiKey
+      in: cookie
+      name: JSESSIONID
+
+  parameters:
+    Month:
+      name: month
+      in: path
+      required: true
+      schema: { type: string, pattern: '^20\d{2}-(0[1-9]|1[0-2])$', examples: ['2026-10'] }
+    Id:
+      name: id
+      in: path
+      required: true
+      schema: { type: integer, format: int64, minimum: 1 }
+    Page:
+      name: page
+      in: query
+      description: The first page is 0
+      schema: { type: integer, minimum: 0, default: 0 }
+    Size:
+      name: size
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 200, default: 50 }
+    Supplier:
+      name: supplier
+      in: query
+      description: The supplier's TIN
+      schema: { $ref: '#/components/schemas/Tin' }
+    Search:
+      name: search
+      in: query
+      description: Part of a record reference or invoice number. Capitals do not matter
+      schema: { type: string, maxLength: 40 }
+
+  requestBodies:
+    Upload:
+      required: true
+      content:
+        multipart/form-data:
+          schema:
+            type: object
+            required: [file]
+            properties:
+              file: { type: string, format: binary, description: At most 20 MB }
+
+  responses:
+    BadRequest:
+      description: The request is not valid (code INVALID_REQUEST)
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    FileRefused:
+      description: The whole file was refused and nothing was saved (code FILE_REFUSED)
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    NotSignedIn:
+      description: Not signed in, the session ended, or wrong username or password (code NOT_SIGNED_IN)
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    Forbidden:
+      description: This role may not do this (code WRONG_ROLE), or the CSRF header is missing (code CSRF_TOKEN_MISSING)
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    NotFound:
+      description: There is nothing here (code NOT_FOUND)
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    TooLarge:
+      description: The upload is larger than 20 MB (code TOO_LARGE)
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    Busy:
+      description: Another import, approval or reset is still running (code BUSY)
+      headers:
+        Retry-After:
+          description: Seconds to wait
+          schema: { type: integer }
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+
+  schemas:
+    Tin: { type: string, pattern: '^\d{9}$', examples: ['999100001'] }
+    Money:
+      type: string
+      pattern: '^-?\d{1,18}\.\d{2}$'
+      description: Rupees as text with two decimals. Turn it into whole cents before adding
+      examples: ['1800.00']
+    Role: { type: string, enum: [PREPARER, APPROVER] }
+    Result: { type: string, enum: [MATCHED, AMOUNT_DIFFERS, POSSIBLE_DUPLICATE, NOT_REPORTED, UNCLEAR] }
+    Reason:
+      type: string
+      enum:
+        - SAME_NUMBER
+        - SHORT_NUMBER
+        - MISTYPED_NUMBER
+        - AMOUNTS_DIFFER
+        - CREDIT_NOTE_NOT_DEDUCTED
+        - INVOICE_ALREADY_USED
+        - SEVERAL_INVOICES_FIT
+        - SEVERAL_RECORDS_FIT
+        - NUMBER_AND_AMOUNT_DISAGREE
+        - OTHER_SUPPLIER_FITS
+        - ONLY_AMOUNT_FITS
+        - NOTHING_FOUND
+    Difference: { type: string, enum: [NET, VAT, BOTH] }
+
+    Info:
+      type: object
+      required: [version, commit, demo, demoAccounts]
+      properties:
+        version: { type: string }
+        commit: { type: string, description: The commit this copy was built from }
+        demo: { type: boolean }
+        demoAccounts:
+          type: array
+          description: Empty unless demo mode is on. These passwords are public on purpose
+          items: { $ref: '#/components/schemas/DemoAccount' }
+    DemoAccount:
+      type: object
+      required: [username, password, displayName, role]
+      properties:
+        username: { type: string }
+        password: { type: string }
+        displayName: { type: string }
+        role: { $ref: '#/components/schemas/Role' }
+    Login:
+      type: object
+      required: [username, password]
+      properties:
+        username: { type: string, maxLength: 100 }
+        password: { type: string, maxLength: 72 }
+    User:
+      type: object
+      required: [username, displayName, role]
+      properties:
+        username: { type: string }
+        displayName: { type: string }
+        role: { $ref: '#/components/schemas/Role' }
+
+    MonthSummary:
+      type: object
+      required: [month, records]
+      properties:
+        month: { type: string }
+        records: { type: integer }
+    SupplierSummary:
+      type: object
+      required: [supplierTin, supplierName, records]
+      properties:
+        supplierTin: { $ref: '#/components/schemas/Tin' }
+        supplierName: { type: string }
+        records: { type: integer }
+    CountAndVat:
+      type: object
+      required: [records, vat]
+      properties:
+        records: { type: integer }
+        vat: { $ref: '#/components/schemas/Money' }
+    Overview:
+      type: object
+      required: [month, run, waitingForApproval, approved, mismatches, results, amountDiffers,
+                 changedLater, unrecordedInvoices, waitingCreditNotes, latestUploads]
+      properties:
+        month: { type: string }
+        run: { type: integer }
+        waitingForApproval:
+          description: Matched and not approved, with the VAT to claim
+          $ref: '#/components/schemas/CountAndVat'
+        approved:
+          description: Approved records, with the VAT that was saved
+          $ref: '#/components/schemas/CountAndVat'
+        mismatches:
+          description: Every unapproved record that is not Matched, with the company's own VAT
+          $ref: '#/components/schemas/CountAndVat'
+        results:
+          type: array
+          description: Unapproved records for each result, with the company's own VAT. Always all five
+          items:
+            type: object
+            required: [result, records, vat]
+            properties:
+              result: { $ref: '#/components/schemas/Result' }
+              records: { type: integer }
+              vat: { $ref: '#/components/schemas/Money' }
+        amountDiffers:
+          type: object
+          description: How many of the Amount differs records have each kind of difference
+          required: [net, vat, both]
+          properties:
+            net: { type: integer }
+            vat: { type: integer }
+            both: { type: integer }
+        changedLater: { type: integer, description: Approved records of this month that need an adjustment }
+        unrecordedInvoices:
+          type: object
+          description: For all months, because an invoice does not say in which month it is claimed
+          required: [invoices, vat]
+          properties:
+            invoices: { type: integer }
+            vat: { $ref: '#/components/schemas/Money' }
+        waitingCreditNotes: { type: integer, description: For all months }
+        latestUploads:
+          type: array
+          description: The latest purchase upload of this month and the latest supplier upload, if any
+          items: { $ref: '#/components/schemas/Import' }
+
+    Import:
+      type: object
+      required: [id, kind, month, fileName, run, added, changed, removed, repeated, rejected, outsideMonth, importedBy, importedAt]
+      properties:
+        id: { type: integer, format: int64 }
+        kind: { type: string, enum: [PURCHASES, SUPPLIER_DOCUMENTS] }
+        month: { type: [string, 'null'], description: For purchases only }
+        fileName: { type: string }
+        run: { type: integer }
+        added: { type: integer }
+        changed: { type: integer }
+        removed: { type: integer }
+        repeated: { type: integer }
+        rejected: { type: integer }
+        outsideMonth: { type: integer, description: Good rows dated in another month. Many of them may mean the wrong month }
+        importedBy: { type: string }
+        importedAt: { type: string, format: date-time }
+    ImportProblem:
+      type: object
+      required: [place, problem]
+      properties:
+        place: { type: string, examples: ['line 14', 'october/INV-0031.xml'] }
+        problem: { type: string, examples: ['supplier_tin must be 9 digits'] }
+
+    RecordRow:
+      type: object
+      required: [id, recordRef, supplierTin, supplierName, invoiceNumber, invoiceDate, net, vat, vatToClaim, result, reason,
+                 difference, message, matchedNumber, approved, changedInRun, latestDecision]
+      properties:
+        id: { type: integer, format: int64 }
+        recordRef: { type: string }
+        supplierTin: { $ref: '#/components/schemas/Tin' }
+        supplierName: { type: string }
+        invoiceNumber: { type: string }
+        invoiceDate: { type: string, format: date }
+        net: { $ref: '#/components/schemas/Money' }
+        vat: { $ref: '#/components/schemas/Money' }
+        vatToClaim:
+          description: For a Matched record, the supplier's VAT after credit notes. An approval saves this amount
+          anyOf: [{ $ref: '#/components/schemas/Money' }, { type: 'null' }]
+        result: { $ref: '#/components/schemas/Result' }
+        reason: { $ref: '#/components/schemas/Reason' }
+        difference:
+          anyOf: [{ $ref: '#/components/schemas/Difference' }, { type: 'null' }]
+        message: { type: string, description: 'The reason in plain words, written by the server' }
+        matchedNumber: { type: [string, 'null'], description: The supplier's number for the invoice behind the result }
+        approved: { type: boolean }
+        changedInRun: { type: integer }
+        latestDecision:
+          anyOf: [{ $ref: '#/components/schemas/Decision' }, { type: 'null' }]
+    ApprovableIds:
+      type: object
+      required: [run, total, recordIds, vatToClaim]
+      properties:
+        run: { type: integer }
+        total: { type: integer }
+        recordIds:
+          type: array
+          maxItems: 5000
+          items: { type: integer, format: int64 }
+        vatToClaim:
+          description: The total for these ids. The approval answers with the same total
+          $ref: '#/components/schemas/Money'
+    CreditNote:
+      type: object
+      required: [supplierTin, supplierName, number, invoiceNumber, issueDate, net, vat]
+      properties:
+        supplierTin: { $ref: '#/components/schemas/Tin' }
+        supplierName: { type: string }
+        number: { type: string }
+        invoiceNumber: { type: string }
+        issueDate: { type: string, format: date }
+        net: { $ref: '#/components/schemas/Money' }
+        vat: { $ref: '#/components/schemas/Money' }
+    Invoice:
+      type: object
+      required: [id, supplierTin, supplierName, number, issueDate, net, vat, netLeft, vatLeft, creditNotes]
+      properties:
+        id: { type: integer, format: int64 }
+        supplierTin: { $ref: '#/components/schemas/Tin' }
+        supplierName: { type: string }
+        number: { type: string }
+        issueDate: { type: string, format: date }
+        net: { $ref: '#/components/schemas/Money' }
+        vat: { $ref: '#/components/schemas/Money' }
+        netLeft: { $ref: '#/components/schemas/Money' }
+        vatLeft: { $ref: '#/components/schemas/Money' }
+        creditNotes:
+          type: array
+          items: { $ref: '#/components/schemas/CreditNote' }
+    Decision: { type: string, enum: [ASKED_SUPPLIER, FIXING_OUR_BOOKS, NO_ACTION, OTHER] }
+    NewNote:
+      type: object
+      required: [decision]
+      properties:
+        decision: { $ref: '#/components/schemas/Decision' }
+        note: { type: string, minLength: 1, maxLength: 500, description: Needed when the decision is OTHER }
+    Note:
+      type: object
+      required: [decision, note, writtenBy, writtenAt, resultChangedSince]
+      properties:
+        decision: { $ref: '#/components/schemas/Decision' }
+        note: { type: [string, 'null'] }
+        writtenBy: { type: string }
+        writtenAt: { type: string, format: date-time }
+        resultChangedSince: { type: boolean }
+    RecordVersion:
+      type: object
+      description: A record with its result at one moment. It is saved like this in record_change
+      required: [supplierTin, invoiceNumber, invoiceDate, net, vat, result, reason, difference, matchedNumber, netLeft, vatLeft]
+      properties:
+        supplierTin: { $ref: '#/components/schemas/Tin' }
+        invoiceNumber: { type: string }
+        invoiceDate: { type: string, format: date }
+        net: { $ref: '#/components/schemas/Money' }
+        vat: { $ref: '#/components/schemas/Money' }
+        result: { $ref: '#/components/schemas/Result' }
+        reason: { $ref: '#/components/schemas/Reason' }
+        difference:
+          anyOf: [{ $ref: '#/components/schemas/Difference' }, { type: 'null' }]
+        matchedNumber: { type: [string, 'null'] }
+        netLeft:
+          description: What was left on the invoice behind the result, after credit notes
+          anyOf: [{ $ref: '#/components/schemas/Money' }, { type: 'null' }]
+        vatLeft:
+          anyOf: [{ $ref: '#/components/schemas/Money' }, { type: 'null' }]
+    RecordChange:
+      type: object
+      description: What one import changed on a record (R22)
+      required: [run, kind, before, after, fileName, by, at]
+      properties:
+        run: { type: integer }
+        kind:
+          type: string
+          description: |
+            VALUES_CHANGED if the company's own values changed, whether or not the result did.
+            RESULT_CHANGED if only the result, its invoice or what is left on the invoice changed.
+          enum: [VALUES_CHANGED, RESULT_CHANGED, REMOVED]
+        before: { $ref: '#/components/schemas/RecordVersion' }
+        after:
+          anyOf: [{ $ref: '#/components/schemas/RecordVersion' }, { type: 'null' }]
+        fileName: { type: string }
+        by: { type: string }
+        at: { type: string, format: date-time }
+    RecordHistory:
+      type: object
+      required: [recordRef, recordId, notes, changes]
+      properties:
+        recordRef: { type: string }
+        recordId: { type: [integer, 'null'], format: int64, description: Empty when the record was removed }
+        notes:
+          type: array
+          items: { $ref: '#/components/schemas/Note' }
+        changes:
+          type: array
+          items: { $ref: '#/components/schemas/RecordChange' }
+    RecordDetail:
+      type: object
+      required: [run, record, invoice, couldBe, couldBeCount, usedBy, approval, notes, changes]
+      properties:
+        run: { type: integer }
+        record: { $ref: '#/components/schemas/RecordRow' }
+        invoice:
+          description: The invoice behind the result, if there is one
+          anyOf: [{ $ref: '#/components/schemas/Invoice' }, { type: 'null' }]
+        couldBe:
+          type: array
+          description: For an Unclear record, the first 20 invoices it could be (R8)
+          maxItems: 20
+          items: { $ref: '#/components/schemas/Invoice' }
+        couldBeCount: { type: integer, description: How many invoices it could be in all }
+        usedBy: { type: [string, 'null'], description: 'For a Possible duplicate, the record that uses the invoice' }
+        approval:
+          anyOf:
+            - type: object
+              required: [approvedBy, approvedAt, net, vat, changedLater]
+              properties:
+                approvedBy: { type: string }
+                approvedAt: { type: string, format: date-time }
+                net: { $ref: '#/components/schemas/Money' }
+                vat: { $ref: '#/components/schemas/Money' }
+                changedLater: { type: boolean }
+            - type: 'null'
+        notes:
+          type: array
+          items: { $ref: '#/components/schemas/Note' }
+        changes:
+          type: array
+          items: { $ref: '#/components/schemas/RecordChange' }
+
+    SupplierToAsk:
+      type: object
+      required: [supplierTin, supplierName, records]
+      properties:
+        supplierTin: { $ref: '#/components/schemas/Tin' }
+        supplierName: { type: string }
+        records:
+          type: array
+          items:
+            type: object
+            required: [recordRef, invoiceNumber, invoiceDate, net, vat, result, message, supplierInvoiceNumber, supplierNet, supplierVat]
+            properties:
+              recordRef: { type: string }
+              invoiceNumber: { type: string }
+              invoiceDate: { type: string, format: date }
+              net: { $ref: '#/components/schemas/Money' }
+              vat: { $ref: '#/components/schemas/Money' }
+              result: { type: string, enum: [AMOUNT_DIFFERS, NOT_REPORTED] }
+              message: { type: string, description: 'Written for the supplier, so "you" is the supplier here' }
+              supplierInvoiceNumber: { type: [string, 'null'], description: The number as the supplier reported it }
+              supplierNet:
+                anyOf: [{ $ref: '#/components/schemas/Money' }, { type: 'null' }]
+              supplierVat:
+                anyOf: [{ $ref: '#/components/schemas/Money' }, { type: 'null' }]
+
+    ApprovalRequest:
+      type: object
+      required: [viewedRun, recordIds]
+      properties:
+        viewedRun: { type: integer, minimum: 1, description: The run of the list on the screen }
+        recordIds:
+          type: array
+          minItems: 1
+          maxItems: 5000
+          uniqueItems: true
+          items: { type: integer, format: int64 }
+    Approval:
+      type: object
+      required: [id, records, net, vat, viewedRun, approvedBy, approvedAt]
+      properties:
+        id: { type: integer, format: int64 }
+        records: { type: integer }
+        net: { $ref: '#/components/schemas/Money' }
+        vat: { $ref: '#/components/schemas/Money' }
+        viewedRun: { type: integer }
+        approvedBy: { type: string }
+        approvedAt: { type: string, format: date-time }
+    ChangedLater:
+      type: object
+      required: [recordId, recordRef, month, supplierName, invoiceNumber, approvedNet, approvedVat, netLeft, vatLeft, approvedAt]
+      properties:
+        recordId: { type: integer, format: int64 }
+        recordRef: { type: string }
+        month: { type: string }
+        supplierName: { type: string }
+        invoiceNumber: { type: string }
+        approvedNet: { $ref: '#/components/schemas/Money' }
+        approvedVat: { $ref: '#/components/schemas/Money' }
+        netLeft: { $ref: '#/components/schemas/Money' }
+        vatLeft: { $ref: '#/components/schemas/Money' }
+        approvedAt: { type: string, format: date-time }
+
+    HistoryEvent:
+      type: object
+      required: [id, happenedAt, actor, action, summary, details]
+      properties:
+        id: { type: integer, format: int64 }
+        happenedAt: { type: string, format: date-time }
+        actor: { type: string }
+        action:
+          type: string
+          enum: [PURCHASES_IMPORTED, DOCUMENTS_IMPORTED, IMPORT_REFUSED, NOTE_WRITTEN, APPROVED, APPROVAL_REFUSED, DEMO_RESET]
+        summary: { type: string, description: 'One sentence, written by the server' }
+        details: { $ref: '#/components/schemas/HistoryDetails' }
+    HistoryDetails:
+      type: object
+      description: |
+        Only the fields that belong to the action are there.
+        PURCHASES_IMPORTED and DOCUMENTS_IMPORTED: importId to results. IMPORT_REFUSED: month, fileName, code.
+        NOTE_WRITTEN: recordRef, decision. APPROVED: approvalId, viewedRun, records, net, vat.
+        APPROVAL_REFUSED: code, viewedRun, records, refused. DEMO_RESET: automatic.
+      properties:
+        importId: { type: integer, format: int64 }
+        month: { type: string }
+        fileName: { type: string }
+        run: { type: integer }
+        added: { type: integer }
+        changed: { type: integer }
+        removed: { type: integer }
+        repeated: { type: integer }
+        rejected: { type: integer }
+        creditNotes: { type: integer, description: How many of the added documents are credit notes }
+        results:
+          type: array
+          description: Unapproved records for each result after this import, for all months
+          items:
+            type: object
+            required: [result, records]
+            properties:
+              result: { $ref: '#/components/schemas/Result' }
+              records: { type: integer }
+        code: { type: string, description: The code of the answer that refused it }
+        recordRef: { type: string }
+        decision: { $ref: '#/components/schemas/Decision' }
+        approvalId: { type: integer, format: int64 }
+        viewedRun: { type: integer }
+        records: { type: integer, description: How many records were selected }
+        net: { $ref: '#/components/schemas/Money' }
+        vat: { $ref: '#/components/schemas/Money' }
+        refused:
+          type: array
+          description: The first 20 records that stopped the approval
+          maxItems: 20
+          items: { $ref: '#/components/schemas/RefusedRecord' }
+        automatic: { type: boolean }
+
+    Sample:
+      type: object
+      required: [name, description, bytes]
+      properties:
+        name: { type: string }
+        description: { type: string }
+        bytes: { type: integer }
+
+    PageInfo:
+      type: object
+      required: [page, size, total]
+      properties:
+        page: { type: integer }
+        size: { type: integer }
+        total: { type: integer, description: How many there are on all pages }
+    RecordPage:
+      allOf:
+        - $ref: '#/components/schemas/PageInfo'
+        - type: object
+          required: [run, vat, vatToClaim, items]
+          properties:
+            run: { type: integer, description: Read before the rows. Send it back as viewedRun }
+            vat:
+              description: The company's own VAT of all records that fit the filter
+              $ref: '#/components/schemas/Money'
+            vatToClaim:
+              description: The VAT to claim of the Matched records that fit the filter, approved or not
+              $ref: '#/components/schemas/Money'
+            items: { type: array, items: { $ref: '#/components/schemas/RecordRow' } }
+    ImportPage:
+      allOf:
+        - $ref: '#/components/schemas/PageInfo'
+        - type: object
+          required: [items]
+          properties:
+            items: { type: array, items: { $ref: '#/components/schemas/Import' } }
+    ImportProblemPage:
+      allOf:
+        - $ref: '#/components/schemas/PageInfo'
+        - type: object
+          required: [items]
+          properties:
+            items: { type: array, items: { $ref: '#/components/schemas/ImportProblem' } }
+    InvoicePage:
+      allOf:
+        - $ref: '#/components/schemas/PageInfo'
+        - type: object
+          required: [items]
+          properties:
+            items: { type: array, items: { $ref: '#/components/schemas/Invoice' } }
+    CreditNotePage:
+      allOf:
+        - $ref: '#/components/schemas/PageInfo'
+        - type: object
+          required: [items]
+          properties:
+            items: { type: array, items: { $ref: '#/components/schemas/CreditNote' } }
+    ChangedLaterPage:
+      allOf:
+        - $ref: '#/components/schemas/PageInfo'
+        - type: object
+          required: [items]
+          properties:
+            items: { type: array, items: { $ref: '#/components/schemas/ChangedLater' } }
+    HistoryPage:
+      allOf:
+        - $ref: '#/components/schemas/PageInfo'
+        - type: object
+          required: [items]
+          properties:
+            items: { type: array, items: { $ref: '#/components/schemas/HistoryEvent' } }
+
+    Problem:
+      type: object
+      description: RFC 9457, plus a code that screens and tests can rely on
+      required: [title, status, code]
+      properties:
+        type: { type: string }
+        title: { type: string }
+        status: { type: integer }
+        detail: { type: string }
+        instance: { type: string }
+        code:
+          type: string
+          enum: [INVALID_REQUEST, FILE_REFUSED, REMOVALS_NOT_CONFIRMED, NOT_SIGNED_IN, WRONG_ROLE, NOT_FOUND,
+                 CSRF_TOKEN_MISSING, NOT_A_MISMATCH, RECORDS_CHANGED, KEY_REUSED, TOO_LARGE, BUSY, UNEXPECTED_ERROR]
+    RemovalsProblem:
+      allOf:
+        - $ref: '#/components/schemas/Problem'
+        - type: object
+          required: [removals, examples]
+          properties:
+            removals: { type: integer, description: Send this as confirmedRemovals to go ahead }
+            examples:
+              type: array
+              description: The first 20 record references that would go
+              items: { type: string }
+    RefusedRecord:
+      type: object
+      required: [id, recordRef, problem]
+      properties:
+        id: { type: integer, format: int64 }
+        recordRef: { type: [string, 'null'], description: Empty when the record was removed }
+        problem: { type: string, enum: [REMOVED, ALREADY_APPROVED, CHANGED, NOT_MATCHED] }
+    ApprovalProblem:
+      allOf:
+        - $ref: '#/components/schemas/Problem'
+        - type: object
+          required: [currentRun, records]
+          properties:
+            currentRun: { type: integer }
+            records:
+              type: array
+              description: Every selected record that cannot be approved
+              items: { $ref: '#/components/schemas/RefusedRecord' }
