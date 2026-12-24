@@ -99,7 +99,7 @@ public final class PurchaseFileReader {
       }
       // One source for the reference: Commons CSV when it read the line, so a good row and the
       // duplicate check always agree. The byte scan is only for rows that CSV did not read.
-      String ref = line.cells() != null ? line.cells().get(0) : scan.ref().strip();
+      String ref = line.cells() != null ? line.cells().get(0) : scan.ref();
       if (!ref.isEmpty()) {
         linesByRef.computeIfAbsent(ref, k -> new ArrayList<>()).add(number);
       }
@@ -557,7 +557,9 @@ public final class PurchaseFileReader {
     /** What the first cell says, which is the record reference of a data line. */
     String ref() {
       String text = firstCell.toString(StandardCharsets.UTF_8);
-      return quotedFirst ? text : text.stripTrailing();
+      // The same two steps as Commons CSV: Unicode spaces only around an unquoted value, then
+      // trim().
+      return quotedFirst ? text.trim() : text.strip().trim();
     }
 
     boolean blank() {

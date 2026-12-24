@@ -238,6 +238,34 @@ class ImportPlanTest {
   }
 
   @Test
+  void aRowRejectedForAQuoteKeepsASavedRecordWhoseRefStartsWithAnEmSpace() {
+    var existing = List.of(saved("\u2003PV-1", OCT, false, "10.00"));
+
+    var plan =
+        ImportPlan.of(
+            OCT,
+            file("\"\u2003PV-1\",999100001,Sam\"s,INV-1,2026-10-05,10.00,1.00", row("C", "1.00")),
+            existing);
+
+    assertThat(plan.rejected()).hasSize(1);
+    assertThat(plan.removals()).isEmpty();
+  }
+
+  @Test
+  void aRowRejectedWithAControlCharacterAfterTheRefKeepsTheSavedRecord() {
+    var existing = List.of(saved("PV-1", OCT, false, "10.00"));
+
+    var plan =
+        ImportPlan.of(
+            OCT,
+            file("PV-1\u0001,999100001,S,INV-1,2026-10-05,10.00,1.00", row("C", "1.00")),
+            existing);
+
+    assertThat(plan.rejected()).hasSize(1);
+    assertThat(plan.removals()).isEmpty();
+  }
+
+  @Test
   void listsRejectedRowsInLineOrder() {
     var existing = new ArrayList<ExistingPurchase>();
     existing.add(saved("A", OCT, true, "10.00"));

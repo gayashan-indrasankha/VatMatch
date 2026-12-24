@@ -388,6 +388,26 @@ class PurchaseFileReaderTest {
   }
 
   @Test
+  void aQuotedRefWithAnEmSpaceIsTheSameOnRowsCsvReadAndOnesItDidNot() {
+    var file =
+        read(
+            "\"\u2003PV-1\",999100001,S,INV-1,2026-10-05,10.00,1.80\n"
+                + "\"\u2003PV-1\",999100001,Sam\"s,INV-2,2026-10-05,10.00,1.80");
+
+    assertThat(file.rows()).isEmpty();
+    assertThat(file.problems()).extracting(RowProblem::line).containsExactly(2, 3);
+    assertThat(file.problems()).extracting(RowProblem::recordRef).containsOnly("\u2003PV-1");
+  }
+
+  @Test
+  void aRefWithAControlCharacterIsTrimmedLikeCommonsCsvDoes() {
+    var file = read("PV-1\u0001,999100001,S,INV-1,2026-10-05,10.00,1.80");
+
+    assertThat(file.problems()).hasSize(1);
+    assertThat(file.problems().get(0).recordRef()).isEqualTo("PV-1");
+  }
+
+  @Test
   void aQuoteInsideAValueRejectsOnlyThatRow() {
     var file =
         read(
