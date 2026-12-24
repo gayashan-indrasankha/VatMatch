@@ -1,0 +1,115 @@
+import { screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { HttpResponse, http } from 'msw';
+import { describe, expect, it } from 'vitest';
+import type { Overview } from '../../api/types';
+import { renderApp } from '../../test/render';
+import { notSignedIn, server, signedInHandlers, unexpected } from '../../test/server';
+import { HONESTY_LINE } from '../../ui/HonestyLine';
+
+export const overview: Overview = {
+  month: '2026-10',
+  run: 17,
+  waitingForApproval: { records: 4412, vat: '31204118.20' },
+  approved: { records: 0, vat: '0.00' },
+  mismatches: { records: 409, vat: '2118340.75' },
+  results: [
+    { result: 'MATCHED', records: 0, vat: '0.00' },
+    { result: 'AMOUNT_DIFFERS', records: 120, vat: '812400.10' },
+    { result: 'POSSIBLE_DUPLICATE', records: 41, vat: '219300.00' },
+    { result: 'NOT_REPORTED', records: 160, vat: '861940.65' },
+    { result: 'UNCLEAR', records: 88, vat: '224700.00' },
+  ],
+  amountDiffers: { net: 14, vat: 9, both: 97 },
+  changedLater: 0,
+  unrecordedInvoices: { invoices: 38, vat: '120000.00' },
+  waitingCreditNotes: 2,
+  latestUploads: [
+    { id: 1, kind: 'PURCHASES', month: '2026-10', fileName: 'october.csv', run: 17, added: 4821, changed: 0, removed: 0, repeated: 0, rejected: 3, outsideMonth: 0, importedBy: 'nimal', importedAt: '2026-10-31T10:00:00Z' },
+  ],
+};
+
+function serve(body: () => Response | Promise<Response>) {
+  server.use(http.get("/api/months/2026-10/overview", body), ...signedInHandlers());
+}
+
+describe('MonthScreen', () => {
+  it('[R20] shows the honesty line, the month and the run', async () => {
+    serve(() => HttpResponse.json(overview));
+    renderApp('/months/2026-10');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Month, October 2026' })).toBeVisible();
+    expect(screen.getByText(HONESTY_LINE)).toBeVisible();
+    expect(await screen.findByText('List from run 17')).toBeVisible();
+    expect(document.title).toBe('Month, October 2026 - VatMatch');
+  });
+
+  it('[R10] shows records and VAT of each group', async () => {
+    serve(() => HttpResponse.json(overview));
+    renderApp('/months/2026-10');
+    const waiting = (await screen.findByRole('row', { name: /Waiting for approval/ }));
+    expect(within(waiting).getByText('Rs 31,204,118.20')).toBeVisible();
+    expect(within(waiting).getByRole('link', { name: /4,412/ })).toBeVisible();
+    const unclear = screen.getByRole('row', { name: /Unclear/ });
+    expect(within(unclear).getByText('Rs 224,700.00')).toBeVisible();
+    expect(screen.getByText(/Approved, changed later: 0/)).toBeVisible();
+  });
+
+  it('[R10] every number links to the records behind it', async () => {
+    serve(() => HttpResponse.json(overview));
+    renderApp('/months/2026-10');
+    await screen.findByRole('row', { name: /Waiting for approval/ });
+    const href = (name: RegExp) => screen.getByRole('link', { name }).getAttribute('href');
+    expect(href(/4,412/)).toBe('/months/2026-10/records?result=MATCHED&approved=false');
+    expect(href(/^net 14$/)).toBe('/months/2026-10/records?result=AMOUNT_DIFFERS&approved=false&difference=NET');
+    expect(href(/^both 97$/)).toBe('/months/2026-10/records?result=AMOUNT_DIFFERS&approved=false&difference=BOTH');
+    const mismatchRow = screen.getByRole('row', { name: /In mismatches/ });
+    expect(within(mismatchRow).getByRole('link').getAttribute('href')).toContain('result=UNCLEAR');
+    const notReported = screen.getByRole('row', { name: /Not reported by supplier/ });
+    expect(within(notReported).getByRole('link', { name: /160/ }).getAttribute('href')).toBe('/months/2026-10/records?result=NOT_REPORTED&approved=false');
+    expect(href(/Not in your records: 38 invoices/)).toBe('/unrecorded');
+    expect(href(/Credit notes waiting: 2/)).toBe('/unrecorded');
+    expect(href(/october.csv/)).toBe('/imports');
+  });
+
+  it('opens the records with the keyboard', async () => {
+    serve(() => HttpResponse.json(overview));
+    server.use(http.get('/api/months/2026-10/records', () => HttpResponse.json({ page: 0, size: 50, total: 0, run: 17, vat: '0.00', vatToClaim: '0.00', items: [] })), http.get('/api/months/2026-10/suppliers', () => HttpResponse.json([])));
+    const user = userEvent.setup();
+    const router = renderApp('/months/2026-10');
+    const link = await screen.findByRole('link', { name: /4,412/ });
+    link.focus();
+    await user.keyboard('{Enter}');
+    expect(router.state.location.pathname).toBe('/months/2026-10/records');
+  });
+
+  it('shows a loading state', async () => {
+    serve(() => new Promise<Response>(() => {}));
+    renderApp('/months/2026-10');
+    expect(await screen.findByText('Loading the month...')).toBeVisible();
+  });
+
+  it('shows an empty month with the next step', async () => {
+    serve(() => HttpResponse.json({ ...overview, waitingForApproval: { records: 0, vat: '0.00' }, mismatches: { records: 0, vat: '0.00' } }));
+    renderApp('/months/2026-10');
+    expect(await screen.findByText(/no records in this month yet/)).toBeVisible();
+    expect(within(screen.getByRole('main')).getByRole('link', { name: 'Imports' })).toBeVisible();
+  });
+
+  it('shows an error and retries', async () => {
+    let calls = 0;
+    serve(() => (calls++ === 0 ? unexpected() : HttpResponse.json(overview)));
+    const user = userEvent.setup();
+    renderApp('/months/2026-10');
+    expect(await screen.findByRole('alert')).toHaveTextContent('could not be loaded');
+    await user.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByText('List from run 17')).toBeVisible();
+  });
+
+  it('leads an expired session to the sign-in screen and back', async () => {
+    serve(() => notSignedIn());
+    const router = renderApp('/months/2026-10');
+    await screen.findByRole('heading', { name: 'Sign in' });
+    expect(router.state.location.pathname).toBe('/sign-in');
+    expect(router.state.location.search).toBe('?next=%2Fmonths%2F2026-10');
+  });
+});

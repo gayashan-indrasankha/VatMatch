@@ -1,4 +1,4 @@
-import type { DemoAccount, Info, MonthSummary, Problem, User } from './types';
+import type { DemoAccount, Info, MonthSummary, Overview, Problem, RecordPage, SupplierSummary, User } from './types';
 
 /** An answer of the server that was not 2xx. The problem is the body of RFC 9457 from the contract, when there was one. */
 export class ApiError extends Error {
@@ -43,5 +43,10 @@ export const getMe = () => send<User>('GET', '/api/me');
 export const login = (username: string, password: string) => send<User>('POST', '/api/login', { username, password });
 export const logout = () => send<void>('POST', '/api/logout');
 export const listMonths = () => send<MonthSummary[]>('GET', '/api/months');
+
+export const getOverview = (month: string) => send<Overview>('GET', `/api/months/${month}/overview`);
+export const listSuppliers = (month: string) => send<SupplierSummary[]>('GET', `/api/months/${month}/suppliers`);
+export const listRecords = (month: string, query: string) =>
+  send<RecordPage>('GET', `/api/months/${month}/records${query ? `?${query}` : ''}`);
 
 export type { DemoAccount };

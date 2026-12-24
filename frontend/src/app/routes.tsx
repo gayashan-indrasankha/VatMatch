@@ -1,5 +1,7 @@
 import { Navigate, type RouteObject, useParams } from 'react-router';
 import { Home } from '../features/month/Home';
+import { MonthScreen } from '../features/month/MonthScreen';
+import { RecordsScreen } from '../features/records/RecordsScreen';
 import { SignInScreen } from '../features/sign-in/SignInScreen';
 import { Placeholder } from '../ui/Placeholder';
 import { formatMonth } from '../ui/money';
@@ -16,8 +18,8 @@ export const routes: RouteObject[] = [
     element: <AppFrame />,
     children: [
       { index: true, element: <Home /> },
-      { path: '/months/:month', element: <ForMonth name="Month" /> },
-      { path: '/months/:month/records', element: <ForMonth name="Records" /> },
+      { path: '/months/:month', element: <MonthScreen /> },
+      { path: '/months/:month/records', element: <RecordsScreen /> },
       { path: '/months/:month/records/:id', element: <ForMonth name="Record" /> },
       { path: '/months/:month/suppliers', element: <ForMonth name="Suppliers" /> },
       { path: '/unrecorded', element: <Placeholder title="Not in your records" /> },

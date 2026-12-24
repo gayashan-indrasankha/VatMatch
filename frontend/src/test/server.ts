@@ -1,6 +1,6 @@
 import { HttpResponse, http } from 'msw';
 import { setupServer } from 'msw/node';
-import type { DemoAccount, Info, MonthSummary, Problem, User } from '../api/types';
+import type { DemoAccount, Info, MonthSummary, Overview, Problem, User } from '../api/types';
 
 export const server = setupServer();
 
@@ -24,6 +24,9 @@ export const signedInHandlers = (demo = true) => [
   http.get('/api/info', () => HttpResponse.json(info(demo))),
   http.get('/api/me', () => HttpResponse.json(nimal)),
   http.get('/api/months', () => HttpResponse.json(months)),
+  http.get('/api/months/:month/overview', ({ params }) => HttpResponse.json(emptyOverview(String(params.month)))),
+  http.get('/api/months/:month/suppliers', () => HttpResponse.json([])),
+  http.get('/api/months/:month/records', () => HttpResponse.json({ page: 0, size: 50, total: 0, run: 1, vat: '0.00', vatToClaim: '0.00', items: [] })),
 ];
 
 export const unexpected = () =>
@@ -31,3 +34,18 @@ export const unexpected = () =>
     status: 500,
     headers: { 'Content-Type': 'application/problem+json' },
   });
+
+/** An empty month, so that a frame test can open any screen without a handler of its own. */
+export const emptyOverview = (month: string): Overview => ({
+  month,
+  run: 1,
+  waitingForApproval: { records: 0, vat: '0.00' },
+  approved: { records: 0, vat: '0.00' },
+  mismatches: { records: 0, vat: '0.00' },
+  results: (['MATCHED', 'AMOUNT_DIFFERS', 'POSSIBLE_DUPLICATE', 'NOT_REPORTED', 'UNCLEAR'] as const).map((result) => ({ result, records: 0, vat: '0.00' })),
+  amountDiffers: { net: 0, vat: 0, both: 0 },
+  changedLater: 0,
+  unrecordedInvoices: { invoices: 0, vat: '0.00' },
+  waitingCreditNotes: 0,
+  latestUploads: [],
+});
