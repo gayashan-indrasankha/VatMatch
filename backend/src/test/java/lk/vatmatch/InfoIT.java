@@ -29,8 +29,8 @@ class InfoIT extends DatabaseTestBase {
   }
 
   @Test
-  @Tag("R17")
-  void refusesAnythingElseWithoutSigningIn() throws Exception {
-    mvc.perform(get("/api/records")).andExpect(status().is4xxClientError());
+  @Tag("T13")
+  void refusesAPathThatHasNoRuleWithoutSigningIn() throws Exception {
+    mvc.perform(get("/api/records")).andExpect(status().isForbidden());
   }
 }

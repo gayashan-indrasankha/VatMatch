@@ -4,7 +4,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -22,7 +21,6 @@ class HealthIT extends DatabaseTestBase {
   @Autowired MockMvc mvc;
 
   @Test
-  @Tag("N1")
   void livenessAndReadinessAreUpWithoutSigningIn() throws Exception {
     mvc.perform(get("/actuator/health/liveness"))
         .andExpect(status().isOk())
@@ -33,7 +31,6 @@ class HealthIT extends DatabaseTestBase {
   }
 
   @Test
-  @Tag("N1")
   void theOverallHealthHasNoDatabaseComponent() throws Exception {
     mvc.perform(get("/actuator/health"))
         .andExpect(status().isOk())

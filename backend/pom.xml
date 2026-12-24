@@ -209,8 +209,8 @@
             <param>lk.vatmatch.matching.*</param>
           </targetTests>
           <mutationThreshold>85</mutationThreshold>
-          <!-- The matching package comes in a later task. That task must set this to true, so PIT cannot pass by finding nothing. -->
-          <failWhenNoMutations>false</failWhenNoMutations>
+          <!-- Not part of mvnw verify. Fails when it finds nothing to mutate, so it cannot pass by finding nothing. -->
+          <failWhenNoMutations>true</failWhenNoMutations>
           <outputFormats>
             <param>HTML</param>
             <param>XML</param>

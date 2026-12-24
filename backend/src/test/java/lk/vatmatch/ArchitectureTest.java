@@ -11,7 +11,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
-import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /** The table "Parts of the application" in docs/design.md, as a test. */
@@ -45,6 +44,10 @@ class ArchitectureTest {
       for (JavaClass to :
           from.getDirectDependenciesFromSelf().stream().map(d -> d.getTargetClass()).toList()) {
         String toPackage = partOf(to, root);
+        if (fromPackage.equals("matching") && toPackage == null && !onlyJdk(to)) {
+          found.add("matching may only use the JDK, not " + to.getName() + ": " + from.getName());
+          continue;
+        }
         if (toPackage == null || toPackage.equals(fromPackage)) {
           continue;
         }
@@ -59,6 +62,12 @@ class ArchitectureTest {
     return List.copyOf(found);
   }
 
+  /** Primitives and arrays of them have no package. Everything else must come from the JDK. */
+  private static boolean onlyJdk(JavaClass type) {
+    JavaClass base = type.getBaseComponentType();
+    return base.isPrimitive() || base.getPackageName().startsWith("java.");
+  }
+
   /** The first package below the root, or null for a class outside the root. */
   private static String partOf(JavaClass type, String root) {
     String name = type.getPackageName();
@@ -71,7 +80,6 @@ class ArchitectureTest {
   }
 
   @Test
-  @Tag("A1")
   void everyPackageOfTheApplicationUsesOnlyWhatTheDesignAllows() {
     JavaClasses classes =
         new ClassFileImporter()
@@ -82,18 +90,26 @@ class ArchitectureTest {
   }
 
   @Test
-  @Tag("A1")
   void failsWhenMatchingUsesAnotherPackage() {
     JavaClasses fixture = new ClassFileImporter().importPackages("lk.vatmatch.testfixture");
 
     List<String> found = violations(fixture, "lk.vatmatch.testfixture");
 
-    assertThat(found).hasSize(1);
-    assertThat(found.get(0)).startsWith("matching may not use history");
+    assertThat(found).anyMatch(line -> line.startsWith("matching may not use history"));
   }
 
   @Test
-  @Tag("A1")
+  void failsWhenMatchingUsesAFrameworkWithoutUsingAnotherPackage() {
+    JavaClasses fixture = new ClassFileImporter().importPackages("lk.vatmatch.testfixture");
+
+    assertThat(violations(fixture, "lk.vatmatch.testfixture"))
+        .anyMatch(line ->
+            line.startsWith("matching may only use the JDK")
+                && line.contains("org.springframework")
+                && line.contains("SpringMatcher"));
+  }
+
+  @Test
   void theTableCoversEveryPackageNamedInTheDesign() {
     assertThat(new TreeSet<>(MAY_USE.keySet()))
         .containsExactly(

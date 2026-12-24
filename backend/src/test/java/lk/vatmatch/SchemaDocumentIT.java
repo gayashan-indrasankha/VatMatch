@@ -8,7 +8,6 @@ import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.Statement;
 import org.flywaydb.core.Flyway;
-import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /** docs/schema.sql must be what the migrations create, because the document is what people read. */
@@ -17,7 +16,6 @@ class SchemaDocumentIT extends DatabaseTestBase {
   private static final Path SCHEMA = Path.of("..", "docs", "schema.sql");
 
   @Test
-  @Tag("T10")
   void theMigrationsCreateWhatSchemaSqlDescribes() throws Exception {
     createDatabase("from_migrations");
     createDatabase("from_document");
@@ -40,7 +38,6 @@ class SchemaDocumentIT extends DatabaseTestBase {
   }
 
   @Test
-  @Tag("T10")
   void theDumpNoticesADifference() throws Exception {
     createDatabase("changed");
     try (Connection connection = connect("changed");
