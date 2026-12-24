@@ -2,7 +2,17 @@
 // Fails when a task that is merged, or the task of this branch, covers a requirement (R) or threat (T)
 // that no test names. Quality goals (Q) are measured, so they are not asked for here (Q4, Q7).
 // A JUnit test names it with @Tag("R13"), a Vitest or Playwright test with [R13] in its title.
-// Comments and tests that are switched off (@Disabled, it.skip, it.todo) do not count.
+// Comments and tests that are switched off do not count: @Disabled on a method or an enclosing class, and
+// it/test/describe with .skip, .todo, .fixme or .skipIf, also xit, xtest, xdescribe, around a test or on it.
+//
+// Not caught, because this reads text and does not parse the languages:
+// - conditional switches such as @DisabledOnOs, @DisabledIf and @EnabledIf, and test.skip(condition, ...) in a body
+// - @Disabled on a base class in another file, or inside a meta-annotation, and @Disabled written as a full name
+// - a test or a tag that is made with a loop or a helper function, a title built from several parts,
+//   and template strings with ${...} that hold a quote or a parenthesis
+// - tests of other languages, and annotations that are not written as plain text
+// So the check proves that a test names the number. That the test runs and can fail is shown by the tests,
+// and by the review.
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -27,30 +37,55 @@ function testFiles(dir) {
 export const withoutComments = (text) => text.replace(
   /('(?:\\.|[^'\\\n])*'|"(?:\\.|[^"\\\n])*"|`(?:\\.|[^`\\])*`)|\/\/[^\n]*|\/\*[\s\S]*?\*\//g, (all, string) => string ?? ' ');
 
-/** JUnit: the tags of tests that are not disabled, on the method or on the class. */
+/** The same text, with the inside of every string blanked, so that brackets in a string do not count. */
+const shape = (code) => code.replace(/'(?:\\.|[^'\\\n])*'|"(?:\\.|[^"\\\n])*"|`(?:\\.|[^`\\])*`/g, (all) => all[0] + ' '.repeat(all.length - 2) + all.at(-1));
+
+/** The index of the bracket that closes the one at `open`, or the end of the text. */
+function closing(text, open) {
+  const pairs = { '(': ')', '{': '}', '[': ']' };
+  const stack = [];
+  for (let i = open; i < text.length; i += 1) {
+    if (pairs[text[i]]) stack.push(pairs[text[i]]);
+    else if (text[i] === stack.at(-1) && stack.pop() && !stack.length) return i;
+  }
+  return text.length;
+}
+
+/** JUnit: the tags of tests that are not disabled, on the method or on any class around it. */
 function javaNames(text, add) {
   const code = withoutComments(text);
-  const firstClass = code.search(/\b(class|interface|record|enum)\s/);
-  if (/@Disabled\b/.test(code.slice(0, Math.max(firstClass, 0)))) return;
+  const plain = shape(code);
+  // Every class with its annotations: [from, closing brace]
+  const classes = [...plain.matchAll(/\b(?:class|interface|record|enum)\s+\w+[^{;]*\{/g)].map((match) => {
+    const open = match.index + match[0].length - 1;
+    const from = Math.max(plain.lastIndexOf(';', match.index), plain.lastIndexOf('{', match.index), plain.lastIndexOf('}', match.index)) + 1;
+    return { disabled: /@Disabled\b/.test(plain.slice(from, open)), open, close: closing(plain, open) };
+  });
   for (const tag of code.matchAll(/@Tag\(\s*"([^"]*)"\s*\)/g)) {
     // The annotations and the head of the method around this tag, from the last ; { } before it to the next { or ;
-    const from = Math.max(code.lastIndexOf(';', tag.index), code.lastIndexOf('{', tag.index), code.lastIndexOf('}', tag.index)) + 1;
-    const end = code.slice(tag.index).search(/[{;]/);
-    const head = code.slice(from, end < 0 ? code.length : tag.index + end);
-    if (!/@Disabled\b/.test(head)) add(tag[1]);
+    const from = Math.max(plain.lastIndexOf(';', tag.index), plain.lastIndexOf('{', tag.index), plain.lastIndexOf('}', tag.index)) + 1;
+    const end = plain.slice(tag.index).search(/[{;]/);
+    const head = plain.slice(from, end < 0 ? plain.length : tag.index + end);
+    const inDisabledClass = classes.some((c) => c.disabled && c.open < tag.index && tag.index < c.close);
+    if (!/@Disabled\b/.test(head) && !inDisabledClass) add(tag[1]);
   }
 }
 
-/** Vitest and Playwright: [R13] in the title of a test that is not skipped. */
+/** Vitest and Playwright: [R13] in the title of a test that is not switched off, itself or by a describe around it. */
 function scriptNames(text, add) {
   const code = withoutComments(text);
+  const plain = shape(code);
+  const call = /(?:^|[^\w.$])(xit|xtest|xdescribe|it|test|describe)((?:\.\w+)*)\s*\(/g;
+  // The text of every call that is switched off, with the calls that follow it, as in it.each(rows)('title', fn)
+  const off = [...plain.matchAll(call)].filter((m) => /^x/.test(m[1]) || /\.(skip|todo|fixme|skipIf)\b/.test(m[2])).map((m) => {
+    let end = closing(plain, m.index + m[0].length - 1);
+    while (/^\s*\(/.test(plain.slice(end + 1))) end = closing(plain, end + 1 + plain.slice(end + 1).indexOf('('));
+    return [m.index, end];
+  });
   for (const title of code.matchAll(/(['"`])((?:\\.|(?!\1)[^\\\n])*\[(?:[RT]\d+)(?:[,\s]+[RT]\d+)*\](?:\\.|(?!\1)[^\\\n])*)\1/g)) {
-    const before = code.slice(Math.max(0, title.index - 1500), title.index);
-    const calls = [...before.matchAll(/(?:^|[^\w.$])(xit|xtest|xdescribe|it|test|describe)((?:\.\w+)*)\s*\(/g)];
-    const call = calls.at(-1);
-    if (!call) continue; // not the title of a test
-    if (/^x/.test(call[1]) || /\.(skip|todo|fixme)\b/.test(call[2])) continue;
-    add(title[2]);
+    const before = plain.slice(Math.max(0, title.index - 1500), title.index);
+    if (![...before.matchAll(call)].length) continue; // not the title of a test
+    if (!off.some(([from, to]) => from <= title.index && title.index <= to)) add(title[2]);
   }
 }
 
