@@ -11,7 +11,7 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /** The slowest case of "Keeping it fast": one supplier with thousands of equal amounts. */
-@Tag("R9")
+@Tag("R6")
 class MatcherSpeedTest {
 
   private static final int COUNT = 5000;

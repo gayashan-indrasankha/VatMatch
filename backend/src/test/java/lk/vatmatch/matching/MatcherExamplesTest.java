@@ -191,7 +191,10 @@ class MatcherExamplesTest {
             approved(invoice(8, A, "A-01", "100.00", "18.00")));
     PurchaseLine record = record("PV-1", A, "a 1", "999.00", "99.00");
 
-    assertThat(of(match(List.of(record), invoices), 1).invoiceId()).isEqualTo(8L);
-    assertThat(of(match(List.of(record), invoices.reversed()), 1).invoiceId()).isEqualTo(8L);
+    for (List<InvoiceLine> order : List.of(invoices, invoices.reversed())) {
+      MatchOutcome o = of(match(List.of(record), order), 1);
+      assertThat(o.reason()).isEqualTo(Reason.INVOICE_ALREADY_USED);
+      assertThat(o.invoiceId()).isEqualTo(8L);
+    }
   }
 }

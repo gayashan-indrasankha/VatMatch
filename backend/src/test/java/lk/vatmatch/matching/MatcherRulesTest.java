@@ -28,7 +28,7 @@ class MatcherRulesTest {
   }
 
   @Nested
-  @Tag("R7")
+  @Tag("R6")
   class RoundTable {
 
     @Test
@@ -126,7 +126,8 @@ class MatcherRulesTest {
   }
 
   @Nested
-  @Tag("R7")
+  @Tag("R6")
+  @Tag("R8")
   class RoundThree {
 
     @Test
@@ -242,6 +243,7 @@ class MatcherRulesTest {
   }
 
   @Nested
+  @Tag("R6")
   @Tag("R8")
   class LeftoverTable {
 
@@ -290,6 +292,17 @@ class MatcherRulesTest {
 
       assertThat(o.reason()).isEqualTo(Reason.OTHER_SUPPLIER_FITS);
       assertThat(o.couldBeIds()).containsExactly(12L, 11L, 10L);
+    }
+
+    @Test
+    void line2NeedsTheSameNumberNotOnlyTheSameAmountsAtAnotherSupplier() {
+      Matching m =
+          match(
+              List.of(record("PV-1", A, "Q-7", NET, VAT)),
+              List.of(invoice(10, B, "N-1", NET, VAT)));
+
+      assertThat(of(m, 1).reason()).isEqualTo(Reason.NOTHING_FOUND);
+      assertThat(m.unrecordedInvoiceIds()).containsExactly(10L);
     }
 
     @Test
@@ -423,7 +436,7 @@ class MatcherRulesTest {
   }
 
   @Nested
-  @Tag("R9")
+  @Tag("R6")
   class SayWhy {
 
     @Test
@@ -503,7 +516,8 @@ class MatcherRulesTest {
   }
 
   @Nested
-  @Tag("R9")
+  @Tag("R7")
+  @Tag("R8")
   class UnclearAndUnrecorded {
 
     private List<InvoiceLine> manyWithTheSameAmount(int count) {
@@ -525,6 +539,39 @@ class MatcherRulesTest {
       // Plain character order: Z-1, Z-10 ... Z-19, Z-2, Z-20 ...
       assertThat(o.couldBeIds())
           .startsWith(1L, 10L, 11L, 12L, 13L, 14L, 15L, 16L, 17L, 18L, 19L, 2L, 20L);
+    }
+
+    @Test
+    void theInvoicesAreKeptByNumberThenTinAcrossVatRupees() {
+      // Their VAT left is in the rupees 179, 180 and 181 of the record. B-1 is found in rupee 179
+      // and A-1 in rupee 181, so a list in the order of the lookup would put B-1 first.
+      Matching m =
+          match(
+              List.of(record("PV-1", A, "QQQ", "1000.00", "180.00")),
+              List.of(
+                  invoice(10, A, "B-1", "1000.00", "179.60"),
+                  invoice(11, A, "A-1", "1000.00", "180.40"),
+                  invoice(12, A, "A-0", "1000.00", "180.00")));
+
+      assertThat(of(m, 1).couldBeIds()).containsExactly(12L, 11L, 10L);
+    }
+
+    @Test
+    void theFirst20ByNumberAreKeptWhenTheInvoicesLieInSeveralVatRupees() {
+      String[] vats = {"179.60", "180.00", "180.40"};
+      List<InvoiceLine> invoices = new ArrayList<>();
+      for (int i = 25; i >= 1; i--) {
+        invoices.add(invoice(i, A, String.format("Z-%02d", i), "1000.00", vats[i % 3]));
+      }
+
+      MatchOutcome o =
+          of(match(List.of(record("PV-1", A, "QQQ", "1000.00", "180.00")), invoices), 1);
+
+      assertThat(o.couldBe()).isEqualTo(25);
+      assertThat(o.couldBeIds())
+          .containsExactly(
+              1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L, 9L, 10L, 11L, 12L, 13L, 14L, 15L, 16L, 17L, 18L, 19L,
+              20L);
     }
 
     @Test

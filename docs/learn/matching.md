@@ -123,7 +123,7 @@ An optimal assignment, such as the Hungarian method, would find the pairing with
 2. What if two records claim one invoice? The earlier by invoice date, then reference, is Matched and the other is a possible duplicate. In round 3 both are Unclear, because one slip is weak evidence.
 3. What if the file is read in another order? Nothing reads the order. A round only sees what was used before it started, and every choice is made by date, reference, number or TIN.
 4. What if one supplier has 5,000 invoices of the same amount? A record keeps the first 20 for the screen and counts all of them. The lists are shared between records with the same amounts, so the work is not repeated.
-5. What if an invoice has been used up by credit notes? It never agrees with anything. A record with its number gets "credit note not deducted".
+5. What if an invoice has been used up by credit notes? It never agrees with anything. A record with its number gets "credit note not deducted" if the record agrees with the full amounts from before the credit notes, and "amounts differ" otherwise.
 
 ### Try it yourself
 
