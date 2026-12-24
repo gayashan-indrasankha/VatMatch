@@ -1,4 +1,4 @@
-package lk.vatmatch.common;
+package lk.vatmatch.runs;
 
 /** Another import, approval or reset is running, or too many uploads are. The answer is 503. */
 public class BusyException extends RuntimeException {

@@ -1,7 +1,7 @@
 package lk.vatmatch.imports;
 
 import java.util.concurrent.Semaphore;
-import lk.vatmatch.common.BusyException;
+import lk.vatmatch.runs.BusyException;
 import org.springframework.stereotype.Component;
 
 /**
