@@ -197,7 +197,7 @@
     {
       "id": "VM-12", "title": "Save purchase files and match again", "kind": "feature", "epic": "Imports", "day": 3,
       "agent": "backend-engineer", "size": "L", "after": ["VM-07", "VM-08", "VM-09"], "covers": ["R1", "R2", "R18", "R22", "T8"],
-      "packages": ["imports", "runs"], "files": ["docs/learn/imports.md"],
+      "packages": ["imports", "runs"], "files": ["docs/learn/imports.md", "backend/src/main/resources/application.properties"],
       "read": ["docs/design.md#importing-step-by-step-r1-to-r6-r22", "docs/design.md#purchase-records-r1-r2", "docs/api.yaml"],
       "deliver": "The upload of purchase records, from the file to saved results, in one transaction",
       "accept": [
