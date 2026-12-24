@@ -132,7 +132,7 @@ jobs:
           code=0
           ./osv-scanner scan source --format json --all-packages --recursive --output-file osv.json . || code=$?
           if [ "$code" -gt 1 ]; then echo "osv-scanner failed with code $code"; exit 1; fi
-          node .github/scripts/osv-gate.mjs osv.json backend/pom.xml frontend/package-lock.json
+          node .github/scripts/osv-gate.mjs osv.json backend/pom.xml#org.springframework:spring-core frontend/package-lock.json
 
   backend:
     name: Backend
