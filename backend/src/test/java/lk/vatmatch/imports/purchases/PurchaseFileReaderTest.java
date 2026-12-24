@@ -408,6 +408,30 @@ class PurchaseFileReaderTest {
   }
 
   @Test
+  void aQuoteAfterAnEmSpaceOpensAValueAndIsNotStray() {
+    var file = read("\u2003\"PV-1\"" + GOOD.substring(4));
+
+    assertThat(file.problems()).isEmpty();
+    assertThat(file.rows().get(0).recordRef()).isEqualTo("PV-1");
+  }
+
+  @Test
+  void anEmSpaceAfterAClosingQuoteIsNotStray() {
+    var file = read("\"PV-1\"\u2003" + GOOD.substring(4));
+
+    assertThat(file.problems()).isEmpty();
+    assertThat(file.rows().get(0).recordRef()).isEqualTo("PV-1");
+  }
+
+  @Test
+  void theRefOfARowCsvDidNotReadIsReadByCsvFromItsFirstCell() {
+    var file = read("\u2003\"PV-1\",999100001,Sam\"s,INV-1,2026-10-05,10.00,1.80");
+
+    assertThat(file.problems()).hasSize(1);
+    assertThat(file.problems().get(0).recordRef()).isEqualTo("PV-1");
+  }
+
+  @Test
   void aQuoteInsideAValueRejectsOnlyThatRow() {
     var file =
         read(

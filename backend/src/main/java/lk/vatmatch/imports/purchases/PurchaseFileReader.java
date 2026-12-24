@@ -401,7 +401,7 @@ public final class PurchaseFileReader {
     }
 
     /** The cells of one clean line, or null when Commons CSV does not accept it. */
-    private static List<String> cellsOf(String text) {
+    static List<String> cellsOf(String text) {
       try (CSVParser parser =
           CSVParser.builder().setFormat(FORMAT).setReader(new StringReader(text)).get()) {
         List<CSVRecord> records = parser.getRecords();
@@ -455,6 +455,10 @@ public final class PurchaseFileReader {
     }
 
     private final ByteArrayOutputStream firstCell = new ByteArrayOutputStream();
+    private final ByteArrayOutputStream firstRaw = new ByteArrayOutputStream();
+    private final byte[] sequence = new byte[4];
+    private int sequenceLength;
+    private int expected;
     private State state = State.CELL_START;
     private int cellCount;
     private boolean quotedCell;
@@ -464,9 +468,44 @@ public final class PurchaseFileReader {
     private boolean control;
     private boolean unclosed;
 
-    void feed(int c) {
-      boolean space = c == ' ' || c == '\t';
-      if (!space) {
+    /** Takes the next byte. The bytes of one non-ASCII character are put together first. */
+    void feed(int b) {
+      if (expected > 0) {
+        if ((b & 0xC0) == 0x80) {
+          sequence[sequenceLength++] = (byte) b;
+          if (sequenceLength == expected) {
+            byte[] raw = Arrays.copyOf(sequence, sequenceLength);
+            sequenceLength = 0;
+            expected = 0;
+            step(new String(raw, StandardCharsets.UTF_8).codePointAt(0), raw);
+          }
+          return;
+        }
+        flushBrokenSequence();
+      }
+      if (b >= 0xC0) {
+        sequence[0] = (byte) b;
+        sequenceLength = 1;
+        expected = b >= 0xF0 ? 4 : b >= 0xE0 ? 3 : 2;
+        return;
+      }
+      step(b, null);
+    }
+
+    /** Bytes that are not UTF-8 are refused elsewhere. Here they are only ordinary characters. */
+    private void flushBrokenSequence() {
+      for (int i = 0; i < sequenceLength; i++) {
+        step(sequence[i] & 0xFF, null);
+      }
+      sequenceLength = 0;
+      expected = 0;
+    }
+
+    /** One character. {@code raw} is its bytes when it is not ASCII. */
+    private void step(int c, byte[] raw) {
+      // Commons CSV skips every Character.isWhitespace character around a value, so this does too.
+      boolean space = Character.isWhitespace(c);
+      if (c != ' ' && c != '\t') {
         nonSpace = true;
       }
       if (c < 0x20 && c != '\t') {
@@ -475,16 +514,15 @@ public final class PurchaseFileReader {
       switch (state) {
         case CELL_START -> {
           if (space) {
-            return;
-          }
-          if (c == '"') {
+            // skipped
+          } else if (c == '"') {
             state = State.QUOTED;
             quotedCell = true;
           } else if (c == ',') {
             endCell();
           } else {
             state = State.UNQUOTED;
-            keep(c);
+            keep(c, raw);
           }
         }
         case UNQUOTED -> {
@@ -494,19 +532,19 @@ public final class PurchaseFileReader {
             if (c == '"') {
               stray = true;
             }
-            keep(c);
+            keep(c, raw);
           }
         }
         case QUOTED -> {
           if (c == '"') {
             state = State.QUOTED_QUOTE;
           } else {
-            keep(c);
+            keep(c, raw);
           }
         }
         case QUOTED_QUOTE -> {
           if (c == '"') {
-            keep('"');
+            keep('"', null);
             state = State.QUOTED;
           } else if (c == ',') {
             endCell();
@@ -531,17 +569,31 @@ public final class PurchaseFileReader {
           }
         }
       }
+      // The first cell as it stands in the file, quotes and spaces included. A comma that ended
+      // the cell has already moved on to the next cell, so it is not recorded.
+      if (cellCount == 0 && firstRaw.size() < MAX_LINE_BYTES) {
+        if (raw == null) {
+          firstRaw.write(c);
+        } else {
+          firstRaw.write(raw, 0, raw.length);
+        }
+      }
     }
 
     /** Call at the end of the line. */
     void finish() {
+      flushBrokenSequence();
       unclosed = state == State.QUOTED;
       endCell();
     }
 
-    private void keep(int c) {
+    private void keep(int c, byte[] raw) {
       if (cellCount == 0 && firstCell.size() < MAX_LINE_BYTES) {
-        firstCell.write(c);
+        if (raw == null) {
+          firstCell.write(c);
+        } else {
+          firstCell.write(raw, 0, raw.length);
+        }
       }
     }
 
@@ -556,9 +608,13 @@ public final class PurchaseFileReader {
 
     /** What the first cell says, which is the record reference of a data line. */
     String ref() {
+      // Commons CSV reads the first cell as it stands in the file, so it decides, as for good rows.
+      var cells = LineSource.cellsOf(firstRaw.toString(StandardCharsets.UTF_8));
+      if (cells != null && cells.size() == 1) {
+        return cells.get(0);
+      }
+      // It cannot read that cell, so use the scanner's text, trimmed in the same two steps.
       String text = firstCell.toString(StandardCharsets.UTF_8);
-      // The same two steps as Commons CSV: Unicode spaces only around an unquoted value, then
-      // trim().
       return quotedFirst ? text.trim() : text.strip().trim();
     }
 
