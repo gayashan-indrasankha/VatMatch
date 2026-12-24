@@ -20,7 +20,8 @@ final class XmlParsers {
   static final int MAX_DEPTH = 100;
 
   static {
-    // A parser that cannot be made safe stops the application at start, not at the first upload.
+    // A parser that cannot be made safe fails here, at the first upload, and no file is ever read
+    // with an unsafe one.
     factory();
   }
 
