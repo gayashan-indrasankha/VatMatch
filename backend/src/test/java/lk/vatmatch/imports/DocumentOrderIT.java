@@ -39,7 +39,7 @@ class DocumentOrderIT extends ImportTestBase {
     try (var zip =
         new ZipInputStream(new ByteArrayInputStream(sampleBytes("supplier-documents.zip")))) {
       while (zip.getNextEntry() != null) {
-        // The name is read after the entry is open, so keep it from the entry itself.
+        // The names in the zip do not matter, so each file gets a fixed name, file-0 to file-13.
         files.put("file-" + files.size(), new String(zip.readAllBytes(), StandardCharsets.UTF_8));
       }
     }

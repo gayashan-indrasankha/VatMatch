@@ -458,6 +458,9 @@ class ImportDocumentsIT extends ImportTestBase {
         "credit-note.xml", xml -> xml.replace("900.00", "910.00").replace("5900.00", "5910.00"));
     emptyTheTables();
     rejectsAChangedFieldAgainstASavedDocumentAndInsideOneUpload(
+        "credit-note.xml", xml -> xml.replace("2026-10-15", "2026-10-16"));
+    emptyTheTables();
+    rejectsAChangedFieldAgainstASavedDocumentAndInsideOneUpload(
         "credit-note.xml", ImportDocumentsIT::changeReferencedInvoice);
   }
 
