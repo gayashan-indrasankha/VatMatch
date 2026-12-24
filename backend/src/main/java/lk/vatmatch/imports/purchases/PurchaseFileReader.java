@@ -10,6 +10,7 @@ import java.math.BigDecimal;
 import java.nio.ByteBuffer;
 import java.nio.CharBuffer;
 import java.nio.charset.CharsetDecoder;
+import java.nio.charset.CoderResult;
 import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
@@ -292,17 +293,27 @@ public final class PurchaseFileReader {
         var scanner = new LineScanner();
         var kept = new ByteArrayOutputStream();
         boolean overflow = false;
+        Utf8Check beyondKept = null;
         while (b != -1 && b != '\n' && b != '\r') {
           scanner.feed(b);
           if (kept.size() < MAX_LINE_BYTES) {
             kept.write(b);
           } else {
             overflow = true;
+            if (beyondKept == null) {
+              // The same decoder goes on where the kept bytes end, which may be inside a character.
+              beyondKept = new Utf8Check(number);
+              beyondKept.accept(kept.toByteArray());
+            }
+            beyondKept.accept(b);
           }
           b = read();
         }
         if (b == '\r' && peek() == '\n') {
           read();
+        }
+        if (beyondKept != null) {
+          beyondKept.finish();
         }
         scanner.finish();
         return decode(scanner, kept.toByteArray(), overflow);
@@ -321,9 +332,7 @@ public final class PurchaseFileReader {
       // A line that was cut may end inside a character, which is not an error.
       var result = decoder.decode(ByteBuffer.wrap(bytes), text, !overflow);
       if (result.isError()) {
-        throw new FileRefusedException(
-            number,
-            "The file is not UTF-8 text. Save it as UTF-8. The problem is on line " + number + ".");
+        throw notUtf8(number);
       }
       text.flip();
       boolean tooLong = overflow || text.length() > MAX_LINE_LENGTH;
@@ -332,6 +341,61 @@ public final class PurchaseFileReader {
         cells = cellsOf(text.toString());
       }
       return new Line(scanner, tooLong, cells);
+    }
+
+    private static FileRefusedException notUtf8(int line) {
+      return new FileRefusedException(
+          line,
+          "The file is not UTF-8 text. Save it as UTF-8. The problem is on line " + line + ".");
+    }
+
+    /**
+     * Checks the bytes of a long line that are not kept, in small chunks that are thrown away, so
+     * memory stays bounded.
+     */
+    private static final class Utf8Check {
+      private final int line;
+      private final CharsetDecoder decoder =
+          StandardCharsets.UTF_8
+              .newDecoder()
+              .onMalformedInput(CodingErrorAction.REPORT)
+              .onUnmappableCharacter(CodingErrorAction.REPORT);
+      private final ByteBuffer in = ByteBuffer.allocate(1_024);
+      private final CharBuffer scratch = CharBuffer.allocate(1_024);
+
+      Utf8Check(int line) {
+        this.line = line;
+      }
+
+      void accept(byte[] bytes) {
+        for (byte b : bytes) {
+          accept(b & 0xFF);
+        }
+      }
+
+      void accept(int b) {
+        in.put((byte) b);
+        if (!in.hasRemaining()) {
+          drain(false);
+        }
+      }
+
+      void finish() {
+        drain(true);
+      }
+
+      private void drain(boolean endOfInput) {
+        in.flip();
+        CoderResult result;
+        do {
+          scratch.clear();
+          result = decoder.decode(in, scratch, endOfInput);
+          if (result.isError()) {
+            throw notUtf8(line);
+          }
+        } while (result.isOverflow());
+        in.compact();
+      }
     }
 
     /** The cells of one clean line, or null when Commons CSV does not accept it. */

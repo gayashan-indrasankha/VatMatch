@@ -316,6 +316,28 @@ class PurchaseFileReaderTest {
   }
 
   @Test
+  void refusesTextThatIsNotUtf8AfterTheKeptBytesOfALongLine() {
+    byte[] start =
+        (HEADER + GOOD + "\nPV-2,999100001," + "x".repeat(9_000)).getBytes(StandardCharsets.UTF_8);
+    byte[] all = java.util.Arrays.copyOf(start, start.length + 3);
+    all[start.length] = (byte) 0xE9; // not valid UTF-8 here
+    all[start.length + 1] = ',';
+    all[start.length + 2] = 'x';
+
+    assertThatThrownBy(() -> reader.read(new ByteArrayInputStream(all)))
+        .isInstanceOfSatisfying(FileRefusedException.class, e -> assertThat(e.line()).isEqualTo(3));
+  }
+
+  @Test
+  void aCharacterCutByTheKeptBytesIsNotAnError() {
+    // The 8,000 kept bytes end in the middle of a two-byte character.
+    var file = read("PV-1,999100001,x" + "é".repeat(9_000) + "\n" + GOOD.replace("PV-1", "PV-2"));
+
+    assertThat(file.problems()).extracting(RowProblem::line).containsExactly(2);
+    assertThat(file.rows()).extracting(PurchaseRow::recordRef).containsExactly("PV-2");
+  }
+
+  @Test
   void aQuoteInsideAValueRejectsOnlyThatRow() {
     var file =
         read(
