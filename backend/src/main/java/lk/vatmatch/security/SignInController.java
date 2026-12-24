@@ -9,6 +9,7 @@ import lk.vatmatch.common.CurrentUser;
 import lk.vatmatch.common.Problems;
 import lk.vatmatch.common.SignedIn;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -47,7 +48,7 @@ class SignInController {
     this.signedIn = signedIn;
   }
 
-  @PostMapping("/api/login")
+  @PostMapping(path = "/api/login", produces = MediaType.APPLICATION_JSON_VALUE)
   CurrentUser login(
       @Valid @RequestBody Login login, HttpServletRequest request, HttpServletResponse response) {
     Authentication result;
@@ -92,7 +93,7 @@ class SignInController {
     SecurityContextHolder.clearContext();
   }
 
-  @GetMapping("/api/me")
+  @GetMapping(path = "/api/me", produces = MediaType.APPLICATION_JSON_VALUE)
   CurrentUser me() {
     return signedIn.require();
   }

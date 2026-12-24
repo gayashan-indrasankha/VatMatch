@@ -3,6 +3,7 @@ package lk.vatmatch.common;
 import java.util.List;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.info.BuildProperties;
+import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -22,7 +23,7 @@ class InfoController {
     this.demo = demo;
   }
 
-  @GetMapping("/api/info")
+  @GetMapping(path = "/api/info", produces = MediaType.APPLICATION_JSON_VALUE)
   Info info() {
     return new Info(build.getVersion(), commit, demo, demo ? DemoAccounts.ALL : List.of());
   }
