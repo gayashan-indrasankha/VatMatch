@@ -1,12 +1,14 @@
-# Matching: comparing numbers and amounts (R6)
+# Matching: numbers, amounts and three rounds (R6 to R9)
 
-This note covers the first part of the matcher: tidying an invoice number, saying how two numbers relate, and saying whether two pairs of amounts agree. The rounds and the leftover table come in later tasks and will be added here.
+This note has two parts. Part 1 covers the pieces: tidying an invoice number, saying how two numbers relate, and saying whether two pairs of amounts agree. Part 2, from "Part 2" on, covers the whole matcher: three rounds, the leftover check and the invoices that are not in the records.
 
-## The problem
+## Part 1: numbers and amounts
+
+### The problem
 
 A shop owner types `26oct-col-125` into the books. The supplier reported `26OCT_COL_00125`. A person sees at once that this is the same invoice, but a plain text comparison says "different". The opposite mistake is worse: if the program says "same" for two invoices that only look alike, it approves a wrong VAT claim.
 
-## The idea
+### The idea
 
 First tidy both numbers into groups. Then compare the groups.
 
@@ -45,7 +47,7 @@ different length by one:
 
 Amounts are separate. They agree when something is left on the invoice (net left and VAT left both above zero) and each amount is at most Rs 1.00 away from what is left. An invoice that credit notes used up never agrees with anything.
 
-## Walk through the code
+### Walk through the code
 
 1. `backend/src/main/java/lk/vatmatch/matching/InvoiceNumber.java:29` `tidy` walks the text once. Only the ASCII letters and digits make groups. Everything else, such as `é` or a Sinhala letter, only ends a group, so the result is the same on every computer.
 2. `InvoiceNumber.java:78` `kindAgainst` asks the three questions in order: same, short form, one slip. The order matters because a number that is the same must not be called a short form.
@@ -56,15 +58,15 @@ Amounts are separate. They agree when something is left on the invoice (net left
 
 Two decisions that the design does not state, which the tests keep: a number with no letter and no digit matches nothing, not even another empty one. And the slip is judged on the tidied groups, so `00152` is first `152`.
 
-## What could go wrong
+### What could go wrong
 
 A beginner turns both numbers to upper case with `toUpperCase()`. Then the answer depends on the computer. In a Turkish locale, `"inv".toUpperCase()` gives `İNV` with a dotted capital I, which is no longer in A to Z. Also `ß` becomes `SS` in every locale, which makes a group longer than the text that was typed. `lettersAndDigitsOutsideTheAsciiRangesOnlySeparate` catches it. Another mistake is `Character.isDigit`, which accepts full-width digits. The same test catches it. Forgetting the "nothing left" rule is caught by `neverAgreeWhenNothingIsLeft`.
 
-## What was not chosen
+### What was not chosen
 
 The edit distance over the whole number accepts slips anywhere, also in the date part. Plain Levenshtein counts a swap of two neighbours as two steps, so it would reject `152` against `125`. Damerau-Levenshtein counts a swap as one. With a limit that grows with the length of the number, a long number also accepts several slips. The design wants at most one slip, in one group, which is stricter. Edit distance is the better choice when numbers have no structure and a wrong match costs little.
 
-## Five questions an interviewer could ask
+### Five questions an interviewer could ask
 
 1. Why are the groups split at letter and digit borders? So `INV9913` and `INV-9913` become the same groups, and so a short form can leave out a whole group.
 2. Why does the short form need the last group to be equal? The last group is the running number. Without it, `26` would be a short form of every invoice of that day.
@@ -72,6 +74,57 @@ The edit distance over the whole number accepts slips anywhere, also in the date
 4. What if two groups each have one slip? It is not Mistyped, because one slip is already weak evidence and two would be guessing.
 5. What if an invoice has Rs 0.00 left and the record is Rs 0.00? They do not agree. Nothing is left to claim.
 
-## Try it yourself
+### Try it yourself
 
 In `Amounts.java`, change `<= 0` in `near` to `< 0`. `exactlyOneRupeeAwayStillAgrees` should fail. Undo it with `git restore backend/src/main/java/lk/vatmatch/matching/Amounts.java`.
+
+## Part 2: the three rounds
+
+### The problem
+
+A shop owner has 300 purchase records and the supplier reported 280 invoices. Some numbers are typed well, some are short, some have a slip. If the program picks the first invoice that looks right, two records can end up with the same invoice, and the answer can change when the file is read in another order. The matcher must give one result with one reason for each record, and the same answer for the same month in any order.
+
+### The idea
+
+```text
+round 1 same number      -> claims or waits
+round 2 short form       -> claims or waits         (every record without a result takes part)
+round 3 mistyped number  -> claims, waits or Unclear, with two extra checks
+   end of a round: one claimer per invoice is Matched, the earlier ones win, the rest are duplicates
+leftover table, lines 1 to 6 -> the first line that applies decides
+Not in your records: invoices that nobody named
+```
+
+A record only reads the state from the start of the round. The invoices that a round matched become "used" when the round ends, never in the middle. This is why the order of the records cannot change the answer. The earliest record is chosen by invoice date and then reference, and the unclear lists by number and then supplier TIN. No id is read anywhere.
+
+Speed comes from lookups. `InvoiceIndex` keeps invoices by supplier and last number group (rounds 1 and 2), by supplier and whole rupees of VAT left, one rupee either side (round 3 and the leftover table), and by the whole tidied number (other suppliers). A record is never compared with every invoice, except when thousands of invoices have the same amount and unrelated numbers. Then round 3 still looks at them, which took one to two seconds for 5,000 records on this computer.
+
+### Walk through the code
+
+1. `backend/src/main/java/lk/vatmatch/matching/Matcher.java:13` `match` is the whole story in three lines: rounds, leftover check, unrecorded invoices.
+2. `backend/src/main/java/lk/vatmatch/matching/MatchState.java:23` `EARLIEST_FIRST` sorts the records once. Because the claimers of an invoice are added in this order, the first claimer is the earliest.
+3. `backend/src/main/java/lk/vatmatch/matching/ThreeRounds.java:30` `sameOrShort` is rounds 1 and 2, because they differ only in the kind of number and the reason. Claims are collected first and settled at the end of the round.
+4. `ThreeRounds.java:106` `mistypedOne` is round 3: no mistyped invoice means wait, then check 1 (several agreeing invoices), then check 2 (the number is exactly, or a short form of, another invoice), then the table.
+5. `backend/src/main/java/lk/vatmatch/matching/LeftoverCheck.java:28` `decide` has one comment for each line of the table, so a row of the table can be found in the code.
+6. `backend/src/main/java/lk/vatmatch/matching/MatchState.java:96` `unclear` counts every invoice, names every invoice for the "not in your records" check, and keeps only the first 20.
+7. `backend/src/main/java/lk/vatmatch/matching/NotInYourRecords.java:16` `find` reads the names that `unclear` and the other results recorded, so an invoice beyond the first 20 is not wrongly reported.
+
+### What could go wrong
+
+A beginner marks an invoice as used the moment a record claims it. Then the record that is read first wins, and the same month in another order gives another answer. `theAnswerIsTheSameInAnyOrderAndWithAnyIds` catches it. Another mistake is to break a tie by database id: `onTheSameDateTheSmallerReferenceIsMatchedWhateverTheIds` gives the earlier reference the larger id on purpose. A third is to work out "not in your records" from the first 20 invoices only: `anInvoiceBeyondTheFirst20IsStillNamedSoItIsNotUnrecorded` catches it. Removing check 2 of round 3 is caught by `checkTwoANumberThatIsExactlyAnotherInvoiceMakesItUnclear` and by PV-1008 of the worked examples.
+
+### What was not chosen
+
+An optimal assignment, such as the Hungarian method, would find the pairing with the best total score. It is harder to explain, a record can lose its invoice because of a faraway record, and the reason for each result is no longer one sentence. The rounds give a reason that an accountant can read. A scoring model is the better choice when there are no clean rules and many near misses.
+
+### Five questions an interviewer could ask
+
+1. Why three rounds and not one score? Each round is stricter than the one before and its reason is one sentence. A same number never loses to a guess about a slip.
+2. What if two records claim one invoice? The earlier by invoice date, then reference, is Matched and the other is a possible duplicate. In round 3 both are Unclear, because one slip is weak evidence.
+3. What if the file is read in another order? Nothing reads the order. A round only sees what was used before it started, and every choice is made by date, reference, number or TIN.
+4. What if one supplier has 5,000 invoices of the same amount? A record keeps the first 20 for the screen and counts all of them. The lists are shared between records with the same amounts, so the work is not repeated.
+5. What if an invoice has been used up by credit notes? It never agrees with anything. A record with its number gets "credit note not deducted".
+
+### Try it yourself
+
+In `ThreeRounds.java`, in `mistypedOne`, change `if (!others.isEmpty()) {` to `if (false && !others.isEmpty()) {`. Run `./mvnw -B -ntp test -Dtest=MatcherExamplesTest` in `backend`. `pv1008HasANumberAndAnAmountThatPointToDifferentInvoices` fails. Undo it with `git restore backend/src/main/java/lk/vatmatch/matching/ThreeRounds.java`.
