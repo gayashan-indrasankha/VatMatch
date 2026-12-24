@@ -72,7 +72,7 @@ A credit note holds the supplier and the invoice number as text, not a database 
 
 ## Walk through the code
 
-1. `DocumentUploadController.java:60` reads the upload with the company TIN, holds no transaction, and writes the refusal event after the import has ended.
+1. `DocumentUploadController.java:62` reads the upload with the company TIN, holds no transaction, and writes the refusal event after the import has ended.
 2. `DocumentImporter.java:56` takes the company lock before `writer.existing` reads the saved documents. Read first, and two uploads of one invoice would both call it new.
 3. `DocumentPlan.java:37` ignores a document that says the same as a saved one and rejects one that does not. Nothing is changed, so a saved invoice is never rewritten.
 4. `DocumentImporter.java:63` starts a run only when a document is new. A repeated upload leaves the approver's open list valid.
