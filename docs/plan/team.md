@@ -26,7 +26,7 @@ Checked on 24 December 2026 in the official documentation, on Gayashan's PC (Cla
 | Skills, also preloaded into agents | Stable. Tested | Conventions and procedures | The files are plain Markdown and can be read |
 | Hooks | Stable. Tested: a refused command and a refused file really stop | Rules that must not depend on memory | The Git hooks and CI check the same rules for commits |
 | Attribution settings | Stable | No signature in commits and pull requests | The Git hook refuses the signature |
-| Auto mode | The normal starting mode | Fewer questions. The hooks still ask before anything costly or public | Manual mode, with more questions |
+| Auto mode | The normal starting mode | Fewer questions. The hooks still ask before commands that cost money or publish something | Manual mode, with more questions |
 | Agent teams | Experimental, off | Not used. They need far more tokens, and cannot give each member a worktree | |
 | Dynamic workflows | Must be switched on in `/config` on Pro | Not used. Seven days of dependent work suit a task list better | |
 
@@ -142,4 +142,4 @@ An agent gets three failed checks in a row, then it has to stop and report. The 
 
 ## Limits of these safeguards
 
-The hooks and rules catch mistakes. They do not stop somebody who tries to get around them, and a wrong setting can switch them off. The file hook, for example, does not see a file that a shell command changes. That is why the important rules are checked in more than one place: by the hook, by Git, by `verify`, by CI, and by a person at the gates. On Windows they have not run yet. The preflight on Day 0 does that first.
+The hooks and rules catch mistakes. They do not stop somebody who tries to get around them, and a wrong setting can switch them off. The file hook, for example, does not see a file that a shell command changes, and the command hook cannot know what a script with a harmless name does. That is why the important rules are checked in more than one place: by the hook, by Git, by `verify`, by CI, and by a person at the gates. On Windows they have not run yet. The preflight on Day 0 does that first.

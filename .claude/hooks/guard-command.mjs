@@ -27,16 +27,22 @@ const never = [
   [String.raw`(^|[\s"'=/\\])\.env(?![.\w])`, 'Agents do not read .env. Ask Gayashan for the one setting that is needed'],
 ];
 
-const start = String.raw`(?:^|[\n;&|(]|\$\()\s*(?:\w+=\S*\s+)*(?:(?:npx|sudo|time|exec|call|winpty)\s+(?:-\S+\s+)*)*`;
+// A command starts at the beginning, after a sign such as ; or &&, after "then" or "do", or in a text for another shell.
+const start = String.raw`(?:^|[\n;&|({\x60]|\b(?:then|do|else)\s|\b(?:(?:ba|z)?sh|pwsh|powershell)(?:\.exe)?\s+(?:-\S+\s+)*-(?:l?c|command)\s+["'])\s*(?:\w+=\S*\s+)*(?:(?:npx|sudo|time|exec|call|winpty)\s+(?:-\S+\s+)*)*`;
+const runner = String.raw`(?:(?:bash|sh|zsh|node|source|\.|pwsh|powershell)\s+(?:-\S+\s+)*)?`;
+const SCRIPT = 'This script may change something in Azure or Neon, or cost money';
 const ask = [
   [`${start}neon(ctl)?\\b(?!\\s+--version)`, 'This may change something in Neon'],
-  [`${start}(?:(?:bash|sh|zsh|node|source|\\.|pwsh|powershell)\\s+(?:-\\S+\\s+)*)?(?:[\\w.-]*/)*(?:deploy/(?!(?:check-image|smoke)\\.mjs)[\\w./-]+|[\\w-]*(?:azure|neon)[\\w-]*)\\.(?:sh|mjs|js|ps1|cmd)\\b`,
-    'This script may change something in Azure or Neon, or cost money'],
+  [`${start}azd\\b(?!\\s+version)`, 'This may change something in Azure'],
+  [`${start}${runner}(?:[\\w.-]*/)*(?:deploy/(?!(?:check-image|smoke)\\.mjs)[\\w./-]+|[\\w-]*(?:azure|neon)[\\w-]*)\\.(?:sh|mjs|js|ps1|cmd)\\b`, SCRIPT],
+  [`${start}${runner}(?:[\\w.~-]*/)*[\\w.-]+\\.(?:sh|ps1)\\b`, SCRIPT],
   [String.raw`\bgh\s+(repo\s+(edit|delete|rename|archive|create)|release|secret|variable|workflow\s+(run|enable|disable)|ruleset|run\s+(rerun|delete))\b`, 'This changes something on GitHub that others can see or that costs money'],
   [String.raw`\bgh\s+api\b[^\n;&|]*(\s-X\s*|--method[\s=])(POST|PUT|PATCH|DELETE)\b`, 'This changes something on GitHub'],
   [String.raw`\bgh\s+api\b[^\n;&|]*\s(-f|-F|--field|--raw-field|--input)\b`, 'This changes something on GitHub'],
-  [`${git}(reset\\s+[^\\n;&|]*--hard|clean\\s+[^\\n;&|]*-[a-zA-Z]*[fdx]|stash\\s+(drop|clear)|branch\\s+[^\\n;&|]*-D|worktree\\s+remove\\s+[^\\n;&|]*(--force|-f)|(checkout|restore)\\s+([^\\n;&|]*\\s)?(\\.|:/)(\\s|$))`, 'This throws away work that may not be saved anywhere'],
-  [`${git}push\\b[^\\n;&|]*(--tags|refs/tags)`, 'Tags mark gates and releases'],
+  [`${git}branch\\s+([^\\n;&|]*\\s)?(-[a-zA-Z]*[Df]|--force)\\b`, 'This throws away work that may not be saved anywhere', ''],
+  [`${git}(reset\\s+[^\\n;&|]*--hard|clean\\s+[^\\n;&|]*-[a-zA-Z]*[fdx]|stash\\s+(drop|clear)|worktree\\s+remove\\s+[^\\n;&|]*(--force|-f)|(checkout|restore)\\s+([^\\n;&|]*\\s)?(\\.|:/)(\\s|$))`, 'This throws away work that may not be saved anywhere'],
+  [`${git}push\\b[^\\n;&|]*(--tags|--follow-tags|refs/tags|\\s(tag\\s|v\\d|gate/))`, 'Tags mark gates and releases'],
+  [String.raw`\bdocker\s+((image|manifest)\s+)?push\b|\bdocker\b[^\n;&|]*\s--push\b|\bnpm\s+publish\b`, 'This publishes something'],
   [String.raw`\brm\s+-[a-zA-Z]*[rR][a-zA-Z]*\s+(?!(\./)?((backend|frontend)/)?(target|dist|node_modules|reports)\b)`, 'This deletes a folder'],
   [String.raw`\bRemove-Item\b[^\n;&|]*-Recurse`, 'This deletes a folder'],
   [String.raw`\bdocker\s+(system|volume|image)\s+(prune|rm)\b`, 'This deletes data of Docker, perhaps from another project'],
@@ -49,7 +55,7 @@ function answer(permissionDecision, permissionDecisionReason) {
   console.log(JSON.stringify({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision, permissionDecisionReason } }));
   process.exit(0);
 }
-const found = (pattern) => new RegExp(pattern, 'i').test(command);
+const found = (pattern, flags = 'i') => new RegExp(pattern, flags).test(command);
 
 for (const [pattern, reason] of never) if (found(pattern)) answer('deny', reason);
 if (agent && found(onlyLead)) answer('deny', 'Only the lead opens pull requests, merges and records gates. Report your result instead');
@@ -65,4 +71,7 @@ if (gate) {
 // For Azure, the last word before the first option says what happens: "az containerapp logs show" only reads.
 const azure = [...command.matchAll(new RegExp(`${start}az(?:\\.cmd)?((?:\\s+[a-z][\\w-]*)*)`, 'gi'))].map(([, words]) => words.trim().split(/\s+/).at(-1));
 if (azure.some((verb) => verb && !/^(show|list|version)(-|$)/.test(verb))) answer('ask', 'This changes something in Azure. Allow it only if you agree');
-for (const [pattern, reason] of ask) if (found(pattern)) answer('ask', `${reason}. Allow it only if you agree`);
+for (const [pattern, reason, flags] of ask) if (found(pattern, flags)) answer('ask', `${reason}. Allow it only if you agree`);
+// The scripts of deploy/ can also be called from inside that folder.
+const inside = /[\\/]deploy[\\/]?$/.test(cwd ?? '') || found(String.raw`\bcd\s+["']?(\S*[\\/])?deploy\b`);
+if (inside && found(`${start}(?:node\\s+|\\./)(?!(?:check-image|smoke)\\.mjs)[\\w.-]+\\.(?:mjs|js|cmd)\\b`)) answer('ask', `${SCRIPT}. Allow it only if you agree`);

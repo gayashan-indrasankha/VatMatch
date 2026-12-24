@@ -27,7 +27,7 @@ test('ordinary commands are left alone', () => {
     'node scripts/task.mjs verify VM-12', 'node scripts/task.mjs status', 'docker compose up -d', 'grep -rn "main" src', 'env FOO=1 npm test', 'git add backend/src/main/java',
     'git push origin feature/VM-03-main-frame', 'node scripts/task.mjs gate G1 --record', 'git merge-base origin/main HEAD', 'git branch --show-current',
     'git restore backend/pom.xml', 'git checkout -- backend/pom.xml', 'az containerapp logs show -n x --follow', 'az group list', 'az account list-locations -o table', 'az --version',
-    'node deploy/smoke.mjs staging', 'node deploy/check-image.mjs', 'cat deploy/azure-setup.sh', 'git add deploy/azure-setup.sh', 'grep -rn "az group create" docs', 'npx neonctl --version',
+    'node deploy/smoke.mjs staging', 'node deploy/check-image.mjs', 'cd deploy && node smoke.mjs staging', 'cd deploy && node ../scripts/task.mjs status', 'git branch -d x', 'cat deploy/azure-setup.sh', 'git add deploy/azure-setup.sh', 'grep -rn "az group create" docs', 'grep -c "az group create" docs/runbook.md', 'bash -c "az account show"', 'if az account show; then echo yes; fi', 'docker build -t vatmatch .', 'docker pull postgres:18', 'npx neonctl --version',
   ]) assert.equal(command(text), 'none', text);
 });
 
@@ -61,6 +61,9 @@ test('what costs money, is public or destroys something asks first', () => {
     'gh api -X DELETE repos/x/y', 'gh api repos/x/y/merges -f base=main', 'git reset --hard HEAD~1', 'git clean -fd', 'git stash drop', 'git branch -D x', 'git worktree remove x --force',
     'az containerapp env create -n e --logs-workspace-id x', 'az group delete -n vatmatch-logs --yes', 'RG=x az group create -n x', 'cd infra && az deployment group create -f x',
     'bash deploy/azure-setup.sh', './deploy/azure-setup.sh staging', 'cd deploy && bash azure-setup.sh', 'node deploy/release.mjs production', 'npx neonctl projects create', 'neonctl branches delete x',
+    'if az account show; then az group create -n x; fi', 'for r in a b; do az group delete -n $r; done', 'bash -c "az group create -n x"', 'pwsh -NoProfile -Command "az group create -n x"', 'azd up',
+    'cd deploy && bash setup.sh', 'cd deploy && node create-staging.mjs', './setup.sh', 'pwsh setup.ps1',
+    'git push origin v1.0.0', 'git push origin gate/G5', 'git push origin tag v1.0.0', 'git push --follow-tags', 'docker push ghcr.io/x/y:1', 'docker buildx build --push -t ghcr.io/x/y .', 'git branch -f x HEAD~1',
     'git restore .', 'git checkout .', 'git checkout -- .', 'git restore --source HEAD~1 .', 'git push origin --tags', 'rm -rf docs', 'Remove-Item -Recurse docs', 'docker volume rm x', 'docker system prune', 'node scripts/task.mjs gate G5 --record', 'node scripts/task.mjs gate g0 --record',
   ]) assert.equal(command(text), 'ask', text);
 });
