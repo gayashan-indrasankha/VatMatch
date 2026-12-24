@@ -1,5 +1,6 @@
 package lk.vatmatch.security;
 
+import jakarta.servlet.DispatcherType;
 import java.time.Duration;
 import lk.vatmatch.common.Problems;
 import org.springframework.beans.factory.annotation.Value;
@@ -138,6 +139,10 @@ class SecurityConfiguration {
                 }))
         .authorizeHttpRequests(rules ->
             rules
+                // The container's own forward to /error, after an answer failed. It keeps the
+                // method of the request, so without this a failed POST would meet the last rule.
+                .dispatcherTypeMatchers(DispatcherType.ERROR)
+                .permitAll()
                 // Open to everybody
                 .requestMatchers(HttpMethod.GET, "/api/info")
                 .permitAll()

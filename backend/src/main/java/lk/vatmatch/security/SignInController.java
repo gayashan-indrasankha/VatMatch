@@ -22,6 +22,7 @@ import org.springframework.security.web.authentication.session.SessionAuthentica
 import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.security.web.csrf.CsrfAuthenticationStrategy;
+import org.springframework.security.web.csrf.CsrfToken;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -72,6 +73,11 @@ class SignInController {
     newSessionId.onAuthentication(result, request, response);
     // Like Spring's own form login: the browser gets a new XSRF-TOKEN cookie with the sign-in.
     newCsrfToken.onAuthentication(result, request, response);
+    // The strategy deletes the old cookie and only prepares a new token. Reading it makes the
+    // answer carry the new cookie, so the next change request needs no GET first.
+    if (request.getAttribute(CsrfToken.class.getName()) instanceof CsrfToken fresh) {
+      fresh.getToken();
+    }
     SecurityContext context = SecurityContextHolder.createEmptyContext();
     context.setAuthentication(result);
     SecurityContextHolder.setContext(context);

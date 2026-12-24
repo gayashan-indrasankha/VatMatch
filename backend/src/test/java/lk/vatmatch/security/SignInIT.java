@@ -274,24 +274,25 @@ class SignInIT extends DatabaseTestBase {
 
   @Test
   @Tag("T14")
-  void sendsANewCsrfTokenWithTheSignIn() throws Exception {
-    var before = mvc.perform(get("/api/info")).andReturn().getResponse().getCookie("XSRF-TOKEN");
-    var result =
-        mvc.perform(
-                post("/api/login")
-                    .cookie(before)
-                    .header("X-XSRF-TOKEN", before.getValue())
-                    .contentType(MediaType.APPLICATION_JSON)
-                    .content(
-                        "{\"username\":\"demo-preparer\",\"password\":\""
-                            + DemoAccounts.PREPARER.password()
-                            + "\"}"))
-            .andReturn();
+  void sendsANewCsrfTokenWithTheSignInThatTheNextChangeRequestCanUse() throws Exception {
+    String old = value(cookie(send("GET", "/api/info", "", null, null), "XSRF-TOKEN"));
 
-    assertThat(result.getResponse().getStatus()).isEqualTo(200);
-    var after = result.getResponse().getCookie("XSRF-TOKEN");
-    assertThat(after).isNotNull();
-    assertThat(after.getValue()).isNotEqualTo(before.getValue());
+    HttpResponse<String> login = signIn("XSRF-TOKEN=" + old, old);
+
+    // Not the cookie that deletes the old one (empty, expired), but one with a value.
+    String fresh =
+        login.headers().allValues("Set-Cookie").stream()
+            .filter(c -> c.startsWith("XSRF-TOKEN="))
+            .filter(c -> !c.startsWith("XSRF-TOKEN=;") && !c.contains("Max-Age=0"))
+            .map(SignInIT::value)
+            .findFirst()
+            .orElseThrow(() -> new AssertionError("Sign-in sent no new XSRF-TOKEN cookie"));
+    assertThat(fresh).isNotEmpty().isNotEqualTo(old);
+    String session = value(cookie(login, "JSESSIONID"));
+    // The next change request, with no GET in between, as the screens make it.
+    HttpResponse<String> logout =
+        send("POST", "/api/logout", "XSRF-TOKEN=" + fresh + "; JSESSIONID=" + session, fresh, null);
+    assertThat(logout.statusCode()).isEqualTo(204);
   }
 
   @Test
