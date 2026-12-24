@@ -23,9 +23,9 @@ refused file -> after the rollback -> one history event of its own
 
 ## Walk through the code
 
-1. `PurchaseUploadController.java:53` takes a place from the gate before anything is read, so a crowd of uploads cannot fill the memory.
-2. `PurchaseUploadController.java:65` reads and checks the whole file. A refused file stops here, and `refuse` (line 67) writes its event with a transaction of its own.
-3. `Runs.java:41` and `Runs.java:44` set a wait of 10 seconds and take the lock on the `company` row. Everything after it reads a state that nobody else can change.
+1. `PurchaseUploadController.java:56` takes a place from the gate before anything is read, so a crowd of uploads cannot fill the memory.
+2. `PurchaseUploadController.java:68` reads and checks the whole file. A refused file stops here, and `refuse` (line 70) writes its event with a transaction of its own.
+3. `Runs.java:43` and `Runs.java:47` set a wait of 10 seconds and take the lock on the `company` row. Everything after it reads a state that nobody else can change.
 4. `PurchaseImporter.java:66` compares the plan with the number the preparer confirmed. A question is not a refusal, so it writes no event, and the exception rolls the transaction back before anything was saved.
 5. `Rematch.java:138` deletes the changed results first and inserts the new ones after. `one_match_per_invoice` is checked row by row, so writing PV-2's result before deleting PV-1's would fail when PV-2 takes over an invoice.
 
