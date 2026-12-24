@@ -57,6 +57,8 @@ class ImportPurchasesIT extends ImportTestBase {
     assertThat(json.readTree((String) event.get("details")).path("results").toString())
         .contains("{\"result\":\"MATCHED\",\"records\":1}")
         .contains("{\"result\":\"NOT_REPORTED\",\"records\":1}")
+        .contains("{\"result\":\"AMOUNT_DIFFERS\",\"records\":0}")
+        .contains("{\"result\":\"POSSIBLE_DUPLICATE\",\"records\":0}")
         .contains("{\"result\":\"UNCLEAR\",\"records\":0}");
   }
 
@@ -397,13 +399,17 @@ class ImportPurchasesIT extends ImportTestBase {
             }
           });
       long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(30);
-      while (System.nanoTime() < deadline
-          && jdbc.queryForObject(
-                  "SELECT count(*) FROM pg_stat_activity WHERE wait_event_type = 'Lock'"
-                      + " AND query LIKE '%FROM company%FOR UPDATE'",
-                  Integer.class)
-              < 1) {
+      int waiting = 0;
+      while (waiting < 1 && System.nanoTime() < deadline) {
+        waiting =
+            jdbc.queryForObject(
+                "SELECT count(*) FROM pg_stat_activity WHERE wait_event_type = 'Lock'"
+                    + " AND query LIKE '%FROM company%FOR UPDATE'",
+                Integer.class);
         Thread.onSpinWait();
+      }
+      if (waiting < 1) {
+        throw new AssertionError("The upload never waited for the company lock");
       }
       holder.commit();
 
