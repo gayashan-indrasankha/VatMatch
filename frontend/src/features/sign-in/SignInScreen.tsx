@@ -4,14 +4,12 @@ import { useNavigate, useSearchParams } from 'react-router';
 import { ApiError, login } from '../../api/client';
 import type { DemoAccount, Role } from '../../api/types';
 import { keys, useInfo } from '../../app/session';
+import { safeNext } from './safeNext';
 import { HonestyLine } from '../../ui/HonestyLine';
 import { Screen } from '../../ui/Screen';
 import { ErrorWithRetry, Loading } from '../../ui/states';
 
 const roleWord: Record<Role, string> = { PREPARER: 'Preparer', APPROVER: 'Approver' };
-
-/** Only a path inside this application counts as a place to go back to. */
-const safeNext = (next: string | null) => (next && next.startsWith('/') && !next.startsWith('//') ? next : '/');
 
 export function SignInScreen() {
   const client = useQueryClient();

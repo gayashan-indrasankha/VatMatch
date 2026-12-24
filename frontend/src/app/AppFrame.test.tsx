@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { HttpResponse, http } from 'msw';
 import { describe, expect, it } from 'vitest';
@@ -63,12 +63,31 @@ describe('AppFrame', () => {
     expect(screen.getByText('Month: none yet')).toBeVisible();
   });
 
+  it('[R20] shows the honesty line and a title while the session loads', async () => {
+    server.use(...signedInHandlers());
+    renderApp('/history');
+    expect(screen.getByRole('heading', { level: 1, name: 'Checking your session' })).toBeVisible();
+    expect(screen.getByText(HONESTY_LINE)).toBeVisible();
+    await screen.findByRole('heading', { level: 1, name: 'History' });
+    await screen.findByText(/Preparer: Nimal/);
+  });
+
+  it('says that the months could not be loaded, and does not say there are none', async () => {
+    server.use(http.get('/api/months', unexpected), ...signedInHandlers());
+    renderApp('/history');
+    expect(await screen.findByText('Month: the months could not be loaded')).toBeVisible();
+    expect(screen.queryByText('Month: none yet')).toBeNull();
+  });
+
   it('offers a retry when the session cannot be read', async () => {
     server.use(...signedInHandlers());
     let calls = 0;
     server.use(http.get('/api/me', () => (calls++ === 0 ? unexpected() : HttpResponse.json({ username: 'nimal', displayName: 'Nimal', role: 'PREPARER' }))));
     renderApp('/history');
     expect(await screen.findByRole('alert')).toHaveTextContent('Your session could not be loaded');
+    expect(screen.getByText(HONESTY_LINE)).toBeVisible();
+    expect(screen.getByRole('heading', { level: 1, name: 'Your session' })).toBeVisible();
+    expect(document.title).toBe('Your session - VatMatch');
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(await screen.findByRole('heading', { level: 1, name: 'History' })).toBeVisible();
   });
@@ -84,24 +103,4 @@ describe('AppFrame', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Sign in' })).toBeVisible();
   });
 
-  it('[R19] resets the demo only after one question, and opens the newest month', async () => {
-    server.use(...signedInHandlers());
-    let resets = 0;
-    server.use(http.post('/api/demo/reset', () => { resets++; return new HttpResponse(null, { status: 204 }); }));
-    const router = renderApp('/history');
-    await userEvent.click(await screen.findByRole('button', { name: 'Reset the demo' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Reset the demo?' });
-    expect(dialog).toHaveTextContent("Everybody's uploads go");
-    expect(resets).toBe(0);
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Reset the demo' }));
-    await waitFor(() => expect(router.state.location.pathname).toBe('/months/2026-10'));
-    expect(resets).toBe(1);
-  });
-
-  it('[R19] has no reset button when demo mode is off', async () => {
-    server.use(...signedInHandlers(false));
-    renderApp('/history');
-    await screen.findByRole('heading', { level: 1, name: 'History' });
-    expect(screen.queryByRole('button', { name: 'Reset the demo' })).toBeNull();
-  });
 });

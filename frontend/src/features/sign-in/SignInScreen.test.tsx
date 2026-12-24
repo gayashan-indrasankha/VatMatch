@@ -51,7 +51,7 @@ describe('SignInScreen', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe('/months/2026-10'));
     expect(body).toEqual({ username: 'nimal', password: 'demo-pass-1' });
     // Wait until the frame has loaded all it asks for, so that no request is left over for the next test.
-    expect(await screen.findByRole('button', { name: 'Reset the demo' })).toBeVisible();
+    expect(await screen.findByText('(demo)')).toBeVisible();
   });
 
   it('says that the username or the password is wrong, and stays', async () => {
@@ -76,7 +76,7 @@ describe('SignInScreen', () => {
     await userEvent.type(screen.getByLabelText('Password'), 'x');
     await userEvent.click(screen.getByRole('button', { name: 'Sign in' }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/months/2026-09/records'));
-    expect(await screen.findByRole('button', { name: 'Reset the demo' })).toBeVisible();
+    expect(await screen.findByText('(demo)')).toBeVisible();
   });
 
   it('offers a retry when the demo accounts cannot be loaded', async () => {

@@ -43,6 +43,5 @@ export const getMe = () => send<User>('GET', '/api/me');
 export const login = (username: string, password: string) => send<User>('POST', '/api/login', { username, password });
 export const logout = () => send<void>('POST', '/api/logout');
 export const listMonths = () => send<MonthSummary[]>('GET', '/api/months');
-export const resetDemo = () => send<void>('POST', '/api/demo/reset');
 
 export type { DemoAccount };
