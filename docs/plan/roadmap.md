@@ -120,7 +120,7 @@ First the calendar gives way, then optional things, then small features. Never t
    3. Staging as a separate copy. The first production release is then tested before its address is shared
    4. Notes on mismatches (R21) and earlier versions on the screen (R22). The database keeps the history anyway
    5. Search and sorting beyond the filter by result (part of R11)
-3. A task is cut on the branch of the next lead task: it becomes optional in `tasks.json`, and no other task waits for it any more. If only a part is cut, the criteria change there.
+3. A cut is a small task of its own for the lead: the task that is cut becomes optional in `tasks.json`, and no other task waits for it any more. If only a part is cut, the criteria change there.
 4. **Never cut:** the matching rules and their tests, all-or-nothing approval, the lock and its tests, roles, XML and zip protection, the history, the evaluation, the review, honest documents, and going back after a bad release.
 
 A task that takes more than twice its estimate is stopped and discussed, not pushed through.

@@ -143,6 +143,7 @@ test('one task goes from start to merge, and every shortcut is refused', () => {
   assert.equal(git('branch', '--show-current'), 'main');
   assert.equal(git('branch', '--list', 'feature/*'), '');
   assert.match(task('status').text, /1 of 3 tasks are merged/);
+  assert.match(task('start', 'VM-01').text, /VM-01 is already merged/);
 });
 
 test('later tasks wait for the gate, and a gate needs all its tasks', () => {
@@ -186,6 +187,13 @@ test('a new agent takes over a task that an earlier one left open', () => {
   git('switch', 'feature/VM-02-add-the-second-thing');
   passes(at(second, 'start', 'VM-02'));
   assert.equal(git('branch', '--show-current'), 'main');
+  // A folder that is gone does not keep the branch, even if its lock is still there.
+  const gone = agent('gone');
+  git('worktree', 'add', '--detach', gone, 'origin/main');
+  passes(at(gone, 'start', 'VM-02'));
+  git('worktree', 'lock', '--reason', 'left by a crash', gone);
+  rmSync(gone, { recursive: true, force: true });
+  assert.match(passes(at(second, 'start', 'VM-02')), /Continuing/);
   rmSync(path.join(first, 'b/half-done.txt'));
 });
 
@@ -208,7 +216,8 @@ test('a check only counts for a clean commit with files of the task', () => {
 });
 
 test('engineer and reviewer work in their own folders, and the lead merges from the main one and tidies up', () => {
-  const [first, second, reviewer, busy] = ['first', 'second', 'reviewer', 'busy'].map(agent);
+  const [first, second, reviewer, busy, resumed] = ['first', 'second', 'reviewer', 'busy', 'resumed'].map(agent);
+  git('worktree', 'add', '-b', 'feature/VM-04-run-the-checks', resumed, 'origin/main');
   git('worktree', 'add', '--detach', reviewer, 'origin/main');
   git('worktree', 'add', '--detach', busy, 'origin/main');
   git('worktree', 'lock', '--reason', 'an agent is running', busy);
@@ -228,10 +237,12 @@ test('engineer and reviewer work in their own folders, and the lead merges from 
   assert.doesNotMatch(left, /second|reviewer/, 'finished folders are removed, also a locked one that has the merged branch');
   assert.match(left, /first/, 'a folder with unsaved files stays');
   assert.match(left, /busy/, 'a folder that an agent is using stays');
+  assert.match(left, /resumed/, 'so does the folder of a task that has no commit yet');
   assert.equal(git('branch', '--list', '*VM-02*', 'worktree-second'), '');
   assert.match(task('status').text, /2 of 3 tasks are merged/);
   git('worktree', 'unlock', busy);
-  for (const folder of [first, busy]) git('worktree', 'remove', '--force', folder);
+  for (const folder of [first, busy, resumed]) git('worktree', 'remove', '--force', folder);
+  git('branch', '-d', 'feature/VM-04-run-the-checks');
 });
 
 test('a missing, failed or unfinished job stops the merge', () => {
@@ -266,6 +277,11 @@ test('a new task is written down on its own branch, and other folders find it th
   commit('Add VM-05 to the task list');
   git('switch', 'main');
   assert.match(task('status').text, /Running\n {2}VM-05 Correct the second thing/);
+  // The next new task cannot take the same number.
+  list.tasks.at(-1).title = 'Correct the first thing';
+  write('docs/plan/tasks.json', JSON.stringify(list, null, 2));
+  assert.match(task('start', 'VM-05').text, /VM-05 already belongs to feature\/VM-05-correct-the-second-thing/);
+  git('restore', '.');
   const engineer = agent('engineer');
   git('worktree', 'add', '-b', 'worktree-engineer', engineer, 'origin/main');
   assert.match(at(engineer, 'show', 'VM-05').text, /VM-05 Correct the second thing/);
@@ -289,6 +305,11 @@ test('when main has moved, it is merged into the branch, and conflicts are named
   write('b/one.txt', 'both', engineer);
   commit('Merge main into VM-05', engineer);
   passes(at(engineer, 'verify', 'VM-05'));
+  // A conflict in the task list itself is explained, because no command works until it is solved.
+  const good = readFileSync(path.join(engineer, 'docs/plan/tasks.json'), 'utf8');
+  write('docs/plan/tasks.json', `<<<<<<< HEAD\n${good}`, engineer);
+  assert.match(at(engineer, 'show', 'VM-05').text, /cannot be read[\s\S]*the lead solves the conflict there/);
+  write('docs/plan/tasks.json', good, engineer);
 });
 
 test('three failed checks in a row stop the agent', () => {

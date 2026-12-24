@@ -82,7 +82,7 @@ All commands start with `node scripts/`. Their results are saved next to `.git`,
 
 ## What runs at the same time
 
-At most two engineers and one reviewer. The limit is the PC (2.5 GB of memory was free) and the Pro plan, not Claude Code.
+At most two engineers and one reviewer. In VM-31 it is three reviewers and no engineer. The limit is the PC (2.5 GB of memory was free) and the Pro plan, not Claude Code.
 
 | Rule | Why |
 |---|---|

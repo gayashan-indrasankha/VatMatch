@@ -13,6 +13,10 @@ export const git = (...args) => run('git', args);
 export function tryGit(...args) {
   try { return git(...args); } catch { return null; }
 }
+/** What Git complains about when it runs this, or nothing if it works. */
+export function complaint(...args) {
+  try { git(...args); return ''; } catch (error) { return error.stderr?.trim() || error.message; }
+}
 
 /** Everything on standard input. On Windows, an empty one can end in an error. */
 export function stdin() {

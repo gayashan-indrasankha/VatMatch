@@ -3,7 +3,7 @@
 import { spawnSync } from 'node:child_process';
 import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { commitProblems, git, pullRequestProblems, run, section, stdin, textProblems, tryGit } from './lib/git.mjs';
+import { commitProblems, complaint, git, pullRequestProblems, run, section, stdin, textProblems, tryGit } from './lib/git.mjs';
 import {
   branches, branchOf, doneTasks, evidenceFile, loadPlan, missingTests, nextGate, outside, passedGates, pathsOf, PLAN_FILES, readEvidence,
   readReports, renderLog, renderPlan, root, startable, stateOf, writeEvidence,
@@ -11,7 +11,7 @@ import {
 
 const [command = 'status', id, ...rest] = process.argv.slice(2);
 const top = root();
-const plan = loadPlan(top);
+const plan = readPlan();
 const done = doneTasks();
 const open = branches();
 const passed = passedGates();
@@ -32,6 +32,11 @@ const api = (route, ...args) => JSON.parse(gh('api', `repos/{owner}/{repo}/${rou
 function stop(...text) {
   console.error(text.flat().join('\n'));
   process.exit(1);
+}
+function readPlan() {
+  try { return loadPlan(top); } catch (error) {
+    return stop(`docs/plan/tasks.json cannot be read: ${error.message}`, 'If main was just merged into this branch, the lead solves the conflict there and then runs: node scripts/task.mjs render');
+  }
 }
 /** A session on the web reaches GitHub through an app, and GitHub shows the badge of that app. */
 function onlyOnThePc() {
@@ -137,24 +142,33 @@ const commands = {
     const changed = lines(git('status', '--porcelain')).map((l) => l.slice(3));
     if (changed.some((file) => !PLAN_FILES.includes(file))) stop('There are uncommitted changes here. Commit them first', changed);
     tryGit('fetch', '--prune', 'origin');
-    const waiting = t.after.filter((a) => !doneTasks().has(a));
+    const merged = doneTasks();
+    if (merged.has(t.id)) stop(`${t.id} is already merged. More work on it is a new task with the next free number`);
+    const taken = (branches().get(t.id) ?? []).map((name) => name.replace(/^origin\//, '')).find((name) => name !== branch);
+    if (taken) stop(`The number ${t.id} already belongs to ${taken}. Give this task the next free number`);
+    const waiting = t.after.filter((a) => !merged.has(a));
     if (waiting.length) stop(`${t.id} waits for ${waiting.join(', ')}`);
 
     const other = worktrees().find((w) => w.branch === branch && !same(w.folder, top));
-    if (other && !existsSync(other.folder)) git('worktree', 'prune');
-    else if (other) {
+    if (other && !existsSync(other.folder)) {
+      tryGit('worktree', 'unlock', other.folder);
+      git('worktree', 'prune');
+    } else if (other) {
       if (tryGit('-C', other.folder, 'switch', ...(other.main ? ['main'] : ['--detach'])) === null) stop(`${branch} is open in ${other.folder}, and Git cannot leave it there. Look at that folder first`);
       const unsaved = tryGit('-C', other.folder, 'status', '--porcelain');
       console.log(`Took the branch over from ${other.folder}${unsaved ? `. Unsaved files are still there:\n${unsaved}` : ''}`);
     }
     const fresh = !headOf(t);
-    if (tryGit('switch', ...(fresh ? ['--no-track', '-c', branch, 'origin/main'] : [branch])) === null) {
-      stop(`Git cannot switch to ${branch}, because the changed task list does not fit there. Put it aside with "git stash", update main, and bring it back`);
+    const problem = complaint('switch', ...(fresh ? ['--no-track', '-c', branch, 'origin/main'] : [branch]));
+    if (problem) {
+      stop(`Git cannot switch to ${branch}:`, problem, changed.length ? 'If the changed task list does not fit there, put it aside with "git stash", update main, and bring it back' : []);
     }
     console.log(`${fresh ? 'Started' : 'Continuing'} ${branch}`);
     if (changed.length) console.log(`The changed task list came along. Commit it first${t.agent === 'lead' ? '' : ', then run "git switch main" and give the task to its agent'}`);
     if (!fresh && tryGit('merge-base', '--is-ancestor', 'origin/main', 'HEAD') === null && tryGit('merge', 'origin/main', '-m', `Merge main into ${t.id}`) === null) {
-      stop('The newest main does not fit without help. Solve the conflicts in these files and commit:', git('diff', '--name-only', '--diff-filter=U'));
+      const files = lines(git('diff', '--name-only', '--diff-filter=U'));
+      stop('The newest main does not fit without help. Solve the conflicts in these files and commit:', files,
+        files.some((file) => PLAN_FILES.includes(file)) ? 'The task list belongs to the lead. An agent stops here and reports it' : []);
     }
   },
 
@@ -319,8 +333,11 @@ function tidy(branch) {
     if (tryGit('worktree', 'remove', own.folder) === null) console.log(`Not removed, because it has unsaved files or is in use: ${own.folder}`);
   }
   // Claude Code locks the working copy of an agent that runs for the first time, and Git keeps one with unsaved files.
+  // An agent that continues a task may have neither, so the folder of a task that is not merged stays as well.
+  const merged = doneTasks();
   for (const w of worktrees()) {
-    const old = !w.main && !w.locked && !same(w.folder, top) && w.folder.includes('.claude/worktrees/');
+    const owner = /\/(VM-\d+)-/.exec(w.branch ?? '')?.[1];
+    const old = !w.main && !w.locked && !same(w.folder, top) && w.folder.includes('.claude/worktrees/') && (!owner || merged.has(owner));
     if (old && tryGit('merge-base', '--is-ancestor', w.head, 'origin/main') !== null) tryGit('worktree', 'remove', w.folder);
   }
   if (git('branch', '--show-current') === branch) tryGit('switch', 'main');

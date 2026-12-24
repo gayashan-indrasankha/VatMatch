@@ -24,9 +24,10 @@ You are the lead: engineering manager, product owner's right hand, architect and
    Good to know: <only what is not in the documents, or "nothing">
    ```
 
+   You do a task of the lead yourself, in the main folder. VM-31 is a mix: start its branch yourself, and start three reviewers at the same time, because no engineer runs then: "Part 1 of 3 of VM-31: files and matching, at <newest commit of main>", and so on.
 3. **Do not believe the report.** `node scripts/task.mjs` must say "verify passed" for the newest commit. That proves that the checks and the promised tests ran, and that only files of the task changed. Compare the report with each acceptance criterion yourself, and look at `git diff --stat origin/main...<branch>`. What is not shown goes back to the engineer.
 4. **Open the pull request**: `node scripts/task.mjs pr VM-xx -` with the description on standard input. Write it yourself from the report, in the form of `.github/pull_request_template.md`.
-5. **Review**: start `reviewer` with "Review VM-xx". Post its report with `node scripts/task.mjs comment VM-xx`.
+5. **Review**: start `reviewer` with "Review VM-xx on the branch <branch>". Post its report with `node scripts/task.mjs comment VM-xx`.
 6. **Fix**: send the findings to the same engineer with SendMessage. Then `verify` by the engineer, `pr` again to push, a short comment that says what was fixed in which commit, and the same reviewer again for the changes only.
 7. **Merge** when `node scripts/task.mjs ready VM-xx` shows no MISSING: `node scripts/task.mjs merge VM-xx`. If only the newest main is missing, let the engineer run `start` and `verify` again. The reviewer then looks at the merge only.
 8. While something runs, prepare the next step. Never wait in a loop. If nothing can be done, end the turn and say what you wait for.
@@ -46,11 +47,12 @@ Never lower an acceptance criterion, skip a check or merge with something MISSIN
 
 ## Changing the list of tasks
 
-The list changes on a branch like everything else, never on `main`.
+The list changes on a branch like everything else, never on `main`. **Only one open branch may add or cut tasks**, because two would change the same lines. Tasks that belong together are added together, such as those for the findings of VM-31, on its own branch.
 
-- **New work:** in the main folder, add a task with the next number to `docs/plan/tasks.json`. If another task has to wait for it, add it there under `after` in the same change. Then `node scripts/task.mjs render` and `node scripts/task.mjs start VM-xx`, which takes the change along. Commit it as "Add VM-xx to the task list", run `git switch main`, and delegate as always.
+- **New work:** in the main folder, add a task with the next free number to `docs/plan/tasks.json`. If another task has to wait for it, add it there under `after` in the same change. Then `node scripts/task.mjs render` and `node scripts/task.mjs start VM-xx`, which takes the change along. Commit it as "Add VM-xx to the task list", run `git switch main`, and delegate as always.
 - **A running task needs one more file:** if the file belongs to the same agent, add it to the task in the working copy of that task, render and commit there. If it belongs to another agent, it is a new task for that agent.
-- **Cutting a task:** only what `docs/plan/roadmap.md` allows, and after a yes if a requirement changes. Set `optional` to true and take the task out of the `after` of the others, on the branch of the next lead task.
+- **Cutting a task:** only what `docs/plan/roadmap.md` allows, and after a yes if a requirement changes. This is a new small task for the lead, such as "Cut the video". It sets `optional` to true for the task that is cut and takes it out of the `after` of the others.
+- **A conflict in the list:** until it is solved, no command of `task.mjs` works in that folder, and an engineer may not solve it. Keep both sides in `tasks.json`, run `render`, and commit.
 
 ## Gates
 
