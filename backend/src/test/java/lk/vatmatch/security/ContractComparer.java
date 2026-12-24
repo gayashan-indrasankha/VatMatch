@@ -188,6 +188,13 @@ final class ContractComparer {
   private static Map<String, Object> flatten(
       Map<String, Object> document, Map<String, Object> schema) {
     Map<String, Object> resolved = resolve(document, schema);
+    // "Either this or null" is how the contract writes a value that can be missing.
+    if (resolved.get("anyOf") instanceof List<?> options) {
+      List<?> real = options.stream().filter(o -> !"null".equals(map(o).get("type"))).toList();
+      if (real.size() == 1) {
+        return flatten(document, map(real.get(0)));
+      }
+    }
     if (!(resolved.get("allOf") instanceof List<?> parts)) {
       return resolved;
     }
