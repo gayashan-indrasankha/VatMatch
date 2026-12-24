@@ -1,0 +1,21 @@
+# The database for the development PC. Start it with: docker compose up -d
+# The password is made up and works only on this computer, because the port is not open to the network.
+services:
+  postgres:
+    image: postgres:18
+    environment:
+      POSTGRES_DB: vatmatch
+      POSTGRES_USER: vatmatch
+      POSTGRES_PASSWORD: vatmatch-local-only
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - vatmatch-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U vatmatch -d vatmatch"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  vatmatch-data:
