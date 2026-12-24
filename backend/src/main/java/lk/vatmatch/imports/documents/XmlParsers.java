@@ -19,13 +19,18 @@ final class XmlParsers {
 
   static final int MAX_DEPTH = 100;
 
-  private static final DocumentBuilderFactory FACTORY = factory();
+  static {
+    // A parser that cannot be made safe stops the application at start, not at the first upload.
+    factory();
+  }
 
   private XmlParsers() {}
 
+  /** A new one for each file, because JAXP does not promise that a factory is thread-safe. */
   private static DocumentBuilderFactory factory() {
     try {
-      var factory = DocumentBuilderFactory.newInstance();
+      // The JDK parser by name, so a library on the class path cannot replace it.
+      var factory = DocumentBuilderFactory.newDefaultInstance();
       factory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
       factory.setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true);
       factory.setAttribute(XMLConstants.ACCESS_EXTERNAL_DTD, "");
@@ -44,7 +49,7 @@ final class XmlParsers {
   /** Throws {@link SAXException} for anything that is broken or unsafe. */
   static Document parse(byte[] bytes) throws SAXException {
     try {
-      DocumentBuilder builder = FACTORY.newDocumentBuilder();
+      DocumentBuilder builder = factory().newDocumentBuilder();
       // The default handler prints to the console, and the message may show file content.
       builder.setErrorHandler(
           new ErrorHandler() {

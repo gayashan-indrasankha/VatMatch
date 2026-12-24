@@ -20,6 +20,14 @@ public record SupplierDocument(
     BigDecimal vat,
     String creditedInvoiceNumber) {
 
+  public SupplierDocument {
+    // The name comes from a stranger, and PostgreSQL text cannot hold U+0000.
+    fileName = fileName.replaceAll("\\p{Cntrl}", "?");
+    if (fileName.length() > 200) {
+      fileName = fileName.substring(0, 200);
+    }
+  }
+
   /** What two files must share to be the same document: supplier, type and number. */
   String key() {
     return supplierTin + "|" + type + "|" + number;

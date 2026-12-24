@@ -14,7 +14,6 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 @Tag("R3")
 @Tag("R4")
-@Tag("R5")
 @Tag("T5")
 class SupplierDocumentReaderTest {
 
@@ -295,5 +294,22 @@ class SupplierDocumentReaderTest {
             xml, new String(xml, java.nio.charset.StandardCharsets.UTF_8).contains("<CreditNote"));
       }
     }
+  }
+
+  @Test
+  void showsNoControlCharactersAndAtMostTwoHundredCharactersOfAFileName() {
+    var document =
+        new SupplierDocument(
+            "a\nb\u0000c" + "x".repeat(300),
+            DocumentType.INVOICE,
+            "INV-1",
+            LocalDate.of(2026, 10, 12),
+            "999100001",
+            "Sample Ltd",
+            BigDecimal.ONE,
+            BigDecimal.ONE,
+            null);
+
+    assertThat(document.fileName()).startsWith("a?b?c").hasSize(200);
   }
 }

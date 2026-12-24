@@ -14,6 +14,7 @@ import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Random;
+import java.util.Set;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 import lk.vatmatch.imports.purchases.FileRefusedException;
@@ -278,5 +279,139 @@ class ZipAttackTest {
 
     assertThat(upload.fileCount()).isEqualTo(1);
     assertThat(upload.documents()).hasSize(1);
+  }
+
+  @Test
+  void countsTheBytesOfAFolderEntryTowardTheLimit() throws IOException {
+    var out = new ByteArrayOutputStream();
+    try (var zip = new ZipOutputStream(out)) {
+      zip.putNextEntry(new ZipEntry("a/"));
+      byte[] zeros = new byte[MB];
+      for (int i = 0; i < 101; i++) {
+        zip.write(zeros);
+      }
+      zip.putNextEntry(new ZipEntry("good.xml"));
+      zip.write(utf8(good(1)));
+    }
+
+    assertRefusedWhole(() -> read(out.toByteArray()), "larger than 100 MB after unzipping");
+  }
+
+  /** The two entries of a zip, and where the second one starts. */
+  private static int secondEntryStart(byte[] zip) {
+    int found = 0;
+    for (int i = 0; i + 3 < zip.length; i++) {
+      if (zip[i] == 'P'
+          && zip[i + 1] == 'K'
+          && zip[i + 2] == 3
+          && zip[i + 3] == 4
+          && ++found == 2) {
+        return i;
+      }
+    }
+    throw new IllegalStateException("No second entry");
+  }
+
+  private static byte[] twoFiles() {
+    return new Zips().add("a.xml", good(1)).add("b.xml", good(2)).bytes();
+  }
+
+  @Test
+  void refusesAZipThatIsCutRightAfterAnEntry() {
+    byte[] zip = twoFiles();
+    byte[] cut = Arrays.copyOf(zip, secondEntryStart(zip));
+
+    assertRefusedWhole(() -> read(cut), "damaged");
+  }
+
+  @Test
+  void refusesAZipWithGarbageAfterAnEntry() {
+    byte[] zip = twoFiles();
+    int at = secondEntryStart(zip);
+    byte[] garbage = Arrays.copyOf(zip, at + 100);
+    new Random(3).nextBytes(Arrays.copyOfRange(garbage, 0, 0));
+    for (int i = at; i < garbage.length; i++) {
+      garbage[i] = (byte) (i * 31);
+    }
+
+    assertRefusedWhole(() -> read(garbage), "damaged");
+  }
+
+  @Test
+  void refusesAZipWhoseSecondEntryCannotBeFoundButWhoseDirectoryStillListsIt() {
+    byte[] zip = twoFiles();
+    zip[secondEntryStart(zip)] = 'X';
+
+    assertRefusedWhole(() -> read(zip), "damaged");
+  }
+
+  @Test
+  void refusesAnEntryWhoseHeaderStatesASmallerSizeThanItsData() throws IOException {
+    var out = new ByteArrayOutputStream();
+    try (var zip = new ZipOutputStream(out)) {
+      for (String name : List.of("a.xml", "b.xml")) {
+        byte[] content = utf8(good(1));
+        var entry = new ZipEntry(name);
+        entry.setMethod(ZipEntry.STORED);
+        entry.setSize(content.length);
+        entry.setCompressedSize(content.length);
+        var crc = new java.util.zip.CRC32();
+        crc.update(content);
+        entry.setCrc(crc.getValue());
+        zip.putNextEntry(entry);
+        zip.write(content);
+        zip.closeEntry();
+      }
+    }
+    byte[] zip = out.toByteArray();
+    // Compressed and uncompressed size of the first header, at bytes 18 and 22.
+    zip[18] = 5;
+    zip[19] = 0;
+    zip[22] = 5;
+    zip[23] = 0;
+
+    assertRefusedWhole(() -> read(zip), "damaged");
+  }
+
+  /** Nothing in imports may touch the file system, so no uploaded name can become a path. */
+  static List<String> fileSystemUsers(com.tngtech.archunit.core.domain.JavaClasses classes) {
+    Set<String> fileTypes =
+        Set.of(
+            "java.io.File",
+            "java.io.FileOutputStream",
+            "java.io.FileWriter",
+            "java.io.RandomAccessFile",
+            "java.nio.file.Files",
+            "java.nio.file.Path",
+            "java.nio.file.Paths",
+            "java.nio.channels.FileChannel");
+    return classes.stream()
+        .filter(c -> c.getPackageName().startsWith("lk.vatmatch.imports"))
+        .filter(c ->
+            c.getDirectDependenciesFromSelf().stream()
+                .anyMatch(dependency -> fileTypes.contains(dependency.getTargetClass().getName())))
+        .map(com.tngtech.archunit.core.domain.JavaClass::getName)
+        .sorted()
+        .toList();
+  }
+
+  @Test
+  void noClassOfImportsUsesTheFileSystem() {
+    var classes =
+        new com.tngtech.archunit.core.importer.ClassFileImporter()
+            .withImportOption(
+                com.tngtech.archunit.core.importer.ImportOption.Predefined.DO_NOT_INCLUDE_TESTS)
+            .importPackages("lk.vatmatch");
+
+    assertThat(fileSystemUsers(classes)).isEmpty();
+  }
+
+  @Test
+  void theRuleFindsAClassThatWritesUnderAnUploadedName() {
+    var fixture =
+        new com.tngtech.archunit.core.importer.ClassFileImporter()
+            .importPackages("lk.vatmatch.imports.documents");
+
+    assertThat(fileSystemUsers(fixture)).contains("lk.vatmatch.imports.documents.UnsafeFileWriter");
   }
 }

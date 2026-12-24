@@ -1,9 +1,9 @@
 package lk.vatmatch.imports.documents;
 
+import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.PushbackInputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -40,17 +40,15 @@ public final class SupplierDocumentReader {
    * @throws FileRefusedException when the whole upload is refused
    */
   public DocumentUpload read(InputStream in, String uploadName, String companyTin) {
-    var counted = new CountingInputStream(in, MAX_UPLOAD_BYTES);
-    var pushback = new PushbackInputStream(counted, ZIP_START.length);
     try {
-      byte[] start = pushback.readNBytes(ZIP_START.length);
-      pushback.unread(start);
+      // At most 20 MB, counted while reading. The whole upload is kept so that the end of a zip
+      // can be checked against its central directory.
+      byte[] upload = new CountingInputStream(in, MAX_UPLOAD_BYTES).readAllBytes();
       var run = new Run(companyTin);
-      if (startsWith(start, ZIP_START) || startsWith(start, EMPTY_ZIP_START)) {
-        readZip(pushback, run);
+      if (startsWith(upload, ZIP_START) || startsWith(upload, EMPTY_ZIP_START)) {
+        readZip(upload, run);
       } else {
-        run.add(uploadName, readFile(pushback));
-        drain(pushback);
+        run.add(uploadName, upload.length > MAX_FILE_BYTES ? Bytes.TOO_BIG : upload);
       }
       return run.finish();
     } catch (UploadTooBig e) {
@@ -60,38 +58,57 @@ public final class SupplierDocumentReader {
     }
   }
 
-  private void readZip(InputStream in, Run run) throws IOException {
+  private void readZip(byte[] upload, Run run) throws IOException {
+    int declared = declaredEntries(upload);
+    if (declared > MAX_FILES) {
+      throw new FileRefusedException(
+          0, "The zip has more than " + MAX_FILES + " files, so nothing was read.");
+    }
     int entries = 0;
     long unzipped = 0;
-    try (var zip = new ZipInputStream(in, StandardCharsets.UTF_8)) {
+    try (var zip = new ZipInputStream(new ByteArrayInputStream(upload), StandardCharsets.UTF_8)) {
       ZipEntry entry;
       while ((entry = zip.getNextEntry()) != null) {
         if (++entries > MAX_FILES) {
           throw new FileRefusedException(
               0, "The zip has more than " + MAX_FILES + " files, so nothing was read.");
         }
-        if (entry.isDirectory()) {
-          continue;
-        }
+        // A folder can hold data too, and unpacking it costs the same, so it is counted as well.
         Bytes bytes = readEntry(zip, MAX_UNZIPPED_BYTES - unzipped);
         unzipped += bytes.total();
         if (unzipped > MAX_UNZIPPED_BYTES) {
           throw new FileRefusedException(
               0, "The zip is larger than 100 MB after unzipping, so nothing was read.");
         }
-        run.add(entry.getName(), bytes.tooBig() ? Bytes.TOO_BIG : bytes.content());
+        if (!entry.isDirectory()) {
+          run.add(entry.getName(), bytes.tooBig() ? Bytes.TOO_BIG : bytes.content());
+        }
       }
-      // Closing the zip closes the upload, so what is left is read before that.
-      drain(in);
     } catch (IllegalArgumentException e) {
       // A name that is not UTF-8 makes ZipInputStream throw this.
       throw new IOException("Damaged zip", e);
     }
+    // getNextEntry also returns null when the next bytes are not an entry header, so a cut or
+    // spoiled zip would lose the files after that point. The directory at the end counts them.
+    if (entries != declared) {
+      throw new IOException("The zip lists " + declared + " entries and " + entries + " were read");
+    }
   }
 
-  private byte[] readFile(InputStream in) throws IOException {
-    Bytes bytes = readEntry(in, Long.MAX_VALUE);
-    return bytes.tooBig() ? Bytes.TOO_BIG : bytes.content();
+  /** The number of entries that the end of the zip declares. Throws when there is no proper end. */
+  private static int declaredEntries(byte[] zip) throws IOException {
+    int lowest = Math.max(0, zip.length - 22 - 0xFFFF);
+    for (int i = zip.length - 22; i >= lowest; i--) {
+      if (zip[i] == 'P' && zip[i + 1] == 'K' && zip[i + 2] == 5 && zip[i + 3] == 6) {
+        int comment = (zip[i + 20] & 0xFF) | (zip[i + 21] & 0xFF) << 8;
+        if (i + 22 + comment == zip.length) {
+          int total = (zip[i + 10] & 0xFF) | (zip[i + 11] & 0xFF) << 8;
+          // 0xFFFF means "look in the zip64 record", and that is more than 5,000 anyway.
+          return total == 0xFFFF ? Integer.MAX_VALUE : total;
+        }
+      }
+    }
+    throw new IOException("The zip has no proper end");
   }
 
   /**
@@ -113,14 +130,6 @@ public final class SupplierDocumentReader {
       }
     }
     return new Bytes(total > MAX_FILE_BYTES ? null : kept.toByteArray(), total);
-  }
-
-  /** Reads what is left, so that an upload above 20 MB is noticed also after a small file. */
-  private static void drain(InputStream in) throws IOException {
-    byte[] buffer = new byte[8_192];
-    while (in.read(buffer) > 0) {
-      // Only the count of the counting stream matters.
-    }
   }
 
   private static boolean startsWith(byte[] bytes, byte[] start) {
