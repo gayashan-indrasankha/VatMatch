@@ -54,21 +54,33 @@ describe('MonthScreen', () => {
     expect(screen.getByText(/Approved, changed later: 0/)).toBeVisible();
   });
 
-  it('[R10] every number links to the records behind it', async () => {
+  it('[R10] every number links to the records behind it, with the full address', async () => {
     serve(() => HttpResponse.json(overview));
     renderApp('/months/2026-10');
     await screen.findByRole('row', { name: /Waiting for approval/ });
-    const href = (name: RegExp) => screen.getByRole('link', { name }).getAttribute('href');
-    expect(href(/4,412/)).toBe('/months/2026-10/records?result=MATCHED&approved=false');
-    expect(href(/^net 14$/)).toBe('/months/2026-10/records?result=AMOUNT_DIFFERS&approved=false&difference=NET');
-    expect(href(/^both 97$/)).toBe('/months/2026-10/records?result=AMOUNT_DIFFERS&approved=false&difference=BOTH');
-    const mismatchRow = screen.getByRole('row', { name: /In mismatches/ });
-    expect(within(mismatchRow).getByRole('link').getAttribute('href')).toContain('result=UNCLEAR');
-    const notReported = screen.getByRole('row', { name: /Not reported by supplier/ });
-    expect(within(notReported).getByRole('link', { name: /160/ }).getAttribute('href')).toBe('/months/2026-10/records?result=NOT_REPORTED&approved=false');
-    expect(href(/Not in your records: 38 invoices/)).toBe('/unrecorded');
-    expect(href(/Credit notes waiting: 2/)).toBe('/unrecorded');
-    expect(href(/october.csv/)).toBe('/imports');
+    const base = '/months/2026-10/records?';
+    const rowLink = (row: RegExp) => within(screen.getByRole('row', { name: row })).getByRole('link', { name: / records$/ }).getAttribute('href');
+    expect(rowLink(/Waiting for approval/)).toBe(base + 'result=MATCHED&approved=false');
+    expect(rowLink(/^Approved/)).toBe(base + 'approved=true');
+    expect(rowLink(/In mismatches/)).toBe(base + 'result=AMOUNT_DIFFERS&result=POSSIBLE_DUPLICATE&result=NOT_REPORTED&result=UNCLEAR&approved=false');
+    const results: [RegExp, string][] = [
+      [/^Amount differs/, 'AMOUNT_DIFFERS'],
+      [/^Possible duplicate/, 'POSSIBLE_DUPLICATE'],
+      [/^Not reported by supplier/, 'NOT_REPORTED'],
+      [/^Unclear/, 'UNCLEAR'],
+    ];
+    for (const [name, result] of results) {
+      const row = screen.getByRole('row', { name });
+      expect(within(row).getByRole('link', { name: / records$/ }).getAttribute('href')).toBe(base + 'result=' + result + '&approved=false');
+    }
+    const kind = (name: RegExp) => screen.getByRole('link', { name }).getAttribute('href');
+    expect(kind(/^net 14$/)).toBe(base + 'result=AMOUNT_DIFFERS&approved=false&difference=NET');
+    expect(kind(/^VAT 9$/)).toBe(base + 'result=AMOUNT_DIFFERS&approved=false&difference=VAT');
+    expect(kind(/^both 97$/)).toBe(base + 'result=AMOUNT_DIFFERS&approved=false&difference=BOTH');
+    expect(kind(/Approved, changed later: 0/)).toBe(base + 'approved=true');
+    expect(kind(/Not in your records: 38 invoices/)).toBe('/unrecorded');
+    expect(kind(/Credit notes waiting: 2/)).toBe('/unrecorded');
+    expect(kind(/october.csv/)).toBe('/imports');
   });
 
   it('opens the records with the keyboard', async () => {
