@@ -4,6 +4,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.forwardedUrl;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -119,5 +120,39 @@ class ScreenAddressIT extends DatabaseTestBase {
   @Test
   void keepsTheActuatorClosedExceptHealth() throws Exception {
     mvc.perform(get("/actuator/env")).andExpect(status().isUnauthorized());
+  }
+
+  @Test
+  @Tag("R17")
+  void sendsTheSecurityHeadersWithThePageAndWithEveryKindOfAnswer() throws Exception {
+    MockHttpSession preparer = SignIn.as(mvc, "preparer", PREPARER_PASSWORD);
+    var answers =
+        java.util.List.of(
+            mvc.perform(get("/months/2026-10")),
+            mvc.perform(get("/assets/app.js")),
+            mvc.perform(get("/api/info")),
+            mvc.perform(get("/api/me")),
+            mvc.perform(get("/api/unknown").session(preparer)),
+            mvc.perform(get("/api/demo/samples/x").session(preparer)),
+            mvc.perform(post("/api/login").content("{}")));
+    for (var answer : answers) {
+      answer
+          .andExpect(
+              header()
+                  .string(
+                      "Content-Security-Policy",
+                      "default-src 'self'; img-src 'self' data:; frame-ancestors 'none';"
+                          + " base-uri 'self'; form-action 'self'"))
+          .andExpect(header().string("X-Content-Type-Options", "nosniff"))
+          .andExpect(header().string("Referrer-Policy", "same-origin"));
+    }
+  }
+
+  @Test
+  @Tag("R17")
+  void sendsStrictTransportSecurityOnASecureRequestOnly() throws Exception {
+    mvc.perform(get("/api/info").secure(true))
+        .andExpect(header().string("Strict-Transport-Security", "max-age=31536000"));
+    mvc.perform(get("/api/info")).andExpect(header().doesNotExist("Strict-Transport-Security"));
   }
 }

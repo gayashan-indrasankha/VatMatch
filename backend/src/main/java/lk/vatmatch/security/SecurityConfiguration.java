@@ -14,6 +14,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.ProviderManager;
 import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
+import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
@@ -23,6 +24,7 @@ import org.springframework.security.web.context.HttpSessionSecurityContextReposi
 import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.security.web.csrf.CsrfException;
 import org.springframework.security.web.csrf.CsrfFilter;
+import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter.ReferrerPolicy;
 
 /**
  * The rules of docs/security.md "Who may do what". The first rule that fits a request decides, and
@@ -31,6 +33,11 @@ import org.springframework.security.web.csrf.CsrfFilter;
  */
 @Configuration
 class SecurityConfiguration {
+
+  /** Exactly the line in docs/security.md. */
+  static final String CONTENT_SECURITY_POLICY =
+      "default-src 'self'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'self';"
+          + " form-action 'self'";
 
   @Bean
   Mode mode(@Value("${vatmatch.demo:false}") boolean demo) {
@@ -61,6 +68,14 @@ class SecurityConfiguration {
       throws Exception {
     http.securityContext(context -> context.securityContextRepository(contextRepository))
         .csrf(csrf -> csrf.spa())
+        .headers(headers ->
+            headers
+                .contentSecurityPolicy(csp -> csp.policyDirectives(CONTENT_SECURITY_POLICY))
+                .contentTypeOptions(Customizer.withDefaults())
+                .referrerPolicy(referrer -> referrer.policy(ReferrerPolicy.SAME_ORIGIN))
+                // Spring sends this only on a secure request, as the standard asks.
+                .httpStrictTransportSecurity(
+                    hsts -> hsts.maxAgeInSeconds(31536000).includeSubDomains(false)))
         .addFilterAfter(new CsrfCookieFilter(), CsrfFilter.class)
         .logout(logout -> logout.disable())
         .requestCache(cache -> cache.disable())
