@@ -293,6 +293,21 @@ class PurchaseFileReaderTest {
   }
 
   @Test
+  void looksAtEveryByteOfALineThatIsLongerThanWhatIsKept() {
+    var text =
+        "PV-1,999100001,\""
+            + "é".repeat(9_000)
+            + "\n"
+            + GOOD.replace("PV-1", "PV-7")
+            + "\n"
+            + "y".repeat(9_000)
+            + "\",INV,2026-10-05,1.00,1.00";
+
+    assertThatThrownBy(() -> read(text))
+        .isInstanceOfSatisfying(FileRefusedException.class, e -> assertThat(e.line()).isEqualTo(2));
+  }
+
+  @Test
   void aQuoteInsideAValueRejectsOnlyThatRow() {
     var file =
         read(
