@@ -52,3 +52,50 @@ Locking only the rows that change would let two imports interleave their matchin
 ## Try it yourself
 
 In `Rematch.matchAgain`, move `insertResults` above `deleteResults`. `letsAnInvoiceMoveFromOneRecordToAnotherInOneImport` should fail with a duplicate key on `one_match_per_invoice`. Undo it with `git restore` of that one file.
+
+# Supplier documents and credit notes
+
+## The problem
+
+A supplier sends an invoice for Rs 40,000 and later a credit note that takes Rs 5,000 off it. The credit note can reach VatMatch first, and a zip can hold the same invoice twice with two different dates. The result for each purchase record must be the same whatever the order of the files, and a document that was saved must never change.
+
+## The idea
+
+| Step | Where | What it decides |
+|---|---|---|
+| Read the file | `SupplierDocumentReader`, no transaction | Which files are good, and which contradict each other inside the upload |
+| Lock the company row | `DocumentImporter.save` | Nobody else saves documents while this one compares |
+| Compare with what is saved | `DocumentPlan` | New, repeated, or rejected |
+| Save and match again | `DocumentWriter`, `Rematch` | Results follow the new `invoice_balance` |
+
+A credit note holds the supplier and the invoice number as text, not a database id. The view `invoice_balance` adds them up, so a credit note that came first counts as soon as its invoice exists. No code runs when the invoice arrives, except the same matching as for every upload.
+
+## Walk through the code
+
+1. `DocumentUploadController.java:60` reads the upload with the company TIN, holds no transaction, and writes the refusal event after the import has ended.
+2. `DocumentImporter.java:56` takes the company lock before `writer.existing` reads the saved documents. Read first, and two uploads of one invoice would both call it new.
+3. `DocumentPlan.java:37` ignores a document that says the same as a saved one and rejects one that does not. Nothing is changed, so a saved invoice is never rewritten.
+4. `DocumentImporter.java:63` starts a run only when a document is new. A repeated upload leaves the approver's open list valid.
+5. `DocumentImporter.java:75` calls `Rematch` once for the invoices and credit notes together. It writes `net_left` and `vat_left` the way the view works them out, and one `record_change` row for each record whose result changed.
+
+## What could go wrong
+
+- Reading the saved documents before the lock. `takesTheCompanyLockBeforeReadingWhatIsSaved` holds the lock with an uncommitted invoice and fails when the lock is skipped, because the upload then waits for nothing.
+- Keeping the first of two contradicting files makes the result depend on the order in the zip. `rejectsBothFilesWhenTwoFilesOfOneUploadContradictInEitherOrder` tries both orders.
+- A credit note whose invoice is missing must not be lost or fail the upload. `keepsACreditNoteWhoseInvoiceNeverComesAndChangesNoResult` shows it is saved and changes nothing.
+
+## What was not chosen
+
+Updating a saved document when a better one arrives would be simpler for the user, but approvals already used its amounts. A correction needs a new document number, as in real life.
+
+## Questions an interviewer could ask
+
+1. Why is a credit note linked by number and not by id? So it can arrive before its invoice.
+2. Why are both files rejected when two files contradict each other? Either could be right, and keeping one would depend on the order.
+3. What if the same invoice is uploaded again with another date? It is rejected with a reason, and the saved one stays.
+4. What if two preparers upload the same invoice at the same time? The second waits for the lock, then sees it as saved and counts it as repeated.
+5. What if the database fails while the results are written? Invoices, credit notes, the import and the supplier names are rolled back together, and only the refusal event stays.
+
+## Try it yourself
+
+In `DocumentImporter.save`, replace `runs.lockCompany()` with `0`. `takesTheCompanyLockBeforeReadingWhatIsSaved` should fail with "The upload never waited for the company lock". Undo it with `git restore` of that one file.
