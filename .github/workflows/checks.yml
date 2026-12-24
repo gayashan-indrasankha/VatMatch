@@ -99,7 +99,11 @@ jobs:
           echo "${GITLEAKS_SHA256}  gitleaks.tar.gz" | sha256sum --check
           tar -xzf gitleaks.tar.gz gitleaks
       - name: Look through the whole history
-        run: ./gitleaks git --redact --no-banner --verbose .
+        # gitleaks once said "0 commits scanned, no leaks found" for a folder it could not read as a repository,
+        # so a run that scanned no commit fails too.
+        run: |
+          ./gitleaks git --redact --no-banner --no-color --verbose . 2>&1 | tee gitleaks.log
+          grep -Eq '[1-9][0-9]* commits scanned' gitleaks.log
 
   dependencies:
     name: Dependencies
