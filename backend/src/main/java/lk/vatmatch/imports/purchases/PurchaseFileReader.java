@@ -1,25 +1,34 @@
 package lk.vatmatch.imports.purchases;
 
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.Reader;
+import java.io.PushbackInputStream;
 import java.io.StringReader;
 import java.io.UncheckedIOException;
 import java.math.BigDecimal;
-import java.nio.charset.CharacterCodingException;
+import java.nio.ByteBuffer;
+import java.nio.CharBuffer;
+import java.nio.charset.CharsetDecoder;
+import java.nio.charset.CodingErrorAction;
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.regex.Pattern;
+import org.apache.commons.csv.CSVFormat;
+import org.apache.commons.csv.CSVParser;
+import org.apache.commons.csv.CSVRecord;
 
 /**
  * Reads the CSV contract of "Purchase records (R1, R2)" in docs/design.md.
  *
- * <p>The file is read one line at a time, and each line is parsed alone. That is why a quote that
- * is not closed can never swallow the lines after it. Sizes are counted while reading.
+ * <p>The bytes are split into lines first, and each line is decoded and parsed alone. That is why a
+ * quote that is not closed can never swallow the lines after it. Sizes are counted while reading.
  */
 public final class PurchaseFileReader {
 
@@ -35,6 +44,16 @@ public final class PurchaseFileReader {
           "net_amount",
           "vat_amount");
 
+  /** No character takes more than 4 bytes in UTF-8, so a longer line has too many characters. */
+  private static final int MAX_LINE_BYTES = 4 * MAX_LINE_LENGTH;
+
+  private static final CSVFormat FORMAT =
+      CSVFormat.Builder.create()
+          .setDelimiter(',')
+          .setQuote('"')
+          .setIgnoreSurroundingSpaces(true)
+          .setTrim(true)
+          .get();
   private static final Pattern TIN = Pattern.compile("[0-9]{9}");
   private static final Pattern DATE = Pattern.compile("[0-9]{4}-[0-9]{2}-[0-9]{2}");
   private static final Pattern AMOUNT = Pattern.compile("[0-9]{1,13}(\\.[0-9]{1,2})?");
@@ -42,21 +61,20 @@ public final class PurchaseFileReader {
 
   /** Reads the file, or throws {@link FileRefusedException} when the whole file is refused. */
   public PurchaseFile read(InputStream in) {
-    var lines = new LineSource(new StrictUtf8Reader(in));
-    return readLines(lines);
+    return readLines(new LineSource(in));
   }
 
   /** Same as {@link #read(InputStream)} for text that is already decoded. */
   PurchaseFile read(String text) {
-    return readLines(new LineSource(new StringReader(text)));
+    return read(new java.io.ByteArrayInputStream(text.getBytes(StandardCharsets.UTF_8)));
   }
 
   private PurchaseFile readLines(LineSource lines) {
-    LineScanner header = lines.nextNonBlank();
-    if (header != null && header.unclosed()) {
+    Line header = lines.nextNonBlank();
+    if (header != null && header.scan().unclosed()) {
       throw new FileRefusedException(lines.number(), unclosedMessage(lines.number()));
     }
-    if (header == null || header.damaged() || !HEADER.equals(header.cells())) {
+    if (header == null || header.cells() == null || !HEADER.equals(header.cells())) {
       throw new FileRefusedException(
           Math.max(lines.number(), 1),
           "The first line must be exactly: " + String.join(",", HEADER));
@@ -66,7 +84,7 @@ public final class PurchaseFileReader {
     var problems = new ArrayList<RowProblem>();
     var linesByRef = new HashMap<String, List<Integer>>();
     int rowCount = 0;
-    LineScanner line;
+    Line line;
     while ((line = lines.nextNonBlank()) != null) {
       int number = lines.number();
       if (++rowCount > MAX_ROWS) {
@@ -74,10 +92,11 @@ public final class PurchaseFileReader {
             number,
             "The file has more than " + MAX_ROWS + " rows. Line " + number + " is the first over.");
       }
-      if (line.unclosed()) {
+      LineScanner scan = line.scan();
+      if (scan.unclosed()) {
         throw new FileRefusedException(number, unclosedMessage(number));
       }
-      String ref = line.ref();
+      String ref = scan.ref();
       if (!ref.isEmpty()) {
         linesByRef.computeIfAbsent(ref, k -> new ArrayList<>()).add(number);
       }
@@ -85,13 +104,16 @@ public final class PurchaseFileReader {
       if (line.tooLong()) {
         errors.add("This line is longer than " + MAX_LINE_LENGTH + " characters");
       }
-      if (line.strayQuote()) {
+      if (scan.strayQuote()) {
         errors.add("A quote may only stand around a whole value");
       }
-      if (line.controlCharacter()) {
+      if (scan.controlCharacter()) {
         errors.add("This line has a control character, which is not allowed");
       }
-      PurchaseRow row = errors.isEmpty() ? validate(number, line, errors) : null;
+      if (errors.isEmpty() && line.cells() == null) {
+        errors.add("The quotes on this line are not correct");
+      }
+      PurchaseRow row = errors.isEmpty() ? validate(number, line.cells(), errors) : null;
       if (row != null) {
         rows.add(row);
       } else {
@@ -151,11 +173,9 @@ public final class PurchaseFileReader {
             + ", so none of these rows was used");
   }
 
-  private static PurchaseRow validate(int line, LineScanner scanned, List<String> errors) {
-    List<String> cells = scanned.cells();
-    if (scanned.cellCount() != HEADER.size()) {
-      errors.add(
-          "The line has " + scanned.cellCount() + " columns, but " + HEADER.size() + " are needed");
+  private static PurchaseRow validate(int line, List<String> cells, List<String> errors) {
+    if (cells.size() != HEADER.size()) {
+      errors.add("The line has " + cells.size() + " columns, but " + HEADER.size() + " are needed");
       return null;
     }
     String ref = cells.get(0);
@@ -218,20 +238,33 @@ public final class PurchaseFileReader {
     return value.signum() > 0 ? value.setScale(2) : null;
   }
 
+  /** One line: what the byte scan saw, and the cells when Commons CSV could read them. */
+  private record Line(LineScanner scan, boolean tooLong, List<String> cells) {}
+
   /**
-   * Reads the characters of one line through a {@link LineScanner}. Nothing is kept beyond {@link
-   * #MAX_LINE_LENGTH} characters of a line, but every character is looked at.
+   * Splits the bytes into lines at \n, \r and \r\n. At most {@link #MAX_LINE_BYTES} bytes of a line
+   * are kept, but every byte is looked at. A kept line is decoded with a UTF-8 decoder that reports
+   * bad bytes, so the line of a bad byte is known.
    */
   private static final class LineSource {
-    private final Reader reader;
+    private final InputStream in;
+    private final byte[] buffer = new byte[8_192];
+    private int position;
+    private int limit;
     private int number;
-    private int pushedBack = -2;
-    private boolean first = true;
-    private boolean started;
-    private boolean badByteNext;
 
-    LineSource(Reader reader) {
-      this.reader = reader;
+    LineSource(InputStream input) {
+      var pushback = new PushbackInputStream(input, 3);
+      try {
+        // Excel puts the invisible mark (BOM) at the start of a UTF-8 file. It is not data.
+        byte[] start = pushback.readNBytes(3);
+        if (!Arrays.equals(start, new byte[] {(byte) 0xEF, (byte) 0xBB, (byte) 0xBF})) {
+          pushback.unread(start);
+        }
+      } catch (IOException e) {
+        throw new UncheckedIOException(e);
+      }
+      this.in = pushback;
     }
 
     int number() {
@@ -239,82 +272,111 @@ public final class PurchaseFileReader {
     }
 
     /** The next line that has more than spaces on it, or null at the end. */
-    LineScanner nextNonBlank() {
-      LineScanner line;
+    Line nextNonBlank() {
+      Line line;
       while ((line = next()) != null) {
-        if (!line.blank()) {
+        if (!line.scan().blank()) {
           return line;
         }
       }
       return null;
     }
 
-    private LineScanner next() {
+    private Line next() {
       try {
-        if (badByteNext) {
-          throw notUtf8(number + 1);
-        }
-        int c = read();
-        if (c == -1) {
+        int b = read();
+        if (b == -1) {
           return null;
         }
         number++;
-        started = true;
         var scanner = new LineScanner();
-        while (c != -1 && c != '\n' && c != '\r') {
-          scanner.feed((char) c);
-          c = read();
-        }
-        if (c == '\r') {
-          try {
-            int following = read();
-            if (following != '\n') {
-              pushedBack = following;
-            }
-          } catch (CharacterCodingException e) {
-            // The bad byte starts the next line, so that line is the one to name.
-            badByteNext = true;
+        var kept = new ByteArrayOutputStream();
+        boolean overflow = false;
+        while (b != -1 && b != '\n' && b != '\r') {
+          scanner.feed(b);
+          if (kept.size() < MAX_LINE_BYTES) {
+            kept.write(b);
+          } else {
+            overflow = true;
           }
+          b = read();
         }
-        started = false;
+        if (b == '\r' && peek() == '\n') {
+          read();
+        }
         scanner.finish();
-        return scanner;
-      } catch (CharacterCodingException e) {
-        throw notUtf8(started ? number : number + 1);
+        return decode(scanner, kept.toByteArray(), overflow);
       } catch (IOException e) {
         throw new UncheckedIOException(e);
       }
     }
 
-    private static FileRefusedException notUtf8(int line) {
-      return new FileRefusedException(
-          line,
-          "The file is not UTF-8 text. Save it as UTF-8. The problem is on line " + line + ".");
+    private Line decode(LineScanner scanner, byte[] bytes, boolean overflow) {
+      CharsetDecoder decoder =
+          StandardCharsets.UTF_8
+              .newDecoder()
+              .onMalformedInput(CodingErrorAction.REPORT)
+              .onUnmappableCharacter(CodingErrorAction.REPORT);
+      var text = CharBuffer.allocate(bytes.length);
+      // A line that was cut may end inside a character, which is not an error.
+      var result = decoder.decode(ByteBuffer.wrap(bytes), text, !overflow);
+      if (result.isError()) {
+        throw new FileRefusedException(
+            number,
+            "The file is not UTF-8 text. Save it as UTF-8. The problem is on line " + number + ".");
+      }
+      text.flip();
+      boolean tooLong = overflow || text.length() > MAX_LINE_LENGTH;
+      List<String> cells = null;
+      if (!tooLong && !scanner.strayQuote() && !scanner.controlCharacter()) {
+        cells = cellsOf(text.toString());
+      }
+      return new Line(scanner, tooLong, cells);
+    }
+
+    /** The cells of one clean line, or null when Commons CSV does not accept it. */
+    private static List<String> cellsOf(String text) {
+      try (CSVParser parser =
+          CSVParser.builder().setFormat(FORMAT).setReader(new StringReader(text)).get()) {
+        List<CSVRecord> records = parser.getRecords();
+        if (records.size() != 1) {
+          return null;
+        }
+        var cells = new ArrayList<String>();
+        records.get(0).forEach(cells::add);
+        return cells;
+      } catch (IOException | UncheckedIOException | IllegalArgumentException e) {
+        return null;
+      }
     }
 
     private int read() throws IOException {
-      int c;
-      if (pushedBack != -2) {
-        c = pushedBack;
-        pushedBack = -2;
-      } else {
-        c = reader.read();
-      }
-      if (first) {
-        first = false;
-        if (c == '\uFEFF') {
-          return read();
+      if (position == limit) {
+        limit = in.read(buffer, 0, buffer.length);
+        position = 0;
+        if (limit <= 0) {
+          limit = position = 0;
+          return -1;
         }
       }
-      return c;
+      return buffer[position++] & 0xFF;
+    }
+
+    private int peek() throws IOException {
+      int b = read();
+      if (b != -1) {
+        position--;
+      }
+      return b;
     }
   }
 
   /**
-   * Splits one line into cells, one character at a time. A quote opens a quoted value only at the
-   * start of a cell, so a quote in the middle of a value cannot swallow later lines. Only the first
-   * {@link #MAX_LINE_LENGTH} characters are kept, and at most {@link #MAX_CELLS} cells, however
-   * long the line is.
+   * Looks at every byte of one line and answers the questions that Commons CSV does not: does a
+   * quote that opened a value stay open, does a quote stand inside a value, is there a control
+   * character, and what is the first cell. A quote opens a quoted value only at the start of a
+   * cell, so a quote in the middle of a value cannot swallow later lines. The bytes of a non-ASCII
+   * character are all above 0x7F, so they can never be mistaken for a quote or a comma.
    */
   private static final class LineScanner {
     private enum State {
@@ -326,21 +388,17 @@ public final class PurchaseFileReader {
       GARBAGE
     }
 
-    private static final int MAX_CELLS = 8;
-
-    private final List<String> cells = new ArrayList<>();
-    private final StringBuilder cell = new StringBuilder();
+    private final ByteArrayOutputStream firstCell = new ByteArrayOutputStream();
     private State state = State.CELL_START;
-    private int length;
     private int cellCount;
     private boolean quotedCell;
+    private boolean quotedFirst;
     private boolean nonSpace;
     private boolean stray;
     private boolean control;
     private boolean unclosed;
 
-    void feed(char c) {
-      length++;
+    void feed(int c) {
       boolean space = c == ' ' || c == '\t';
       if (!space) {
         nonSpace = true;
@@ -415,47 +473,29 @@ public final class PurchaseFileReader {
       endCell();
     }
 
-    private void keep(char c) {
-      if (length <= MAX_LINE_LENGTH) {
-        cell.append(c);
+    private void keep(int c) {
+      if (cellCount == 0 && firstCell.size() < MAX_LINE_BYTES) {
+        firstCell.write(c);
       }
     }
 
     private void endCell() {
-      int end = cell.length();
-      if (!quotedCell) {
-        while (end > 0 && (cell.charAt(end - 1) == ' ' || cell.charAt(end - 1) == '\t')) {
-          end--;
-        }
-      }
-      if (cells.size() < MAX_CELLS) {
-        cells.add(cell.substring(0, end));
+      if (cellCount == 0) {
+        quotedFirst = quotedCell;
       }
       cellCount++;
-      cell.setLength(0);
       quotedCell = false;
       state = State.CELL_START;
     }
 
-    List<String> cells() {
-      return cells;
-    }
-
-    int cellCount() {
-      return cellCount;
-    }
-
     /** What the first cell says, which is the record reference of a data line. */
     String ref() {
-      return cells.get(0);
+      String text = firstCell.toString(StandardCharsets.UTF_8);
+      return quotedFirst ? text : text.stripTrailing();
     }
 
     boolean blank() {
       return !nonSpace;
-    }
-
-    boolean tooLong() {
-      return length > MAX_LINE_LENGTH;
     }
 
     boolean strayQuote() {
@@ -469,10 +509,6 @@ public final class PurchaseFileReader {
     /** A quote opened a value and the line ended before it was closed. */
     boolean unclosed() {
       return unclosed;
-    }
-
-    boolean damaged() {
-      return stray || control || tooLong();
     }
   }
 }
