@@ -23,7 +23,7 @@ Three numbers decide: wrong matches divided by automatic matches (Q1, at most 0.
 2. `backend/src/test/java/lk/vatmatch/evaluation/Baselines.java:92` is the shared skeleton of the three simple methods: find every pair that fits, sort the best first, give each invoice once. The sort at line 127 is the rule "best scores first, then the earliest record".
 3. `backend/src/test/java/lk/vatmatch/evaluation/Judge.java:16` compares one method with the right answers. Line 30 is the definition of a correct match: the right invoice, and an answer that allows a match.
 4. `backend/src/test/java/lk/vatmatch/evaluation/Stats.java:13` finds the highest real rate that still has a 5% chance of showing what was seen. It adds probabilities as logarithms, because 320,000 records would round them to zero.
-5. `backend/src/test/java/lk/vatmatch/evaluation/Plan.java:57` chooses the seeds. The final seeds 9001 to 9064 only work with `-Dfinal`, so nobody uses them by accident.
+5. `backend/src/test/java/lk/vatmatch/evaluation/Plan.java:65` chooses the seeds. A trial run must start at seed 1 to 37, so that it stays inside seeds 1 to 100, and the final seeds 9001 to 9064 only work with `-Dfinal`.
 
 `Properties.java:22` also checks four things for VatMatch's rules in every month: one result for each record, no invoice used twice, the same answer in any order, and no change to other records when half of the matched ones are approved.
 
