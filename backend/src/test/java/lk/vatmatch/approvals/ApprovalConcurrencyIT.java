@@ -55,6 +55,10 @@ class ApprovalConcurrencyIT extends DatabaseTestBase {
           + "PV-1006,999100001,Sample Paper Supplies (Pvt) Ltd,26OCT_COL_00140,2026-10-12,"
           + "40000.00,7200.00\n";
 
+  /** The same record again, and one new record of another supplier that has no invoice. */
+  private static final String PV_1006_AND_A_NEW_ONE =
+      PV_1006 + "PV-2000,999100002,Other Supplier,ZZ-1,2026-10-12,1000.00,180.00\n";
+
   @LocalServerPort int port;
   @Autowired JdbcTemplate jdbc;
   @Autowired JsonMapper json;
@@ -350,6 +354,41 @@ class ApprovalConcurrencyIT extends DatabaseTestBase {
     // The approval itself is as it was.
     assertThat(jdbc.queryForObject("SELECT vat FROM approval_item", BigDecimal.class))
         .isEqualByComparingTo("7200.00");
+  }
+
+  @Test
+  @Tag("R14")
+  @Tag("T16")
+  void c9_approvesWhenAnImportThatWaitedChangedNoneOfTheSelectedRecords() throws Exception {
+    Session preparer = api.signIn("preparer", PREPARER_PASSWORD);
+    importInvoiceAndRecord(preparer, PV_1006);
+    JsonNode list = api.get(approver, "/api/months/2026-10/record-ids").body();
+    int viewedRun = list.path("run").asInt();
+
+    CompletableFuture<Answer> importing;
+    CompletableFuture<Answer> approval;
+    try (CompanyLock lock = CompanyLock.hold(dataSource)) {
+      importing =
+          async(() ->
+              api.upload(
+                  preparer,
+                  "/api/months/2026-10/purchases",
+                  "purchases.csv",
+                  PV_1006_AND_A_NEW_ONE.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+      waitUntilWaiting(jdbc, 1);
+      approval = async(() -> api.approve(approver, UUID.randomUUID(), viewedRun, ids(list)));
+      waitUntilWaiting(jdbc, 2);
+      lock.commit();
+    }
+
+    assertThat(importing.get(30, TimeUnit.SECONDS).status()).isEqualTo(201);
+    // The import really ran in between: a new run began and a new record exists.
+    assertThat(jdbc.queryForObject("SELECT current_run FROM company", Integer.class))
+        .isGreaterThan(viewedRun);
+    assertThat(count(jdbc, "purchase")).isEqualTo(2);
+    Answer answer = approval.get(30, TimeUnit.SECONDS);
+    assertThat(answer.status()).as(answer.body().toString()).isEqualTo(201);
+    assertThat(answer.body().path("records").asInt()).isEqualTo(1);
   }
 
   // ---- C10 to C12: refusals and failures ----
