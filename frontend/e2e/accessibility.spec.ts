@@ -183,14 +183,34 @@ test.describe('Everything works with the keyboard alone [Q5]', () => {
     await page.keyboard.press('Enter');
     const done = page.getByRole('dialog', { name: 'Records approved' });
     await expect(done).toContainText('Approved 4 records');
-    // The focus does not move into this dialog after the approval (reported to the owner of the screen), so Tab is used to reach Close.
-    await tabTo(page, done.getByRole('button', { name: 'Close' }), 'the Close button', 10);
+    // The focus is already in this dialog, so Tab reaches Close without a detour, and Enter closes it.
+    await expect(done.getByRole('heading', { name: 'Records approved' })).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(done.getByRole('button', { name: 'Close' })).toBeFocused();
     await page.keyboard.press('Enter');
     await expect(page.getByRole('dialog')).toHaveCount(0);
 
     await tabTo(page, page.getByRole('navigation', { name: 'Screens' }).getByRole('link', { name: 'History', exact: true }), 'the link History');
     await page.keyboard.press('Enter');
     await expect(page.getByRole('row', { name: /demo-approver approved 4 records\./ })).toBeVisible();
+  });
+
+  test('[Q5] after an approval the focus is in the dialog, and Escape moves it to the notice', async ({ browser, baseURL }) => {
+    const preparer = await visitor(browser, baseURL, 'Preparer');
+    await resetDemo(preparer.page);
+    await uploadOctoberSamples(preparer.page);
+    const { page } = await visitor(browser, baseURL, 'Approver');
+    await openRecords(page, '2026-10', 'Matched');
+    await page.getByRole('button', { name: 'Select all matched records' }).click();
+    await page.getByRole('button', { name: 'Approve 4 records' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Approve 4 records' }).press('Enter');
+    const done = page.getByRole('dialog', { name: 'Records approved' });
+    await expect(done).toBeVisible();
+    await expect(done.getByRole('heading', { name: 'Records approved' })).toBeFocused();
+    expect(await page.evaluate(() => !!document.activeElement?.closest('dialog'))).toBe(true);
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(page.getByText(/^The approval was saved: 4 records/)).toBeFocused();
   });
 
   test('[Q5] a preparer uploads a file and writes a note without a mouse', async ({ page }) => {
