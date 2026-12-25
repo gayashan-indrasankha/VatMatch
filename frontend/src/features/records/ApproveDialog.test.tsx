@@ -253,6 +253,6 @@ describe('Approving', () => {
     await screen.findByText(/from run 17 to run 18/);
     expect(screen.getByRole('dialog')).toBeVisible();
     release();
-    expect(await screen.findByText(/Approved 3 records of October 2026/)).toBeVisible();
+    expect(await within(await screen.findByRole('dialog', { name: 'Records approved' })).findByText(/Approved 3 records of October 2026/)).toBeVisible();
   });
 });
