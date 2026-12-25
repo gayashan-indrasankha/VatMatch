@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { expect, type Browser, type BrowserContext, type Page } from '@playwright/test';
 
 export const HONESTY_LINE = 'Made-up data. Not connected to any tax system. Not affiliated with the IRD.';
@@ -68,4 +70,25 @@ export function countIn(text: string | null): number {
 export async function uploadOctoberSamples(page: Page) {
   await upload(page, 'suppliers', { sample: 'supplier-documents.zip' });
   await upload(page, 'purchases', { sample: 'purchases.csv' }, '2026-10');
+}
+
+/** The header that every request which changes something must repeat (api.yaml, top). */
+export async function csrfHeader(context: BrowserContext): Promise<Record<string, string>> {
+  const token = (await context.cookies()).find((c) => c.name === 'XSRF-TOKEN');
+  if (!token) throw new Error('The session has no XSRF-TOKEN cookie');
+  return { 'X-XSRF-TOKEN': token.value };
+}
+
+/** A purchase file of October 2026 in which one value of the sample is changed, as a preparer who corrects a record. */
+export function changedPurchases(from: string, to: string): Upload {
+  const original = readFileSync(fileURLToPath(new URL('../../docs/samples/purchases.csv', import.meta.url)), 'utf8');
+  if (!original.includes(from)) throw new Error(`The sample file has no "${from}"`);
+  return { name: 'purchases-corrected.csv', mimeType: 'text/csv', buffer: Buffer.from(original.replace(from, to)) };
+}
+
+/** The records screen of a month, with the chip of one result pressed. */
+export async function openRecords(page: Page, month: string, chip?: string) {
+  await page.goto(`/months/${month}/records`);
+  await expect(page.getByRole('heading', { level: 1, name: /^Records, / })).toBeVisible();
+  if (chip) await page.getByRole('group', { name: 'Show results' }).getByRole('button', { name: new RegExp(`^${chip}`) }).click();
 }
