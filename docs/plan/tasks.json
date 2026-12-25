@@ -449,6 +449,18 @@
       "tests": ["demo.spec.ts", "month.spec.ts", "records.spec.ts", "honesty.spec.ts", "xss.spec.ts", "accessibility.spec.ts"], "verify": ["browser"]
     },
     {
+      "id": "VM-44", "title": "Ignore the made-up key in the first browser tests", "kind": "fix", "epic": "Delivery", "day": 5,
+      "agent": "lead", "size": "S", "after": ["VM-01"], "covers": [],
+      "files": [".gitleaksignore"],
+      "read": ["docs/delivery.md#checks-on-every-pull-request"],
+      "deliver": "The Secrets check passes again, because the fixed idempotency key in commit 41772e9 of the browser tests is known to be made up",
+      "accept": [
+        "Only the fingerprint of that one finding is added, with a comment that says why",
+        "The Secrets check of this pull request passes"
+      ],
+      "tests": [], "verify": ["docs"]
+    },
+    {
       "id": "VM-29", "title": "Set up staging on Azure", "kind": "build", "epic": "Delivery", "day": 5,
       "agent": "platform-engineer", "size": "M", "after": ["VM-19"], "covers": [],
       "files": [".github/workflows/**", "deploy/**", "docs/runbook.md"],

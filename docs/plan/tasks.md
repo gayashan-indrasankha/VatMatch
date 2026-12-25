@@ -39,6 +39,7 @@ Sizes are estimates of the agents' time from start to merge, with checks, review
 | [VM-26](#vm-26-add-the-public-demo) | Add the public demo | backend-engineer | M | 5 | VM-13, VM-18, VM-20 | R19, T21 |
 | [VM-27](#vm-27-attack-the-running-application) | Attack the running application | qa-engineer | L | 5 | VM-21, VM-26 | R17, Q7, T12, T13, T14, T18, T19, T22 |
 | [VM-28](#vm-28-test-the-application-in-a-browser) | Test the application in a browser | qa-engineer | L | 5 | VM-19, VM-21, VM-24, VM-26 | R10, R11, R19, R20, Q5, T11 |
+| [VM-44](#vm-44-ignore-the-made-up-key-in-the-first-browser-tests) | Ignore the made-up key in the first browser tests | lead | S | 5 | VM-01 | - |
 | [VM-29](#vm-29-set-up-staging-on-azure) | Set up staging on Azure | platform-engineer | M | 5 | VM-19 | - |
 | [VM-30](#vm-30-measure-the-speed) | Measure the speed | qa-engineer | S | 5 | VM-20, VM-25 | Q3 |
 | [VM-31](#vm-31-review-the-whole-code-base) | Review the whole code base | reviewer | L | 6 | VM-22, VM-25, VM-27, VM-28, VM-30 | - |
@@ -473,6 +474,17 @@ Browser tests that follow the user stories from sign-in to approval, also in CI.
   - Every screen passes the accessibility check and can be used with the keyboard alone
   - A script hidden in a supplier name, a file name or a note is shown as text
   - CI has a job called Browser that runs them against the image, and it has been seen failing
+
+## VM-44 Ignore the made-up key in the first browser tests
+
+The Secrets check passes again, because the fixed idempotency key in commit 41772e9 of the browser tests is known to be made up.
+
+- **Who and where:** lead, on `fix/VM-44-ignore-the-made-up-key-in-the-first-browser-tests`, in `.gitleaksignore`
+- **Read first:** [delivery.md, checks on every pull request](../delivery.md#checks-on-every-pull-request)
+- **Checked with:** `node scripts/check-docs.mjs`
+- **Accepted when:**
+  - Only the fingerprint of that one finding is added, with a comment that says why
+  - The Secrets check of this pull request passes
 
 ## VM-29 Set up staging on Azure
 
