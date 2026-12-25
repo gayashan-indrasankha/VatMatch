@@ -103,8 +103,13 @@ public final class SupplierDocumentReader {
         int comment = (zip[i + 20] & 0xFF) | (zip[i + 21] & 0xFF) << 8;
         if (i + 22 + comment == zip.length) {
           int total = (zip[i + 10] & 0xFF) | (zip[i + 11] & 0xFF) << 8;
-          // 0xFFFF means "look in the zip64 record", and that is more than 5,000 anyway.
-          return total == 0xFFFF ? Integer.MAX_VALUE : total;
+          if (total == 0xFFFF) {
+            // 0xFFFF means "look in the zip64 record". A small zip can have it too, when its tool
+            // always writes that record, so the count is unknown and the zip is not understood.
+            throw new FileRefusedException(
+                0, "The zip is of a kind that VatMatch does not understand, so nothing was read.");
+          }
+          return total;
         }
       }
     }
@@ -195,10 +200,13 @@ public final class SupplierDocumentReader {
         byKey.computeIfAbsent(d.key(), k -> new ArrayList<>()).add(d);
       }
       var kept = new ArrayList<SupplierDocument>();
+      var collapsed = new LinkedHashMap<String, List<String>>();
       for (List<SupplierDocument> same : byKey.values()) {
         SupplierDocument first = same.get(0);
         if (same.stream().allMatch(first::sameContentAs)) {
           kept.add(first);
+          collapsed.put(
+              first.key(), same.stream().skip(1).map(SupplierDocument::fileName).toList());
         } else {
           for (SupplierDocument d : same) {
             problems.add(
@@ -209,7 +217,7 @@ public final class SupplierDocumentReader {
           }
         }
       }
-      return new DocumentUpload(files, List.copyOf(kept), List.copyOf(problems));
+      return new DocumentUpload(files, List.copyOf(kept), List.copyOf(problems), collapsed);
     }
   }
 }

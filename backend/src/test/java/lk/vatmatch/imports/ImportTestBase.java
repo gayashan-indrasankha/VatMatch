@@ -86,6 +86,18 @@ public abstract class ImportTestBase extends DatabaseTestBase {
   protected Answer upload(
       Session session, String month, String fileName, byte[] content, Integer confirmedRemovals)
       throws Exception {
+    String query = confirmedRemovals == null ? "" : "?confirmedRemovals=" + confirmedRemovals;
+    return post(session, "/api/months/" + month + "/purchases" + query, fileName, content);
+  }
+
+  /** Uploads one XML file or one zip of supplier documents, as a browser does. */
+  protected Answer uploadDocuments(Session session, String fileName, byte[] content)
+      throws Exception {
+    return post(session, "/api/supplier-documents", fileName, content);
+  }
+
+  private Answer post(Session session, String path, String fileName, byte[] content)
+      throws Exception {
     String boundary = "----vatmatch" + System.nanoTime();
     ByteArrayOutputStream body = new ByteArrayOutputStream();
     body.write(
@@ -93,15 +105,14 @@ public abstract class ImportTestBase extends DatabaseTestBase {
                 + boundary
                 + "\r\nContent-Disposition: form-data; name=\"file\"; filename=\""
                 + fileName
-                + "\"\r\nContent-Type: text/csv\r\n\r\n")
+                + "\"\r\nContent-Type: application/octet-stream\r\n\r\n")
             .getBytes(StandardCharsets.UTF_8));
     body.write(content);
     body.write(("\r\n--" + boundary + "--\r\n").getBytes(StandardCharsets.UTF_8));
-    String query = confirmedRemovals == null ? "" : "?confirmedRemovals=" + confirmedRemovals;
     HttpResponse<String> raw =
         send(
             "POST",
-            "/api/months/" + month + "/purchases" + query,
+            path,
             session.cookies(),
             session.token(),
             "multipart/form-data; boundary=" + boundary,
@@ -142,6 +153,36 @@ public abstract class ImportTestBase extends DatabaseTestBase {
         .map(h -> h.substring(name.length() + 1).split(";")[0])
         .reduce((first, second) -> second)
         .orElseThrow(() -> new AssertionError("No cookie " + name));
+  }
+
+  /** One of the made-up sample files in docs/samples, as text. */
+  protected static String sample(String name) {
+    try {
+      return java.nio.file.Files.readString(java.nio.file.Path.of("..", "docs", "samples", name));
+    } catch (java.io.IOException e) {
+      throw new java.io.UncheckedIOException(e);
+    }
+  }
+
+  protected static byte[] sampleBytes(String name) {
+    try {
+      return java.nio.file.Files.readAllBytes(java.nio.file.Path.of("..", "docs", "samples", name));
+    } catch (java.io.IOException e) {
+      throw new java.io.UncheckedIOException(e);
+    }
+  }
+
+  /** A zip of files, in the order given. */
+  protected static byte[] zip(java.util.Map<String, String> files) throws java.io.IOException {
+    var bytes = new ByteArrayOutputStream();
+    try (var out = new java.util.zip.ZipOutputStream(bytes, StandardCharsets.UTF_8)) {
+      for (var file : files.entrySet()) {
+        out.putNextEntry(new java.util.zip.ZipEntry(file.getKey()));
+        out.write(file.getValue().getBytes(StandardCharsets.UTF_8));
+        out.closeEntry();
+      }
+    }
+    return bytes.toByteArray();
   }
 
   // ---- made-up data, written straight to the tables ----

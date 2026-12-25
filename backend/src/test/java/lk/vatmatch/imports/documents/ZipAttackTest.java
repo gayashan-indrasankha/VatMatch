@@ -316,6 +316,19 @@ class ZipAttackTest {
   }
 
   @Test
+  void saysThatASmallZipWithAZip64CountIsNotUnderstoodInsteadOfCountingItsFiles() {
+    byte[] zip = twoFiles();
+    // The end record is the last 22 bytes, as the zip has no comment. Both counts say "see zip64".
+    int end = zip.length - 22;
+    zip[end + 8] = (byte) 0xFF;
+    zip[end + 9] = (byte) 0xFF;
+    zip[end + 10] = (byte) 0xFF;
+    zip[end + 11] = (byte) 0xFF;
+
+    assertRefusedWhole(() -> read(zip), "does not understand");
+  }
+
+  @Test
   void refusesAZipThatIsCutRightAfterAnEntry() {
     byte[] zip = twoFiles();
     byte[] cut = Arrays.copyOf(zip, secondEntryStart(zip));
@@ -328,7 +341,6 @@ class ZipAttackTest {
     byte[] zip = twoFiles();
     int at = secondEntryStart(zip);
     byte[] garbage = Arrays.copyOf(zip, at + 100);
-    new Random(3).nextBytes(Arrays.copyOfRange(garbage, 0, 0));
     for (int i = at; i < garbage.length; i++) {
       garbage[i] = (byte) (i * 31);
     }
