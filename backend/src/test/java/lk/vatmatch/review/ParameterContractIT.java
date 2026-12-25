@@ -35,7 +35,8 @@ class ParameterContractIT extends lk.vatmatch.DatabaseTestBase {
           "/api/imports",
           "/api/imports/{id}/problems",
           "/api/unrecorded-invoices",
-          "/api/waiting-credit-notes");
+          "/api/waiting-credit-notes",
+          "/api/approvals/changed-later");
 
   @SuppressWarnings("unchecked")
   private static Map<String, Object> map(Object value) {

@@ -536,4 +536,209 @@ class ReviewApiIT extends ReviewTestBase {
     array.forEach(item -> values.add(item.get(name).asString()));
     return values;
   }
+
+  // ---- The supplier list ----
+
+  /** A record whose only fault is that the company forgot a credit note of supplier A. */
+  private void forgottenCreditNote() {
+    data.purchase(20, "PV-20", "2026-10", ReviewData.SUPPLIER_A, "INV-2", "2000.00", "360.00");
+    data.result(
+        20, "AMOUNT_DIFFERS", "CREDIT_NOTE_NOT_DEDUCTED", "BOTH", 2, "1800.00", "324.00", 3);
+  }
+
+  @Test
+  @Tag("R12")
+  void listsWhatEachSupplierHasToCheckInTheSuppliersOwnWords() throws Exception {
+    data.october();
+    forgottenCreditNote();
+
+    JsonNode list = read(asPreparer("/api/months/2026-10/supplier-list"));
+
+    // Only supplier B has something to check. Supplier A's only record is the forgotten credit
+    // note.
+    assertThat(list).hasSize(1);
+    assertThat(list.get(0).get("supplierTin").asString()).isEqualTo("999100002");
+    assertThat(list.get(0).get("supplierName").asString()).isEqualTo("beta Supplies");
+    JsonNode records = list.get(0).get("records");
+    assertThat(records).hasSize(2);
+    JsonNode differs = records.get(0);
+    assertThat(differs.get("recordRef").asString()).isEqualTo("PV-3");
+    assertThat(differs.get("result").asString()).isEqualTo("AMOUNT_DIFFERS");
+    assertThat(differs.get("invoiceNumber").asString()).isEqualTo("B-3");
+    assertThat(differs.get("net").asString()).isEqualTo("500.00");
+    assertThat(differs.get("vat").asString()).isEqualTo("100.00");
+    assertThat(differs.get("supplierNet").asString()).isEqualTo("500.00");
+    assertThat(differs.get("supplierVat").asString()).isEqualTo("90.00");
+    assertThat(differs.get("message").asString())
+        .isEqualTo(
+            "You reported Rs 500.00 net and Rs 90.00 VAT, with credit notes taken off."
+                + " We recorded Rs 500.00 and Rs 100.00. Please check this invoice.");
+    JsonNode missing = records.get(1);
+    assertThat(missing.get("recordRef").asString()).isEqualTo("PV-4");
+    assertThat(missing.get("result").asString()).isEqualTo("NOT_REPORTED");
+    assertThat(missing.get("supplierInvoiceNumber").isNull()).isTrue();
+    assertThat(missing.get("supplierNet").isNull()).isTrue();
+    assertThat(missing.get("supplierVat").isNull()).isTrue();
+    assertThat(missing.get("message").asString())
+        .isEqualTo(
+            "We recorded this invoice, but we found nothing like it in what you reported."
+                + " Please check whether you reported it.");
+  }
+
+  @Test
+  @Tag("R12")
+  void showsTheInvoiceNumberAsTheSupplierWroteItAndNotAsTheCompanyTypedIt() throws Exception {
+    data.october();
+    // The company typed b-3, and the supplier's invoice is B-3.
+    jdbc.update("UPDATE purchase SET invoice_number = 'b-3' WHERE id = 3");
+
+    JsonNode first =
+        read(asPreparer("/api/months/2026-10/supplier-list")).get(0).get("records").get(0);
+
+    assertThat(first.get("invoiceNumber").asString()).isEqualTo("b-3");
+    assertThat(first.get("supplierInvoiceNumber").asString()).isEqualTo("B-3");
+  }
+
+  @Test
+  @Tag("R12")
+  void usesTheSuppliersVatAfterCreditNotesAndNotTheCompanysAmounts() throws Exception {
+    data.october();
+    // A credit note of Rs 100.00 and Rs 18.00 on B-3 leaves 400.00 and 72.00.
+    data.creditNote(10, ReviewData.SUPPLIER_B, "CN-10", "B-3", "100.00", "18.00");
+    jdbc.update(
+        "UPDATE match_result SET net_left = 400.00, vat_left = 72.00 WHERE purchase_id = 3");
+
+    JsonNode first =
+        read(asPreparer("/api/months/2026-10/supplier-list")).get(0).get("records").get(0);
+
+    assertThat(first.get("supplierNet").asString()).isEqualTo("400.00");
+    assertThat(first.get("supplierVat").asString()).isEqualTo("72.00");
+    assertThat(first.get("message").asString())
+        .startsWith("You reported Rs 400.00 net and Rs 72.00 VAT");
+  }
+
+  @Test
+  @Tag("R12")
+  void canBeLimitedToOneSupplierAndToOneMonth() throws Exception {
+    data.october();
+    forgottenCreditNote();
+    // Supplier A has a not reported record of its own.
+    data.purchase(21, "PV-21", "2026-10", ReviewData.SUPPLIER_A, "INV-21", "10.00", "1.80");
+    data.notReported(21, 3);
+
+    assertThat(read(asPreparer("/api/months/2026-10/supplier-list"))).hasSize(2);
+    JsonNode a =
+        read(asPreparer("/api/months/2026-10/supplier-list", "supplier", ReviewData.SUPPLIER_A));
+    assertThat(a).hasSize(1);
+    assertThat(a.get(0).get("supplierTin").asString()).isEqualTo(ReviewData.SUPPLIER_A);
+    assertThat(a.get(0).get("records")).hasSize(1);
+    assertThat(a.get(0).get("records").get(0).get("recordRef").asString()).isEqualTo("PV-21");
+    // PV-7 of supplier A is in November.
+    assertThat(read(asPreparer("/api/months/2026-11/supplier-list"))).hasSize(1);
+    assertThat(read(asPreparer("/api/months/2026-09/supplier-list"))).isEmpty();
+    assertThat(read(asPreparer("/api/months/2026-10/supplier-list", "supplier", "999999999")))
+        .isEmpty();
+  }
+
+  @Test
+  @Tag("R12")
+  void leavesOutApprovedRecordsAndEveryResultThatIsNotAMismatchOfTheSupplier() throws Exception {
+    data.october();
+
+    // PV-5 is unclear and PV-6 is a possible duplicate, so only PV-3 and PV-4 are listed.
+    JsonNode records = read(asPreparer("/api/months/2026-10/supplier-list")).get(0).get("records");
+
+    assertThat(records).hasSize(2);
+  }
+
+  @Test
+  @Tag("R12")
+  void downloadsTheSameListAsCsvForOneSupplierOrForAll() throws Exception {
+    data.october();
+    forgottenCreditNote();
+    data.purchase(21, "PV-21", "2026-10", ReviewData.SUPPLIER_A, "INV-21", "10.00", "1.80");
+    data.notReported(21, 3);
+
+    var all =
+        asPreparer("/api/months/2026-10/supplier-list.csv")
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse();
+    var one =
+        asPreparer("/api/months/2026-10/supplier-list.csv", "supplier", ReviewData.SUPPLIER_A)
+            .andReturn()
+            .getResponse();
+
+    assertThat(all.getContentType()).isEqualTo("text/csv;charset=UTF-8");
+    assertThat(all.getHeader("Content-Disposition"))
+        .isEqualTo("attachment; filename=\"supplier-list-2026-10.csv\"");
+    assertThat(one.getHeader("Content-Disposition"))
+        .isEqualTo("attachment; filename=\"supplier-list-2026-10-999100001.csv\"");
+    String[] lines = all.getContentAsString(java.nio.charset.StandardCharsets.UTF_8).split("\r\n");
+    assertThat(lines).hasSize(4);
+    assertThat(lines[1]).startsWith("\"999100001\",\"Alpha Traders\",\"PV-21\"");
+    assertThat(one.getContentAsString(java.nio.charset.StandardCharsets.UTF_8).split("\r\n"))
+        .hasSize(2);
+  }
+
+  @Test
+  @Tag("T9")
+  void sendsFormulasInNamesAndNumbersAsHarmlessText() throws Exception {
+    data.october();
+    jdbc.update(
+        "UPDATE supplier SET name = '=HYPERLINK(\"http://example.invalid\")' WHERE tin = ?",
+        ReviewData.SUPPLIER_B);
+    jdbc.update("UPDATE purchase SET record_ref = '@PV-3', invoice_number = '-1+1' WHERE id = 3");
+    // Invoices cannot be changed, so the supplier's number comes with a new record.
+    data.invoice(30, ReviewData.SUPPLIER_B, "+B-30", "10.00", "1.80", 2);
+    data.purchase(22, "PV-22", "2026-10", ReviewData.SUPPLIER_B, "B-30", "10.00", "2.00");
+    data.result(22, "AMOUNT_DIFFERS", "AMOUNTS_DIFFER", "VAT", 30, "10.00", "1.80", 3);
+
+    String file =
+        asPreparer("/api/months/2026-10/supplier-list.csv")
+            .andReturn()
+            .getResponse()
+            .getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+
+    assertThat(file)
+        .contains("\"'=HYPERLINK(\"\"http://example.invalid\"\")\"")
+        .contains("\"'@PV-3\"")
+        .contains("\"'-1+1\"")
+        .contains("\"'+B-30\"");
+    for (String line : file.split("\r\n")) {
+      for (String cell : line.substring(1, line.length() - 1).split("\",\"")) {
+        assertThat(cell).doesNotStartWith("=").doesNotStartWith("@").doesNotStartWith("+");
+      }
+    }
+  }
+
+  @Test
+  @Tag("T10")
+  void refusesAMonthOrSupplierThatIsNotOneOnBothFormats() throws Exception {
+    data.october();
+    for (String path :
+        List.of("/api/months/2026-10/supplier-list", "/api/months/2026-10/supplier-list.csv")) {
+      asPreparer(path, "supplier", "")
+          .andExpect(status().isBadRequest())
+          .andExpect(jsonPath("$.code").value("INVALID_REQUEST"));
+      asPreparer(path, "supplier", "12345678").andExpect(status().isBadRequest());
+      asPreparer(path, "supplier", "99910000a").andExpect(status().isBadRequest());
+      asPreparer(path, "supplier", "9991000010").andExpect(status().isBadRequest());
+      asPreparer(path, "supplier", "99910000\u0000").andExpect(status().isBadRequest());
+    }
+    asPreparer("/api/months/2026-13/supplier-list").andExpect(status().isBadRequest());
+    asPreparer("/api/months/2026-13/supplier-list.csv").andExpect(status().isBadRequest());
+    asPreparer("/api/months/abc/supplier-list").andExpect(status().isBadRequest());
+  }
+
+  @Test
+  @Tag("R12")
+  void bothRolesAndNoOneElseCanReadTheSupplierList() throws Exception {
+    data.october();
+
+    asApprover("/api/months/2026-10/supplier-list").andExpect(status().isOk());
+    asApprover("/api/months/2026-10/supplier-list.csv").andExpect(status().isOk());
+    mvc.perform(get("/api/months/2026-10/supplier-list")).andExpect(status().isUnauthorized());
+    mvc.perform(get("/api/months/2026-10/supplier-list.csv")).andExpect(status().isUnauthorized());
+  }
 }

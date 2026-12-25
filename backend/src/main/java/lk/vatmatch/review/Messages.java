@@ -66,4 +66,32 @@ final class Messages {
               + " VAT.";
     };
   }
+
+  /**
+   * The sentences of "In the supplier list" in docs/design.md. Their reader is the supplier, so
+   * "you" is the supplier and "we" is the company. Only the two reasons of that table have one.
+   */
+  static String forSupplier(
+      String reason,
+      BigDecimal supplierNet,
+      BigDecimal supplierVat,
+      BigDecimal net,
+      BigDecimal vat) {
+    return switch (reason) {
+      case "AMOUNTS_DIFFER" ->
+          "You reported "
+              + Amounts.rupees(supplierNet)
+              + " net and "
+              + Amounts.rupees(supplierVat)
+              + " VAT, with credit notes taken off. We recorded "
+              + Amounts.rupees(net)
+              + " and "
+              + Amounts.rupees(vat)
+              + ". Please check this invoice.";
+      case "NOTHING_FOUND" ->
+          "We recorded this invoice, but we found nothing like it in what you reported."
+              + " Please check whether you reported it.";
+      default -> throw new IllegalStateException("No supplier sentence for " + reason);
+    };
+  }
 }
