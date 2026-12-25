@@ -107,6 +107,9 @@ class SampleMonthTest {
       Set<String> tins = new HashSet<>();
       for (GeneratedSupplier s : month.suppliers()) {
         assertThat(s.tin()).matches("[0-9]{9}").isNotIn(inSamples);
+        // The samples live in 999..., and the generator stays out of that whole range, so that no
+        // seed can ever hit one of them by chance.
+        assertThat(s.tin()).as("TIN of %s", s.name()).doesNotStartWith("999");
         assertThat(tins.add(s.tin())).as("TIN %s is used twice", s.tin()).isTrue();
         assertThat(s.name()).isNotBlank().doesNotContain("Sample");
       }
