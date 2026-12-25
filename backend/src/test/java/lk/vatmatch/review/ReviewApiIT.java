@@ -112,6 +112,7 @@ class ReviewApiIT extends ReviewTestBase {
 
   @Test
   @Tag("R8")
+  @Tag("T21")
   void showsAtMost20InvoicesAnUnclearRecordCouldBeAndHowManyThereAre() throws Exception {
     data.october();
     jdbc.update("DELETE FROM match_result WHERE purchase_id = 5");

@@ -37,6 +37,19 @@ class SupplierListCsvTest {
     assertThat(SupplierCsv.cell("\"=1\"")).isEqualTo("\"\"\"=1\"\"\"");
   }
 
+  @Test
+  void keepsASemicolonInsideTheQuotesWithoutChangingIt() {
+    assertThat(SupplierCsv.cell("Alpha; Beta")).isEqualTo("\"Alpha; Beta\"");
+
+    var list =
+        List.of(
+            new SupplierListController.SupplierToAsk(
+                "999100002", "Alpha; Beta Traders", List.of(entry("PV-1", "INV;1", "100.00"))));
+    String line = new String(SupplierCsv.write(list), StandardCharsets.UTF_8).split("\r\n")[1];
+
+    assertThat(line).contains("\"Alpha; Beta Traders\"").contains("\"INV;1\"");
+  }
+
   private static SupplierListController.Entry entry(String ref, String number, String net) {
     return new SupplierListController.Entry(
         ref,
