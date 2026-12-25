@@ -1,2 +1,4 @@
 # A made-up idempotency key in the first version of the design. It never opened anything.
 d196ed798eb8e30c45eb236f8fb0d4d99bc33a38:docs/design.md:generic-api-key:366
+# A made-up idempotency key in the first version of the browser tests. It never opened anything.
+41772e98b721ac4a1a250c378e6281c507812df4:frontend/e2e/demo.spec.ts:generic-api-key:125
