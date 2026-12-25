@@ -18,8 +18,8 @@ The lock comes before every read, so the reads see what the writer before us com
 
 ## Walk through the code
 
-1. `ApprovalController.approve` (ApprovalController.java:46) checks the request itself and holds no transaction. It turns a refusal into the answer and writes the history event afterwards.
-2. `Approvals.approve` (Approvals.java:50) is the one transaction. Because the controller calls it on another bean, Spring's proxy really starts it.
+1. `ApprovalController.approve` (ApprovalController.java:60) checks the request itself and holds no transaction. It turns a refusal into the answer and writes the history event afterwards.
+2. `Approvals.approve` (Approvals.java:51) is the one transaction. Because the controller calls it on another bean, Spring's proxy really starts it.
 3. `Approvals.lockCompany` (Approvals.java:122) waits at most `vatmatch.lock-wait` and turns SQL state 55P03 into `ApprovalBusyException`, which `ApprovalBusyHandler` answers with 503 and Retry-After.
 4. `Approvals.cannotBeApproved` (Approvals.java:168) lists every selected record that is removed, already approved, changed or not matched.
 5. `Approvals.save` (Approvals.java:197) inserts the records with the supplier's amounts (`vat_left`, not the company's VAT) and throws if the count differs from the selection.
@@ -35,7 +35,7 @@ A version number on every record would need 5,000 versions in the request and 5,
 ## Five questions an interviewer could ask
 
 1. Why does the replay of a key not check the records again? The first answer is the truth. A retry after a lost answer must show it, even if a later import changed the records.
-2. What if two approvals with the same key arrive at the same moment? The lock makes them take turns, so the second finds the first. The unique column is the last defence.
+2. What if two approvals with the same key arrive at the same moment? The lock makes them take turns, so the second finds the first. This only works because the key is looked up after the lock (`answersADoubleClickWithTheFirstAnswerWhenBothRequestsWaitForTheLock`). The unique column is the last defence.
 3. What if the preparer imports while the approval waits? The approval wakes up after the import commits, sees the higher `changed_in_run`, and answers 409 with the record.
 4. Why is the refusal event written after the transaction? A rolled back event would be lost, and a second connection inside the transaction would wait for its own lock.
 5. What if the approver's list shows 5,000 records and one is removed? The answer is 409 with `REMOVED` and nothing is approved.
