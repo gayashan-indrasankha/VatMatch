@@ -23,15 +23,11 @@ import lk.vatmatch.demo.generator.GeneratedMonth;
 import lk.vatmatch.demo.generator.GeneratedRecord;
 import lk.vatmatch.demo.generator.MonthGenerator;
 import lk.vatmatch.demo.generator.Profile;
-import lk.vatmatch.demo.generator.RecordAnswer;
-import lk.vatmatch.demo.generator.RightAnswer;
 import lk.vatmatch.matching.InvoiceLine;
-import lk.vatmatch.matching.MatchOutcome;
 import lk.vatmatch.matching.Matcher;
 import lk.vatmatch.matching.Matching;
 import lk.vatmatch.matching.PurchaseLine;
 import lk.vatmatch.matching.Reason;
-import lk.vatmatch.matching.Result;
 import lk.vatmatch.support.ApiClient;
 import lk.vatmatch.support.MatchedMonth;
 import org.junit.jupiter.api.AfterAll;
@@ -51,11 +47,11 @@ import tools.jackson.databind.json.JsonMapper;
  * Q3, the speed on the development PC (docs/quality.md#speed-q3). It runs only with {@code mvnw
  * verify -Pspeed}, by hand, with nothing else running. Each measurement runs twice to warm up and
  * then five times. After the timed runs, the answers are checked, so a fast wrong answer fails and
- * the checks add no time: the generated months are compared exactly (seed 31001, counted as in the
- * evaluation's Judge) with the right answers of the generator exactly (the numbers of seed 31001
- * are fixed, and a match is wrong in the same cases as in the evaluation's Judge), the one-supplier
- * cases with the reasons that MatcherSpeedTest expects, and the import with exact counts for the
- * seed. The test never checks a target: a miss is a number in the report and not a failure.
+ * the checks add no time: the generated months are compared exactly with the right answers of the
+ * generator (seed 31001 gives fixed counts, counted as in the evaluation's Judge, see {@link
+ * AnswerTally}), the one-supplier cases with the reasons that MatcherSpeedTest expects, and the
+ * import with exact counts for the seed. The test never checks a target: a miss is a number in the
+ * report and not a failure.
  */
 @Tag("Q3")
 @EnabledIfSystemProperty(named = "vatmatch.speed", matches = "true")
@@ -109,7 +105,8 @@ class SpeedIT extends DatabaseTestBase {
       var runs = timed.runs();
       // Exact for seed 31001. The generator and the matcher have no randomness, so a different
       // number means that one of them changed.
-      assertThat(tally(month, invoices, timed.last())).isEqualTo(EXPECTED_TALLY.get(size));
+      assertThat(AnswerTally.of(month.answers(), invoices, timed.last()))
+          .isEqualTo(EXPECTED_TALLY.get(size));
       RESULTS.add(
           new Measured(
               "Matching alone",
@@ -359,12 +356,12 @@ class SpeedIT extends DatabaseTestBase {
   // ---- helpers ----
 
   /** The right answers of seed 31001 by size: records, should match, matched right, wrong. */
-  private static final Map<Integer, Tally> EXPECTED_TALLY =
+  private static final Map<Integer, AnswerTally> EXPECTED_TALLY =
       Map.of(
-          1000, new Tally(1000, 873, 860, 0),
-          5000, new Tally(5000, 4367, 4330, 1),
-          10000, new Tally(10000, 8729, 8633, 0),
-          20000, new Tally(20000, 17349, 17092, 0));
+          1000, new AnswerTally(1000, 873, 860, 0),
+          5000, new AnswerTally(5000, 4367, 4330, 1),
+          10000, new AnswerTally(10000, 8729, 8633, 0),
+          20000, new AnswerTally(20000, 17349, 17092, 0));
 
   /** What the import of seed 31001 with 5,200 records must leave in the tables. */
   private static final Map<String, Long> EXPECTED_RESULTS =
@@ -414,49 +411,6 @@ class SpeedIT extends DatabaseTestBase {
     } catch (Exception e) {
       throw new IllegalStateException(e);
     }
-  }
-
-  /** What the matcher got right and wrong, counted as in the evaluation's Judge. */
-  record Tally(int records, int shouldMatch, int matchedRight, int matchedWrong) {}
-
-  /**
-   * Compares the matcher with the right answers of the generator, with the rule of the evaluation's
-   * Judge: a match is right only if it names the invoice of the answer and the answer allows a
-   * match. A match for a record whose right answer is "amount differs", "not reported", "no match"
-   * or "possible duplicate" is wrong, and so is a match of a duplicate that names another invoice.
-   */
-  static Tally tally(GeneratedMonth month, List<InvoiceLine> invoices, Matching m) {
-    Map<Long, InvoiceLine> invoiceById = new HashMap<>();
-    invoices.forEach(i -> invoiceById.put(i.id(), i));
-    int shouldMatch = 0;
-    int matchedRight = 0;
-    int matchedWrong = 0;
-    for (MatchOutcome o : m.outcomes()) {
-      RecordAnswer answer = month.answers().get((int) o.purchaseId() - 1);
-      boolean matched = o.result() == Result.MATCHED;
-      InvoiceLine invoice = matched ? invoiceById.get(o.invoiceId()) : null;
-      boolean named =
-          invoice != null
-              && invoice.supplierTin().equals(answer.supplierTin())
-              && invoice.number().equals(answer.invoiceNumber());
-      boolean rightMatch = matched && named && mayBeMatched(answer.answer());
-      if (answer.answer() == RightAnswer.MATCH) {
-        shouldMatch++;
-        if (rightMatch) {
-          matchedRight++;
-        }
-      }
-      if (matched && !rightMatch) {
-        matchedWrong++;
-      }
-    }
-    return new Tally(m.outcomes().size(), shouldMatch, matchedRight, matchedWrong);
-  }
-
-  private static boolean mayBeMatched(RightAnswer answer) {
-    return answer == RightAnswer.MATCH
-        || answer == RightAnswer.PERSON_DECIDES
-        || answer == RightAnswer.ONE_MATCH_ONE_DUPLICATE;
   }
 
   /** Records in file order with the ids 1, 2, 3 and so on. */
