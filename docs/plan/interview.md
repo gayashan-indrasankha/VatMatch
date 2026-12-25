@@ -8,14 +8,14 @@ Draft 2, 24 December 2026. The goal is that Gayashan can explain, change and def
 
 Taken from job adverts that were read for this plan. They change, so read the current one before applying.
 
-| Company | What the advert asked for | Where VatMatch shows it |
+| Kind of job | What the advert asked for | Where VatMatch shows it |
 |---|---|---|
-| Thomson Reuters / Pagero, Colombo, Java developer (a senior post, no longer open) | Java, object orientation and design patterns, relational databases and SQL, Docker, CI/CD, unit tests, test-driven development, code reviews | The matching package, the approval SQL, the pipeline, the pull requests |
-| Pagero, Colombo, integration consultant | XML, e-invoices, customers' file formats, protocols and APIs, test automation | The UBL reader, the attack tests, credit notes |
-| LSEG, Colombo, engineering intern (closed in September 2026) | Java or C++, backend, unit, component and end-to-end tests, curiosity about data | The evaluation, the three kinds of tests |
-| Kaizens, full-stack intern (posted on 14 November 2026) | React or Angular, Java, SQL, REST, authentication, AWS or Azure, code reviews and tests | The screens, the API, sign-in, the Azure address |
+| Java developer | Java, object orientation and design patterns, relational databases and SQL, Docker, CI/CD, unit tests, test-driven development, code reviews | The matching package, the approval SQL, the pipeline, the pull requests |
+| Integration consultant | XML, e-invoices, customers' file formats, protocols and APIs, test automation | The UBL reader, the attack tests, credit notes |
+| Engineering intern | Java or C++, backend, unit, component and end-to-end tests, curiosity about data | The evaluation, the three kinds of tests |
+| Full-stack intern | React or Angular, Java, SQL, REST, authentication, AWS or Azure, code reviews and tests | The screens, the API, sign-in, the Azure address |
 
-Scala and microservices were named by Thomson Reuters too. VatMatch has neither. The honest answer is why one application was enough, and what would have to be true to split it.
+One advert also named Scala and microservices. VatMatch has neither. The honest answer is why one application was enough, and what would have to be true to split it.
 
 ## Learn these five parts well
 
@@ -83,7 +83,7 @@ Two minutes each: the situation, the problem, what was decided and why, and what
 | "Inspired by the national e-invoicing system that Sri Lanka is introducing." | "Works with the IRD", "compliant", "certified" |
 | "Made-up data, 300,000 records, results in the repository." Only once VM-25 has run | Any number from the trials in [review.md](review.md), or one without a commit behind it |
 | "A public demo on Azure." | "Production-ready", "enterprise-grade", "used by" |
-| "Reads a small part of UBL 2.1, checked against the official schema in tests." | "Supports UBL", "Peppol", "Pagero integration" |
+| "Reads a small part of UBL 2.1, checked against the official schema in tests." | "Supports UBL", "Peppol" |
 
 GitHub shows Gayashan as the author, because the work was done with Gayashan's account and under Gayashan's direction. If somebody asks who typed the code, the true answer is above. It is a good answer, because planning, checking and explaining are the parts that are hard to hand over.
 
