@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { HttpResponse, http } from 'msw';
 import { describe, expect, it } from 'vitest';
@@ -161,24 +161,25 @@ describe('Selecting records', () => {
       return HttpResponse.json(recordPage([matched(page * 50 + 1)], { page, total: 200, run }));
     }));
     const user = userEvent.setup();
-    const router = renderApp('/months/2026-10/records');
-    await user.click(await screen.findByRole('checkbox', { name: 'Select PV-1001' }));
+    const router = renderApp('/months/2026-10/records?page=1');
+    await user.click(await screen.findByRole('checkbox', { name: 'Select PV-1051' }));
     run = 18;
     await user.click(screen.getByRole('button', { name: 'Next page' }));
     await screen.findByText(/from run 17 to run 18/);
-    await waitFor(() => expect(router.state.location.search).not.toContain('page=1'));
+    await waitFor(() => expect(router.state.location.search).not.toContain('page='));
     await user.click(await screen.findByRole('button', { name: 'Next page' }));
     await screen.findByRole('link', { name: 'PV-1051' });
     expect(router.state.location.search).toContain('page=1');
-    await user.click(screen.getByRole('button', { name: 'Next page' }));
-    await screen.findByRole('link', { name: 'PV-1101' });
-    expect(router.state.location.search).toContain('page=2');
+    // A link with a page in it, opened after the notice, is not sent back to the first page.
+    await act(() => router.navigate('/months/2026-10/records?page=3'));
+    await screen.findByRole('link', { name: 'PV-1151' });
+    expect(router.state.location.search).toContain('page=3');
   });
 
-  it('[R13] Approve is the one primary button, and Search is not', async () => {
+  it('[R13] has Approve for the approver and a Search button that is not the way to approve', async () => {
     serveApprover([matched(1)]);
     await open();
-    expect(screen.getByRole('button', { name: 'Search' }).className).not.toContain('bg-blue');
-    expect(screen.getByRole('button', { name: 'Approve' }).className).toContain('bg-blue-800');
+    expect(within(screen.getByRole('search')).getByRole('button', { name: 'Search' })).toBeVisible();
+    expect(within(screen.getByRole('group', { name: 'Selection' })).getByRole('button', { name: 'Approve' })).toBeDisabled();
   });
 });

@@ -181,7 +181,13 @@ function RecordsLoaded({ month }: { month: string }) {
   const [loadingIds, setLoadingIds] = useState(false);
   const [sending, setSending] = useState(false);
   const noticeBox = useRef<HTMLParagraphElement>(null);
-  const opener = useRef<HTMLButtonElement>(null);
+  const focusNotice = useRef(false);
+  useEffect(() => {
+    if (decision === null && focusNotice.current) {
+      focusNotice.current = false;
+      noticeBox.current?.focus();
+    }
+  }, [decision]);
 
   /** Changing a filter starts again from the first page. Each change is a step of Back. */
   function change(update: (next: URLSearchParams) => void, keepPage = false) {
@@ -401,7 +407,6 @@ function RecordsLoaded({ month }: { month: string }) {
               <button type="button" disabled={chosen === 0} onClick={() => setSelection(null)} className="rounded border border-slate-500 bg-white px-3 py-1 enabled:hover:bg-slate-100 disabled:text-slate-500">Clear selection</button>
               <button
                 type="button"
-                ref={opener}
                 disabled={chosen === 0 || !selection}
                 onClick={() => selection && setDecision({ month, run: selection.run, ids: [...selection.ids], vatCents: selection.vatCents, key: selection.key })}
                 className="rounded bg-blue-800 px-3 py-1 font-medium text-white enabled:hover:bg-blue-900 disabled:bg-slate-500"
@@ -453,9 +458,9 @@ function RecordsLoaded({ month }: { month: string }) {
           onSending={setSending}
           onClose={() => {
             setDecision(null);
-            // After an approval the Approve button is disabled, so the focus goes to the notice that says what was approved.
-            if (notice?.approved) noticeBox.current?.focus();
-            else opener.current?.focus();
+            // The dialog gives the focus back to the Approve button. After an approval that button is disabled, so the focus
+            // goes to the notice instead, once the dialog is gone and the page is no longer inert.
+            if (notice?.approved) focusNotice.current = true;
           }}
           onApproved={(approval) => {
             setSelection(null);

@@ -30,14 +30,8 @@ export function Modal({ title, busy = false, onClose, children }: { title: strin
   const box = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
+    // The opener is read before the page becomes inert, because a browser takes the focus away from what becomes inert.
     const opener = document.activeElement;
-    heading.current?.focus();
-    return () => {
-      if (opener instanceof HTMLElement) opener.focus();
-    };
-  }, []);
-
-  useEffect(() => {
     const made: HTMLElement[] = [];
     for (const child of Array.from(document.body.children)) {
       if (child instanceof HTMLElement && !child.contains(box.current) && !child.hasAttribute('inert')) {
@@ -45,7 +39,12 @@ export function Modal({ title, busy = false, onClose, children }: { title: strin
         made.push(child);
       }
     }
-    return () => made.forEach((child) => { child.removeAttribute('inert'); });
+    heading.current?.focus();
+    return () => {
+      // Inert goes first: a browser refuses to focus anything inside an inert part of the page.
+      made.forEach((child) => { child.removeAttribute('inert'); });
+      if (opener instanceof HTMLElement) opener.focus();
+    };
   }, []);
 
   return createPortal(
