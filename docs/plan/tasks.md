@@ -67,7 +67,7 @@ The approved plan and agent setup on main, a PC that passes the preflight, and p
 - **Who and where:** lead, on `docs/VM-01-add-the-development-plan`, in `docs/**`, `scripts/**`, `.claude/**`, `.githooks/**`, `.github/**`, `CLAUDE.md`, `README.md`, `.gitattributes`, `.gitignore`, `.gitleaksignore`
 - **Read first:** [roadmap.md, day 0 before the seven days](roadmap.md#day-0-before-the-seven-days), [delivery.md, who appears on github](../delivery.md#who-appears-on-github)
 - **Needs Gayashan's yes:** Pasting the master prompt approves the plan (G0)
-- **Checked with:** `node --test "scripts/**/*.test.mjs"`, `node scripts/check-docs.mjs`
+- **Checked with:** `node --test "scripts/**/*.test.mjs" "deploy/**/*.test.mjs"`, `node scripts/check-docs.mjs`
 - **Accepted when:**
   - The requirements, the design, the decisions and docs/README.md say that they are approved, with the date
   - The preflight shows no failed line, which includes the tests of the scripts and hooks on this PC
@@ -112,7 +112,7 @@ A GitHub Actions workflow with one job for each kind of check.
 
 - **Who and where:** platform-engineer, on `build/VM-04-run-every-check-on-each-push`, in `.github/**`, `scripts/check-tests.mjs`, `scripts/test/check-tests.test.mjs`
 - **Read first:** [delivery.md, checks on every pull request](../delivery.md#checks-on-every-pull-request), [quality.md, which test covers what](../quality.md#which-test-covers-what)
-- **Checked with:** `node --test "scripts/**/*.test.mjs"`, `node scripts/check-docs.mjs`
+- **Checked with:** `node --test "scripts/**/*.test.mjs" "deploy/**/*.test.mjs"`, `node scripts/check-docs.mjs`
 - **Accepted when:**
   - Every check has been seen failing on a bad example, on the PC or on a branch that was deleted, and the pull request lists how
   - Actions are pinned to an exact commit, and the token can only read
