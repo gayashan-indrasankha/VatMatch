@@ -17,7 +17,8 @@ import java.util.TreeSet;
  * tests that cause them. {@code required} and descriptions are not compared, because the server
  * cannot know what is required.
  *
- * <p>VM-27 adds the other direction: an operation of the contract that the server lacks.
+ * <p>It also looks the other way: an operation of the contract that the server lacks is a
+ * difference, so a promise that nobody keeps cannot stay in docs/api.yaml.
  */
 final class ContractComparer {
 
@@ -55,6 +56,22 @@ final class ContractComparer {
         }
         compareOperation(
             name, serverOperation, map(path.getValue()), contractOperation, contractPath, found);
+      }
+    }
+    for (var path : new TreeMap<>(contractPaths).entrySet()) {
+      Map<String, Object> serverPath = map(serverPaths.get(path.getKey()));
+      for (String method : METHODS) {
+        if (!map(path.getValue()).containsKey(method)) {
+          continue;
+        }
+        if (map(serverPath.get(method)).isEmpty()) {
+          found.add(
+              "The contract has "
+                  + method.toUpperCase()
+                  + " "
+                  + path.getKey()
+                  + ", the server does not");
+        }
       }
     }
     return found;
