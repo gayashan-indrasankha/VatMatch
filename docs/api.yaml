@@ -12,6 +12,15 @@ info:
     A path, query or body value that does not fit its schema is answered with 400 and the code INVALID_REQUEST,
     also where an endpoint does not list that answer. Any request can also be answered with 500 and the code
     UNEXPECTED_ERROR. The body never says more than that.
+
+    A path that has an encoded slash (`%2F`) or backslash (`%5C`) is refused by the web server before the
+    application sees it, with 400 and a page of its own instead of a problem. Nothing is read for such a path.
+    A request whose Accept header rules out the type that an endpoint sends gets 406 with the code INVALID_REQUEST.
+    The sample download is the exception: it sends its file, or 404, whatever the Accept header says.
+
+    Two rules that the schemas below do not show:
+    - A note (`NewNote.note`) of only spaces, tabs or line breaks is refused with 400 INVALID_REQUEST.
+    - `ChangedLater.invoiceNumber` is the invoice number in the company's record, as in `Row`.
 servers:
   - url: /
 security:

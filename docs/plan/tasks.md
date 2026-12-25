@@ -54,6 +54,7 @@ Sizes are estimates of the agents' time from start to merge, with checks, review
 | [VM-43](#vm-43-give-the-focus-to-the-dialog-after-an-approval) | Give the focus to the dialog after an approval | frontend-engineer | S | 5 | VM-23 | Q5 |
 | [VM-45](#vm-45-keep-values-of-a-failed-request-out-of-the-log) | Keep values of a failed request out of the log | backend-engineer | S | 5 | VM-27 | T19 |
 | [VM-46](#vm-46-make-the-sign-in-retry-test-wait-for-the-answer) | Make the sign-in retry test wait for the answer | frontend-engineer | S | 5 | VM-03 | R19 |
+| [VM-47](#vm-47-write-the-decisions-of-days-4-and-5-into-the-documents) | Write the decisions of days 4 and 5 into the documents | lead | S | 5 | VM-27 | - |
 | [VM-38](#vm-38-simulate-a-tax-portal) | Simulate a tax portal (optional) | backend-engineer | L | 8 | VM-37 | - |
 
 ## VM-01 Add the development plan
@@ -666,6 +667,20 @@ The test 'offers a retry when the demo accounts cannot be loaded' no longer fail
   - The cause of the slow alert is found and written in the report, and the test waits for the answer, not for a fixed time
   - The other waits in the sign-in tests are checked for the same problem
   - What the test checks does not change
+
+## VM-47 Write the decisions of days 4 and 5 into the documents
+
+The design, the contract and the threat table say what the lead decided in the reviews of VM-14 to VM-28.
+
+- **Who and where:** lead, on `docs/VM-47-write-the-decisions-of-days-4-and-5-into-the-documents`, in `docs/design.md`, `docs/api.yaml`, `docs/security.md`
+- **Read first:** [design.md, 5 say why](../design.md#5-say-why), [security.md, threats](../security.md#threats)
+- **Checked with:** `node scripts/check-docs.mjs`
+- **Accepted when:**
+  - The reason table has the sentences for a VAT difference and for both, as the server writes them
+  - The approval steps check the run after the lock and the key, as the code does
+  - The contract names the company's invoice number in ChangedLater, refuses a note of only spaces, and says what the web server answers for an encoded slash
+  - The threat table names the tests of the suggestions limit, and says why a cell with a semicolon is safe
+  - No requirement, endpoint or answer of the application changes
 
 ## VM-38 Simulate a tax portal
 
