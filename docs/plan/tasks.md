@@ -741,7 +741,7 @@ Tests for the answers and rules that the reviews of VM-27, VM-28, VM-42 and VM-4
 - **Checked with:** `mvnw -B -ntp test`, `mvnw -B -ntp test-compile org.pitest:pitest-maven:mutationCoverage`, `mvnw -B -ntp verify -Pevaluate`
 - **Accepted when:**
   - SpeedIT's row of 5,000 records INV-1 against 5,000 different raw numbers that tidy to INV|1 has a median under 1 second with -Pspeed, run only when the lead says that nothing else runs
-  - No result changes: the evaluation gives the same numbers as docs/benchmarks/matching.md, and every matcher test passes without a change to what it checks
+  - No result changes: the evaluation gives the same numbers as docs/benchmarks/matching.md, and every matcher test passes without a change to what it checks, apart from the data of the raw-number case below
   - PIT still finds at least 85% of its changes
   - The raw-number case of MatcherSpeedTest uses 5,000 different raw numbers, as the database requires
 
