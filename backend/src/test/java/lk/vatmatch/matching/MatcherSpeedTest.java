@@ -75,4 +75,24 @@ class MatcherSpeedTest {
 
     assertThat(m.outcomes()).allMatch(o -> o.reason() == Reason.AMOUNTS_DIFFER);
   }
+
+  @Test
+  void endsInTimeWhenThousandsOfRawNumbersTidyToTheSameNumberAndNoAmountFits() {
+    // "INV-1", "inv/01", "Inv 001" ... all tidy to INV|1, and "INV-2" is one slip from it.
+    String[] separators = {"-", "/", " "};
+    List<InvoiceLine> invoices = new ArrayList<>();
+    for (int i = 1; i <= COUNT; i++) {
+      String raw = (i % 2 == 0 ? "INV" : "inv") + separators[i % 3] + "0".repeat(i % 100) + "1";
+      invoices.add(invoice(i, A, raw, "1000.00", "180.00"));
+    }
+    List<PurchaseLine> records = new ArrayList<>();
+    for (int i = 1; i <= COUNT; i++) {
+      records.add(record("PV-" + i, A, "INV-2", "1500.00", "270.00"));
+    }
+
+    Matching m =
+        assertTimeoutPreemptively(Duration.ofSeconds(5), () -> Matcher.match(records, invoices));
+
+    assertThat(m.outcomes()).allMatch(o -> o.reason() == Reason.NOTHING_FOUND);
+  }
 }

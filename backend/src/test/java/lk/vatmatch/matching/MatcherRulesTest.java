@@ -583,6 +583,25 @@ class MatcherRulesTest {
     }
 
     @Test
+    void everyInvoiceOfTwoLongListsWithDifferentAmountsIsNamed() {
+      List<InvoiceLine> invoices = new ArrayList<>();
+      for (int i = 1; i <= 150; i++) {
+        invoices.add(invoice(i, A, "X-" + i, "1000.00", "180.00"));
+        invoices.add(invoice(1000 + i, A, "Y-" + i, "3000.00", "540.00"));
+      }
+      List<PurchaseLine> records =
+          List.of(
+              record("PV-1", A, "QQQ", "1000.00", "180.00"),
+              record("PV-2", A, "RRR", "3000.00", "540.00"));
+
+      Matching m = match(records, invoices);
+
+      assertThat(of(m, 1).couldBe()).isEqualTo(150);
+      assertThat(of(m, 2).couldBe()).isEqualTo(150);
+      assertThat(m.unrecordedInvoiceIds()).isEmpty();
+    }
+
+    @Test
     void anInvoiceWithVatLeftThatNoRecordNamesIsNotInYourRecords() {
       Matching m =
           match(

@@ -124,9 +124,29 @@ final class InvoiceIndex {
     if (number.groups().isEmpty()) {
       return null;
     }
-    Known first = null;
+    List<Known> agreeing = agreeing(supplierTin, net, vat);
+    if (agreeing.isEmpty()) {
+      return null;
+    }
+    List<List<Known>> candidates = new ArrayList<>();
+    int candidateCount = 0;
     for (String variant : oneDeletionVariants(wholeNumber(number))) {
-      for (Known known : byOneDeletion.getOrDefault(new Key(supplierTin, variant), List.of())) {
+      List<Known> list = byOneDeletion.getOrDefault(new Key(supplierTin, variant), List.of());
+      candidates.add(list);
+      candidateCount += list.size();
+    }
+    // Walk the shorter side. Both give the first one in order, so the answer is the same.
+    if (agreeing.size() <= candidateCount) {
+      for (Known known : agreeing) {
+        if (number.kindAgainst(known.number()) == InvoiceNumber.Kind.MISTYPED) {
+          return known;
+        }
+      }
+      return null;
+    }
+    Known first = null;
+    for (List<Known> list : candidates) {
+      for (Known known : list) {
         if (first != null && known.rank() >= first.rank()) {
           break; // the list is in order, so nothing later in it can be earlier
         }
