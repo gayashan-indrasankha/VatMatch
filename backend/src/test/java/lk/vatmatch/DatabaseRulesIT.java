@@ -28,7 +28,9 @@ import org.springframework.jdbc.core.JdbcTemplate;
  * <p>The properties are those of the other integration tests, so that the Spring context and its
  * pool of connections are shared.
  */
-@SpringBootTest(properties = "vatmatch.demo=false")
+@SpringBootTest(
+    webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
+    properties = "vatmatch.demo=false")
 @Tag("C14")
 class DatabaseRulesIT extends DatabaseTestBase {
 
