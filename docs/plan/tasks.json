@@ -704,6 +704,15 @@
       "tests": ["RoleMatrixIT", "ErrorFormatIT", "SupplierListCsvTest", "accessibility.spec.ts"], "verify": ["backend", "browser"]
     },
     {
+      "id": "VM-51", "title": "Bring the README up to date with the application", "kind": "docs", "epic": "Release", "day": 6,
+      "agent": "lead", "size": "S", "after": ["VM-25"], "covers": [],
+      "files": ["README.md", "docs/README.md", "docs/requirements.md", "docs/plan/interview.md"],
+      "read": ["docs/benchmarks/matching.md", "docs/quality.md#matching-evaluation-q1-q2-q6"],
+      "deliver": "A README that says what the application does today, how well the matching works and how to start it. VM-33 finishes it for the release",
+      "accept": ["It says what works and what is not there yet, and promises nothing else", "Every number comes from docs/benchmarks and names its commit", "It says that AI coding agents wrote most of the code", "The planning documents describe kinds of jobs and not single adverts, and no longer say that the application does not exist"],
+      "tests": [], "verify": ["docs"]
+    },
+    {
       "id": "VM-38", "title": "Simulate a tax portal", "kind": "feature", "epic": "Later", "day": 8, "optional": true,
       "agent": "backend-engineer", "size": "L", "after": ["VM-37"], "covers": [],
       "files": ["portal/**"],
