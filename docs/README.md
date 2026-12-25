@@ -1,6 +1,6 @@
 # VatMatch: all documents
 
-Draft 2, 24 December 2026. **Approved by Gayashan on 24 December 2026.** No application code exists yet.
+Draft 2, 24 December 2026. **Approved by Gayashan on 24 December 2026.** The application is being built. What works today is in the [README](../README.md), and what is done, running and next is shown by `node scripts/task.mjs`.
 
 If you have half an hour, read in this order: this page, [the requirements](requirements.md), [risks and decisions](plan/risks.md), [the seven days](plan/roadmap.md).
 
@@ -9,7 +9,7 @@ If you have half an hour, read in this order: this page, [the requirements](requ
 | | |
 |---|---|
 | **What** | A web app that checks a company's purchase records against the VAT invoices its suppliers reported, explains every mismatch, and approves the safe records in bulk |
-| **Why** | To show Java, SQL, XML, careful concurrency, testing and delivery in one project that can be explained in an interview. First of all for software engineering internships at Thomson Reuters (Pagero) in Colombo, then LSEG and Kaizens |
+| **Why** | To show Java, SQL, XML, careful concurrency, testing and delivery in one project that can be explained in an interview. |
 | **Who decides** | Gayashan: scope, architecture, cost, public release. The lead agent decides the rest, with proof |
 | **Who builds** | A lead and six specialized agents in Claude Code, two engineers at a time |
 | **Two hard parts** | Matching without wrong matches, and never approving something based on old information |
@@ -98,15 +98,15 @@ Lines with `+` do not exist yet. The task that creates them is named.
     hooks/                  refuse forbidden commands and foreign files, show the state at the start
   .githooks/                check every commit and push on the PC
   .github/                  pull request template
-+   workflows/              VM-04, then VM-19, VM-28, VM-29 and VM-34
+    workflows/              checks on every pull request, and storing the image by hand
   scripts/                  task status and proof, checks for Git and documents, preflight, their tests
   docs/                     this folder
-+   learn/                  notes for the five core parts, each with its task
-+   benchmarks/             measured results, VM-25 and VM-30
+    learn/                  notes for the five core parts
+    benchmarks/             measured results
 +   runbook.md              running, restoring, going back, VM-29 and VM-33
-+ backend/                  Java, VM-02
-+ frontend/                 React, VM-03
-+ deploy/                   image check, smoke test, Azure scripts, VM-19 and VM-29
-+ compose.yaml              PostgreSQL for the PC, VM-02
-+ Dockerfile                VM-19
+  backend/                  Java
+  frontend/                 React
+  deploy/                   image check. The smoke test and the Azure scripts come with VM-29
+  compose.yaml              PostgreSQL for the PC
+  Dockerfile                the image that is tested and released
 ```
