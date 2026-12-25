@@ -16,6 +16,7 @@ info:
     A path that has an encoded slash (`%2F`) or backslash (`%5C`) is refused by the web server before the
     application sees it, with 400 and a page of its own instead of a problem. Nothing is read for such a path.
     A request whose Accept header rules out the type that an endpoint sends gets 406 with the code INVALID_REQUEST.
+    The sample download is the exception: it sends its file, or 404, whatever the Accept header says.
 
     Two rules that the schemas below do not show:
     - A note (`NewNote.note`) of only spaces, tabs or line breaks is refused with 400 INVALID_REQUEST.
