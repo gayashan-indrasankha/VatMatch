@@ -594,7 +594,7 @@ The release notes and the final status in the log, ready to be tagged.
 
 The region row of the delivery plan names southeastasia with Neon in aws-ap-southeast-1, and malaysiawest as the fallback.
 
-- **Who and where:** lead, on `docs/VM-41-use-the-azure-regions-the-subscription-allows`, in `docs/delivery.md`
+- **Who and where:** lead, on `docs/VM-41-use-the-azure-regions-the-subscription-allows`, in `docs/delivery.md`, `docs/plan/risks.md`
 - **Read first:** [delivery.md, azure and neon](../delivery.md#azure-and-neon)
 - **Checked with:** `node scripts/check-docs.mjs`
 - **Accepted when:**

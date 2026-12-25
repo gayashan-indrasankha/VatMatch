@@ -575,7 +575,7 @@
     {
       "id": "VM-41", "title": "Use the Azure regions the subscription allows", "kind": "docs", "epic": "Delivery", "day": 4,
       "agent": "lead", "size": "S", "after": ["VM-01"], "covers": [],
-      "files": ["docs/delivery.md"],
+      "files": ["docs/delivery.md", "docs/plan/risks.md"],
       "read": ["docs/delivery.md#azure-and-neon"],
       "deliver": "The region row of the delivery plan names southeastasia with Neon in aws-ap-southeast-1, and malaysiawest as the fallback",
       "accept": [
