@@ -86,6 +86,7 @@ class DatabaseRulesIT extends DatabaseTestBase {
 
   @Test
   @Tag("R13")
+  @Tag("T16")
   void refusesToApproveARecordTwice() {
     approveDirectly(jdbc, 1001);
 
@@ -153,6 +154,7 @@ class DatabaseRulesIT extends DatabaseTestBase {
 
   @Test
   @Tag("R13")
+  @Tag("T17")
   void refusesToChangeOrRemoveTheResultOfAnApprovedRecord() {
     approveDirectly(jdbc, 1001);
 
@@ -176,7 +178,7 @@ class DatabaseRulesIT extends DatabaseTestBase {
 
   @Test
   @Tag("R13")
-  @Tag("T12")
+  @Tag("T17")
   void refusesToChangeTheValuesOfAnApprovedPurchase() {
     approveDirectly(jdbc, 1001);
 
@@ -210,7 +212,7 @@ class DatabaseRulesIT extends DatabaseTestBase {
   // ---- roles ----
 
   @Test
-  @Tag("T17")
+  @Tag("T12")
   void refusesAnImportThatAnApproverMade() {
     long approver = userId("approver");
 
@@ -236,7 +238,7 @@ class DatabaseRulesIT extends DatabaseTestBase {
   }
 
   @Test
-  @Tag("T17")
+  @Tag("T12")
   void refusesAnApprovalThatAPreparerMade() {
     long preparer = userId("preparer");
 
@@ -259,7 +261,7 @@ class DatabaseRulesIT extends DatabaseTestBase {
   }
 
   @Test
-  @Tag("T17")
+  @Tag("T12")
   void refusesToGiveTheOtherRoleToSomeoneWhoHasAlreadyActed() {
     approveDirectly(jdbc, 1001);
 
@@ -307,7 +309,8 @@ class DatabaseRulesIT extends DatabaseTestBase {
         "approval_item",
         "audit_event"
       })
-  @Tag("T12")
+  @Tag("T17")
+  @Tag("R18")
   void refusesToChangeOrDeleteARowOfAFinalTable(String table) {
     rowsInEveryFinalTable();
     String column = FINAL_TABLES.get(table);
@@ -327,7 +330,8 @@ class DatabaseRulesIT extends DatabaseTestBase {
   }
 
   @Test
-  @Tag("T12")
+  @Tag("T17")
+  @Tag("R18")
   void listsEveryFinalTableOfTheDesign() {
     // design.md: supplier documents, imports with their problems, notes, approvals and history.
     assertThat(FINAL_TABLES.keySet())

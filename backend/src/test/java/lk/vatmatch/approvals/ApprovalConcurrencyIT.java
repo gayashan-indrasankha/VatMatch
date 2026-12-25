@@ -79,7 +79,7 @@ class ApprovalConcurrencyIT extends DatabaseTestBase {
 
   @Test
   @Tag("R13")
-  @Tag("T12")
+  @Tag("T16")
   void c1_approvesFiveThousandRecordsAndSavesTheTotalThatTheListShowed() throws Exception {
     MatchedMonth.seed(jdbc, 5000);
     JsonNode list = api.get(approver, "/api/months/2027-01/record-ids").body();
@@ -106,7 +106,7 @@ class ApprovalConcurrencyIT extends DatabaseTestBase {
 
   @Test
   @Tag("R14")
-  @Tag("T12")
+  @Tag("T16")
   void c2_refusesFiveThousandRecordsWhenOneOfThemChangedAndNamesIt() throws Exception {
     MatchedMonth.seed(jdbc, 5000);
     jdbc.update("UPDATE company SET current_run = 6");
@@ -127,7 +127,7 @@ class ApprovalConcurrencyIT extends DatabaseTestBase {
 
   @Test
   @Tag("R14")
-  @Tag("T12")
+  @Tag("T16")
   void c3_approvesOnlyTheRecordsOfTheFirstWhenTwoApproversSelectTheSameRecord() throws Exception {
     MatchedMonth.seed(jdbc, 3);
     Session second = api.signIn("approver", APPROVER_PASSWORD);
@@ -159,7 +159,7 @@ class ApprovalConcurrencyIT extends DatabaseTestBase {
 
   @Test
   @Tag("R14")
-  @Tag("T12")
+  @Tag("T16")
   void c3_givesExactlyOneWinnerWhenTwoApproversClickTogetherWithoutAnyoneHoldingTheLock()
       throws Exception {
     MatchedMonth.seed(jdbc, 5000);
@@ -193,7 +193,7 @@ class ApprovalConcurrencyIT extends DatabaseTestBase {
 
   @Test
   @Tag("R13")
-  @Tag("T12")
+  @Tag("T16")
   void c4_approvesBothWhenTwoApproversSelectDifferentRecords() throws Exception {
     MatchedMonth.seed(jdbc, 4);
     Session second = api.signIn("approver", APPROVER_PASSWORD);
@@ -218,7 +218,7 @@ class ApprovalConcurrencyIT extends DatabaseTestBase {
 
   @Test
   @Tag("R15")
-  @Tag("T12")
+  @Tag("T16")
   void c5_approvesOnceAndAnswersTheSameWhenTheSameRequestComesTwiceTogether() throws Exception {
     MatchedMonth.seed(jdbc, 2);
     UUID key = UUID.randomUUID();
@@ -284,7 +284,7 @@ class ApprovalConcurrencyIT extends DatabaseTestBase {
 
   @Test
   @Tag("R14")
-  @Tag("T12")
+  @Tag("T16")
   void c7_refusesTheApprovalThatWaitedForACreditNoteImport() throws Exception {
     Session preparer = api.signIn("preparer", PREPARER_PASSWORD);
     importInvoiceAndRecord(preparer, PV_1006);
@@ -350,7 +350,7 @@ class ApprovalConcurrencyIT extends DatabaseTestBase {
   @Test
   @Tag("R13")
   @Tag("R18")
-  @Tag("T17")
+  @Tag("T12")
   void c10_refusesAPreparerAndKeepsTheAttemptInTheHistory() throws Exception {
     MatchedMonth.seed(jdbc, 2);
     Session preparer = api.signIn("preparer", PREPARER_PASSWORD);
