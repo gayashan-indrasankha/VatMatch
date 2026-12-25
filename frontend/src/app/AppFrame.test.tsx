@@ -23,12 +23,14 @@ describe('AppFrame', () => {
 
   it('[R19] writes (demo) once when the display name already ends in it', async () => {
     server.use(...signedInHandlers(true));
+    let infoAnswered = false;
+    server.use(http.get('/api/info', () => { infoAnswered = true; return HttpResponse.json({ version: '1.0.0', commit: 'abc1234', demo: true, demoAccounts: [] }); }));
     server.use(http.get('/api/me', () => HttpResponse.json({ username: 'demo-preparer', displayName: 'Nimal (demo)', role: 'PREPARER' })));
     renderApp('/');
     await screen.findByText('Preparer: Nimal (demo)');
-    // The text of the demo flag comes from a second request, so wait until it was asked for: the Month link shows the session was loaded.
+    // The text of the demo flag comes from a second request, so wait until it has been answered.
     await screen.findByRole('link', { name: 'Month' });
-    await new Promise((resolve) => setTimeout(resolve, 100));
+    await waitFor(() => expect(infoAnswered).toBe(true));
     expect(screen.getByText('Preparer: Nimal (demo)').parentElement?.textContent).toBe('Preparer: Nimal (demo)');
   });
 
