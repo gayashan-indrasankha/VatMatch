@@ -34,7 +34,7 @@ function fake(change = {}) {
       const { method, url } = req;
       if (url === '/api/info') return send(200, { version: '1', commit: change.commit ?? COMMIT, demo: true, demoAccounts: change.noAccounts ? [] : accounts }, { 'set-cookie': 'XSRF-TOKEN=tok; Path=/' });
       if (url.startsWith('/actuator/health/')) return send(change.unhealthy ? 503 : 200, { status: 'UP' });
-      if (url === '/') return send(200, '<html><div id="root"></div></html>', { 'content-type': 'text/html' });
+      if (url === '/') return send(200, change.wrongPage ? '<html>nothing</html>' : '<html><div id="root"></div></html>', { 'content-type': 'text/html' });
       if (url === '/api/login') {
         const body = JSON.parse(raw);
         const account = accounts.find((a) => a.username === body.username && a.password === body.password);
@@ -84,9 +84,7 @@ test('a missing security header is found', async () => {
 });
 
 test('a page that is not the screens is found', async () => {
-  const server = fake();
-  server.on('request', () => {});
-  assert.ok(server);
+  assert.match((await run({ wrongPage: true })).join('\n'), /not the page of the screens/);
 });
 
 test('a copy that is not healthy is found', async () => {
