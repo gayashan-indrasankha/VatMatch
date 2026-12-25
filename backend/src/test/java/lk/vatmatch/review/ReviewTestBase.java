@@ -65,6 +65,40 @@ abstract class ReviewTestBase extends DatabaseTestBase {
     return mvc.perform(get(path).session(approver).param(name, value));
   }
 
+  /** A POST with the cookie and the header that the screens send, as the preparer. */
+  protected ResultActions postAsPreparer(String path, String body) throws Exception {
+    return mvc.perform(
+        post(path)
+            .session(preparer)
+            .with(token())
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(body));
+  }
+
+  protected ResultActions postAsApprover(String path, String body) throws Exception {
+    return mvc.perform(
+        post(path)
+            .session(approver)
+            .with(token())
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(body));
+  }
+
+  protected ResultActions postSignedOut(String path, String body) throws Exception {
+    return mvc.perform(
+        post(path).with(token()).contentType(MediaType.APPLICATION_JSON).content(body));
+  }
+
+  private org.springframework.test.web.servlet.request.RequestPostProcessor token()
+      throws Exception {
+    Cookie cookie = mvc.perform(get("/api/info")).andReturn().getResponse().getCookie("XSRF-TOKEN");
+    return request -> {
+      request.setCookies(cookie);
+      request.addHeader("X-XSRF-TOKEN", cookie.getValue());
+      return request;
+    };
+  }
+
   protected ResultActions asApprover(String path) throws Exception {
     return mvc.perform(get(path).session(approver));
   }

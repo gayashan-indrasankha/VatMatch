@@ -182,11 +182,18 @@ final class ReviewData {
   }
 
   void approve(long approvalId, long purchaseId, long invoiceId, String net, String vat) {
+    approve(approvalId, purchaseId, invoiceId, net, vat, null);
+  }
+
+  /** approvedAt is an ISO instant such as 2099-01-01T00:00:00Z, or null for the time of now. */
+  void approve(
+      long approvalId, long purchaseId, long invoiceId, String net, String vat, String approvedAt) {
     jdbc.update(
-        "INSERT INTO approval (id, request_key, request_hash, viewed_run, approved_by)"
+        "INSERT INTO approval (id, request_key, request_hash, viewed_run, approved_by, approved_at)"
             + " VALUES (?, gen_random_uuid(), 'h', 1, (SELECT id FROM app_user WHERE"
-            + " username = 'approver'))",
-        approvalId);
+            + " username = 'approver'), coalesce(?::timestamptz, now()))",
+        approvalId,
+        approvedAt);
     jdbc.update(
         "INSERT INTO approval_item (purchase_id, invoice_id, approval_id, net, vat)"
             + " VALUES (?, ?, ?, ?, ?)",
