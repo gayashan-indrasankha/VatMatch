@@ -44,7 +44,7 @@ describe('Approving', () => {
     expect(dialog).toHaveTextContent('after credit notes');
     expect(dialog).toHaveTextContent('run 17');
     await user.click(within(dialog).getByRole('button', { name: 'Approve 3 records' }));
-    expect(await screen.findByRole('status')).toHaveTextContent('Approved 3 records of October 2026. VAT to claim: Rs 3,000.30.');
+    expect(await within(dialog).findByRole('status')).toHaveTextContent('Approved 3 records of October 2026. VAT to claim: Rs 3,000.30.');
     expect(sent).toHaveLength(1);
     expect(sent[0]?.body).toEqual({ viewedRun: 17, recordIds: [1, 2, 3] });
   });
@@ -124,7 +124,8 @@ describe('Approving', () => {
   it.each([
     [503, { title: 'Busy', status: 503, code: 'BUSY' }, 'The server is busy', { 'Retry-After': '5' }, 'Try again in 5 seconds'],
     [422, { title: 'Key', status: 422, code: 'KEY_REUSED' }, 'already used for a different selection', {}, 'Nothing was approved'],
-    [403, { title: 'No', status: 403, code: 'FORBIDDEN' }, 'Only an approver can approve', {}, 'Nothing was approved'],
+    [403, { title: 'No', status: 403, code: 'WRONG_ROLE' }, 'Only an approver can approve records, and your role is another', {}, 'Nothing was approved'],
+    [403, { title: 'No', status: 403, code: 'CSRF_TOKEN_MISSING' }, 'security token of this page is missing', {}, 'Reload the page'],
     [401, { title: 'No', status: 401, code: 'NOT_SIGNED_IN' }, 'Your session ended', {}, 'Nothing was approved'],
   ])('[R13] says that nothing was approved after the answer %s', async (status, body, first, headers, second) => {
     serveApprover(rows());
@@ -170,5 +171,72 @@ describe('Approving', () => {
     // A refused record that is on the page is shown in the panel and not twice.
     expect(screen.queryByRole('checkbox', { name: 'Select PV-1002' })).toBeNull();
     expect(await screen.findByText('List from run 18')).toBeVisible();
+  });
+
+  it('[R14] the message about the role is not shown for a missing security token', async () => {
+    serveApprover(rows());
+    approvals(() => problemJson({ title: 'No', status: 403, code: 'CSRF_TOKEN_MISSING' }, 403));
+    const { user, dialog } = await openDialog();
+    await user.click(within(dialog).getByRole('button', { name: 'Approve 3 records' }));
+    expect(await within(dialog).findByRole('alert')).not.toHaveTextContent(/role|approver/);
+  });
+
+  it('[R14] lists every refused record, 50 on a page, so that none disappears', async () => {
+    const items = Array.from({ length: 60 }, (_, i) => matched(i + 1));
+    serveApprover(items);
+    approvals(() => problemJson(refusal({ records: items.map((item) => ({ id: item.id, recordRef: item.recordRef, problem: 'CHANGED' as const })) }), 409));
+    const user = userEvent.setup();
+    renderApp('/months/2026-10/records');
+    await user.click(await screen.findByRole('checkbox', { name: /Select the 60 matched records/ }));
+    await user.click(screen.getByRole('button', { name: 'Approve 60 records' }));
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Approve 60 records' }));
+    const panel = await screen.findByRole('region', { name: /60 records could not be approved/ });
+    expect(within(panel).getAllByRole('row')).toHaveLength(51);
+    expect(within(panel).queryByText('PV-1055')).toBeNull();
+    await user.click(within(panel).getByRole('button', { name: 'Next page' }));
+    expect(within(panel).getByText('PV-1055')).toBeVisible();
+    expect(within(panel).getByText('PV-1060')).toBeVisible();
+    // Every refused record is in the panel, so none is left in the list under it.
+    expect(within(screen.getByRole('table', { name: 'Records of October 2026' })).getAllByRole('row')).toHaveLength(1);
+  });
+
+  it('[R13] after an approval the focus goes to the notice that says what was approved', async () => {
+    serveApprover(rows());
+    approvals(() => HttpResponse.json(approval(), { status: 201 }));
+    const { user, dialog } = await openDialog();
+    await user.click(within(dialog).getByRole('button', { name: 'Approve 3 records' }));
+    await user.click(await screen.findByRole('button', { name: 'Close' }));
+    const notice = screen.getByText('The approval was saved: 3 records, VAT to claim Rs 3,000.30.');
+    expect(notice).toHaveFocus();
+  });
+
+  it('[R15] closing the dialog and opening it again for the same selection keeps the key', async () => {
+    serveApprover(rows());
+    const sent = approvals(() => HttpResponse.error(), () => HttpResponse.json(approval(), { status: 200 }));
+    const { user, dialog } = await openDialog();
+    await user.click(within(dialog).getByRole('button', { name: 'Approve 3 records' }));
+    await within(dialog).findByRole('alert');
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel, approve nothing' }));
+    await user.click(screen.getByRole('button', { name: 'Approve 3 records' }));
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Approve 3 records' }));
+    await waitFor(() => expect(sent).toHaveLength(2));
+    expect(sent[1]?.key).toBe(sent[0]?.key);
+  });
+
+  it('[R14] a list from another run does not close the dialog while it is sending, and the answer still shows', async () => {
+    let run = 17;
+    serveApprover([]);
+    server.use(http.get('/api/months/2026-10/records', () => HttpResponse.json({ page: 0, size: 50, total: 3, run, vat: '0.00', vatToClaim: '0.00', items: rows() })));
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    server.use(http.post('/api/approvals', async () => { await gate; return HttpResponse.json(approval(), { status: 201 }); }));
+    const { user, dialog } = await openDialog();
+    await user.click(within(dialog).getByRole('button', { name: 'Approve 3 records' }));
+    run = 18;
+    document.dispatchEvent(new Event('visibilitychange', { bubbles: true }));
+    await screen.findByText(/from run 17 to run 18/);
+    expect(screen.getByRole('dialog')).toBeVisible();
+    release();
+    expect(await within(screen.getByRole('dialog')).findByText(/Approved 3 records of October 2026/)).toBeVisible();
   });
 });

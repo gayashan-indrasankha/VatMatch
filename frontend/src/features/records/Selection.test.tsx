@@ -139,4 +139,46 @@ describe('Selecting records', () => {
     expect(box).toBeChecked();
     expect(within(screen.getByRole('group', { name: 'Selection' })).getByRole('button', { name: 'Clear selection' })).toBeEnabled();
   });
+
+  it('[R13] adds cents that floating point gets wrong', async () => {
+    // 1.10 * 100 is 110.00000000000001 and 0.1 + 0.2 is 0.30000000000000004 in floating point.
+    serveApprover([matched(1, { vatToClaim: '1.10' }), matched(2, { vatToClaim: '0.10' }), matched(3, { vatToClaim: '0.20' })]);
+    const user = userEvent.setup();
+    await open();
+    await user.click(screen.getByRole('checkbox', { name: 'Select PV-1001' }));
+    expect(screen.getByText('1 record selected. VAT to claim: Rs 1.10.')).toBeVisible();
+    await user.click(screen.getByRole('checkbox', { name: 'Select PV-1001' }));
+    await user.click(screen.getByRole('checkbox', { name: 'Select PV-1002' }));
+    await user.click(screen.getByRole('checkbox', { name: 'Select PV-1003' }));
+    expect(screen.getByText('2 records selected. VAT to claim: Rs 0.30.')).toBeVisible();
+  });
+
+  it('[R14] after the run changed, paging works again and a bookmarked page is kept', async () => {
+    let run = 17;
+    serveApprover([]);
+    server.use(http.get('/api/months/2026-10/records', ({ request }) => {
+      const page = Number(new URL(request.url).searchParams.get('page') ?? '0');
+      return HttpResponse.json(recordPage([matched(page * 50 + 1)], { page, total: 200, run }));
+    }));
+    const user = userEvent.setup();
+    const router = renderApp('/months/2026-10/records');
+    await user.click(await screen.findByRole('checkbox', { name: 'Select PV-1001' }));
+    run = 18;
+    await user.click(screen.getByRole('button', { name: 'Next page' }));
+    await screen.findByText(/from run 17 to run 18/);
+    await waitFor(() => expect(router.state.location.search).not.toContain('page=1'));
+    await user.click(await screen.findByRole('button', { name: 'Next page' }));
+    await screen.findByRole('link', { name: 'PV-1051' });
+    expect(router.state.location.search).toContain('page=1');
+    await user.click(screen.getByRole('button', { name: 'Next page' }));
+    await screen.findByRole('link', { name: 'PV-1101' });
+    expect(router.state.location.search).toContain('page=2');
+  });
+
+  it('[R13] Approve is the one primary button, and Search is not', async () => {
+    serveApprover([matched(1)]);
+    await open();
+    expect(screen.getByRole('button', { name: 'Search' }).className).not.toContain('bg-blue');
+    expect(screen.getByRole('button', { name: 'Approve' }).className).toContain('bg-blue-800');
+  });
 });

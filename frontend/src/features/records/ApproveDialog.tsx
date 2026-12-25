@@ -17,7 +17,11 @@ const primary = 'rounded bg-blue-800 px-3 py-1 font-medium text-white enabled:ho
 function failure(error: unknown): { text: string; signIn?: boolean } {
   if (error instanceof ApiError) {
     if (error.status === 401) return { text: 'Your session ended. Nothing was approved.', signIn: true };
-    if (error.status === 403) return { text: 'Only an approver can approve records. Nothing was approved.' };
+    if (error.status === 403) {
+      if (error.problem?.code === 'WRONG_ROLE') return { text: 'Only an approver can approve records, and your role is another. Nothing was approved.' };
+      if (error.problem?.code === 'CSRF_TOKEN_MISSING') return { text: 'The security token of this page is missing or has expired. Nothing was approved. Reload the page and try again.' };
+      return { text: 'The server refused the approval. Nothing was approved.' };
+    }
     if (error.status === 422) return { text: 'This decision was already used for a different selection. Nothing was approved. Close this window and select again.' };
     if (error.status === 503) {
       const wait = error.retryAfter ? ` Try again in ${error.retryAfter} seconds.` : ' Try again in a moment.';
@@ -32,10 +36,11 @@ function failure(error: unknown): { text: string; signIn?: boolean } {
  * The moment of trust (R13 to R15). It repeats the number of records and the VAT to claim, which is the total that will be saved.
  * A retry sends the same key. A refusal closes the dialog and hands the problem to the screen.
  */
-export function ApproveDialog({ decision, onRefused, onApproved, onClose }: {
+export function ApproveDialog({ decision, onRefused, onApproved, onSending, onClose }: {
   decision: Decision;
   onRefused: (problem: ApprovalProblem) => void;
-  onApproved: () => void;
+  onApproved: (approval: Approval) => void;
+  onSending: (sending: boolean) => void;
   onClose: () => void;
 }) {
   const client = useQueryClient();
@@ -49,11 +54,12 @@ export function ApproveDialog({ decision, onRefused, onApproved, onClose }: {
     if (sending.current) return;
     sending.current = true;
     setBusy(true);
+    onSending(true);
     setProblem(null);
     try {
       const approval = await approve({ viewedRun: decision.run, recordIds: decision.ids }, decision.key);
       setDone(approval);
-      onApproved();
+      onApproved(approval);
       await client.invalidateQueries();
     } catch (error) {
       const refusal = refusalOf(error);
@@ -62,6 +68,7 @@ export function ApproveDialog({ decision, onRefused, onApproved, onClose }: {
     } finally {
       sending.current = false;
       setBusy(false);
+      onSending(false);
     }
   }
 

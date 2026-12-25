@@ -111,7 +111,8 @@ const REFUSED_SHOWN = 50;
 
 /** After a refusal, the records that could not be approved come first, each with its reason (R14). */
 function Refusal({ month, refusal, onDismiss }: { month: string; refusal: ApprovalProblem; onDismiss: () => void }) {
-  const shown = refusal.records.slice(0, REFUSED_SHOWN);
+  const [page, setPage] = useState(0);
+  const shown = refusal.records.slice(page * REFUSED_SHOWN, (page + 1) * REFUSED_SHOWN);
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     heading.current?.focus();
@@ -136,7 +137,7 @@ function Refusal({ month, refusal, onDismiss }: { month: string; refusal: Approv
           ))}
         </tbody>
       </table>
-      {refusal.records.length > shown.length ? <p className="text-sm">{formatCount(refusal.records.length - shown.length)} more could not be approved either.</p> : null}
+      {refusal.records.length > REFUSED_SHOWN ? <Pager page={page} size={REFUSED_SHOWN} total={refusal.records.length} what="refused records" onPage={setPage} /> : null}
       <button type="button" onClick={onDismiss} className="rounded border border-slate-500 bg-white px-3 py-1 hover:bg-slate-100">Dismiss this message</button>
     </section>
   );
@@ -176,8 +177,10 @@ function RecordsLoaded({ month }: { month: string }) {
   const [selection, setSelection] = useState<Selection | null>(null);
   const [decision, setDecision] = useState<Decision | null>(null);
   const [refusal, setRefusal] = useState<ApprovalProblem | null>(null);
-  const [notice, setNotice] = useState<{ text: string; alert: boolean; firstPage?: boolean } | null>(null);
+  const [notice, setNotice] = useState<{ text: string; alert: boolean; firstPage?: boolean; approved?: boolean } | null>(null);
   const [loadingIds, setLoadingIds] = useState(false);
+  const [sending, setSending] = useState(false);
+  const noticeBox = useRef<HTMLParagraphElement>(null);
   const opener = useRef<HTMLButtonElement>(null);
 
   /** Changing a filter starts again from the first page. Each change is a step of Back. */
@@ -201,15 +204,20 @@ function RecordsLoaded({ month }: { month: string }) {
   if (shownRun !== undefined && selection && selection.run !== shownRun) {
     setNotice({ text: `The list changed, from run ${selection.run} to run ${shownRun}, so your selection was cleared. Nothing was approved. Select again from the new list.`, alert: false, firstPage: true });
     setSelection(null);
-    setDecision(null);
+    // A dialog that is sending keeps its decision and its key: the answer of the server decides, and then the run change is applied.
+    if (!sending) setDecision(null);
   }
-  const startAgain = notice?.firstPage === true && filters.page > 0;
+  // Back to the first page once for each notice of a changed list, and never again, so that paging and bookmarks work afterwards.
+  const bounced = useRef<object | null>(null);
   useEffect(() => {
-    if (!startAgain) return;
-    const next = new URLSearchParams(params);
-    next.delete('page');
-    setParams(next);
-  }, [startAgain, params, setParams]);
+    if (!notice?.firstPage || bounced.current === notice) return;
+    bounced.current = notice;
+    if (filters.page > 0) {
+      const next = new URLSearchParams(params);
+      next.delete('page');
+      setParams(next);
+    }
+  }, [notice, filters.page, params, setParams]);
 
   /** Adds or removes records of the list on screen. A selection of another run is never extended. */
   function pick(rows: RecordRow[], on: boolean) {
@@ -283,8 +291,8 @@ function RecordsLoaded({ month }: { month: string }) {
   return (
     <Screen title={`Records, ${formatMonth(month)}`}>
       {data ? <p className="text-sm text-slate-700">List from run {data.run}</p> : null}
-      {refusal ? <Refusal month={month} refusal={refusal} onDismiss={() => setRefusal(null)} /> : null}
-      {notice ? <p role={notice.alert ? 'alert' : 'status'} className="rounded border border-amber-600 bg-amber-50 p-2 text-amber-950">{notice.text}</p> : null}
+      {refusal ? <Refusal key={refusal.currentRun} month={month} refusal={refusal} onDismiss={() => setRefusal(null)} /> : null}
+      {notice ? <p ref={noticeBox} tabIndex={-1} role={notice.alert ? 'alert' : 'status'} className="rounded border border-amber-600 bg-amber-50 p-2 text-amber-950">{notice.text}</p> : null}
 
       <div role="group" aria-label="Show results" className="flex flex-wrap gap-1">
         {chips.map(([label, value]) => {
@@ -320,7 +328,7 @@ function RecordsLoaded({ month }: { month: string }) {
           Search
           <input type="search" value={searchText} maxLength={40} onChange={(event) => setSearchText(event.target.value)} placeholder="record or invoice number" className={`${control} w-56`} />
         </label>
-        <button type="submit" className="rounded bg-blue-900 px-3 py-1 font-medium text-white hover:bg-blue-800">Search</button>
+        <button type="submit" className="rounded border border-slate-500 bg-white px-3 py-1 hover:bg-slate-100">Search</button>
         <label className="flex flex-col gap-0.5">
           Supplier
           <select value={filters.supplier} onChange={(event) => change((next) => (event.target.value ? next.set('supplier', event.target.value) : next.delete('supplier')))} className={control}>
@@ -442,14 +450,17 @@ function RecordsLoaded({ month }: { month: string }) {
       {decision ? (
         <ApproveDialog
           decision={decision}
+          onSending={setSending}
           onClose={() => {
             setDecision(null);
-            opener.current?.focus();
+            // After an approval the Approve button is disabled, so the focus goes to the notice that says what was approved.
+            if (notice?.approved) noticeBox.current?.focus();
+            else opener.current?.focus();
           }}
-          onApproved={() => {
+          onApproved={(approval) => {
             setSelection(null);
             setRefusal(null);
-            setNotice(null);
+            setNotice({ text: `The approval was saved: ${plural(approval.records, 'record', 'records')}, VAT to claim ${formatCents(toCents(approval.vat))}.`, alert: false, approved: true });
           }}
           onRefused={(problem) => {
             setDecision(null);
