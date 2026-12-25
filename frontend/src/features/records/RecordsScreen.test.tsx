@@ -69,6 +69,7 @@ describe('RecordsScreen', () => {
     renderApp('/months/2026-10/records');
     const line = await screen.findByRole('row', { name: /PV-1006/ });
     expect(within(line).getByText('Amount differs')).toBeVisible();
+    expect(within(line).getByText('12 Oct 2026')).toBeVisible();
     expect(within(line).getByText(/A credit note took Rs 5,000.00 off/)).toBeVisible();
     expect(line).not.toHaveTextContent(/Differs in/);
     expect(line.querySelector('p')?.textContent).toBe(mismatch.message);
@@ -223,14 +224,14 @@ describe('RecordsScreen', () => {
     const sent = serve((url) => HttpResponse.json(page([row(1)], { total: 120, page: Number(url.searchParams.get('page')) })));
     const user = userEvent.setup();
     const router = renderApp('/months/2026-10/records');
-    expect(await screen.findByText('Page 1 of 3')).toBeVisible();
+    expect(await screen.findByText('Page 1 of 3, 120 records')).toBeVisible();
     expect(screen.getByRole('button', { name: 'Previous page' })).toBeDisabled();
     await user.click(screen.getByRole('button', { name: 'Next page' }));
     expect(router.state.location.search).toBe('?page=1');
-    expect(await screen.findByText('Page 2 of 3')).toBeVisible();
+    expect(await screen.findByText('Page 2 of 3, 120 records')).toBeVisible();
     expect(sent.at(-1)?.searchParams.get('page')).toBe('1');
     await user.click(screen.getByRole('button', { name: 'Next page' }));
-    expect(await screen.findByText('Page 3 of 3')).toBeVisible();
+    expect(await screen.findByText('Page 3 of 3, 120 records')).toBeVisible();
     expect(screen.getByRole('button', { name: 'Next page' })).toBeDisabled();
   });
 

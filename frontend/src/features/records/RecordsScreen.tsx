@@ -1,9 +1,12 @@
-import { useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
-import { getOverview, listRecords, listSuppliers } from '../../api/client';
-import type { RecordRow, Result } from '../../api/types';
-import { formatCents, formatMonth, isMonth, toCents } from '../../ui/money';
+import { getOverview, listApprovableIds, listRecords, listSuppliers } from '../../api/client';
+import type { ApprovalProblem, RecordRow, RefusedRecord, Result } from '../../api/types';
+import { useMe } from '../../app/session';
+import { formatCents, formatCount, formatDate, formatMonth, isMonth, plural, toCents } from '../../ui/money';
+import { Pager } from '../../ui/Pager';
+import { ApproveDialog, type Decision } from './ApproveDialog';
 import { Money } from '../../ui/MoneyCell';
 import { ResultLabel } from '../../ui/ResultLabel';
 import { Screen } from '../../ui/Screen';
@@ -58,16 +61,40 @@ function serverQuery(filters: ReturnType<typeof readFilters>) {
   return query.toString();
 }
 
-function Row({ row, month }: { row: RecordRow; month: string }) {
+const MAX_SELECTED = 5000;
+
+/** The approver's choice. It belongs to one run of the list, and its VAT is added in whole cents. */
+type Selection = { run: number; ids: Set<number>; vatCents: number; key: string };
+
+const selectable = (row: RecordRow) => row.result === 'MATCHED' && !row.approved && row.vatToClaim !== null;
+const centsOf = (row: RecordRow) => (row.vatToClaim === null ? 0 : toCents(row.vatToClaim));
+const newKey = () => crypto.randomUUID();
+
+const REFUSAL_WORD = (problem: RefusedRecord['problem'], run: number) =>
+  ({
+    REMOVED: 'It was removed from your records.',
+    ALREADY_APPROVED: 'It was already approved, perhaps by a colleague.',
+    CHANGED: `It changed after you opened the list. The list is now at run ${run}.`,
+    NOT_MATCHED: 'It is not Matched any more.',
+  })[problem];
+
+function Row({ row, month, picker }: { row: RecordRow; month: string; picker: { checked: boolean; onChange: (on: boolean) => void } | null }) {
   const outcome = row.approved ? 'APPROVED' : row.result;
   return (
     <tr className="border-t border-slate-200 align-top">
+      {picker ? (
+        <td className="py-1.5 pr-2">
+          {selectable(row) ? (
+            <input type="checkbox" aria-label={`Select ${row.recordRef}`} checked={picker.checked} onChange={(event) => picker.onChange(event.target.checked)} className="size-4" />
+          ) : null}
+        </td>
+      ) : null}
       <th scope="row" className="py-1.5 pr-2 text-left font-medium whitespace-nowrap">
         <Link to={`/months/${month}/records/${row.id}`} className={link}>{row.recordRef}</Link>
       </th>
       <td className="px-2">{row.supplierName}</td>
       <td className="px-2">{row.invoiceNumber}</td>
-      <td className="px-2 whitespace-nowrap">{row.invoiceDate}</td>
+      <td className="px-2 whitespace-nowrap">{formatDate(row.invoiceDate)}</td>
       <td className="px-2"><Money amount={row.vat} /></td>
       <td className="px-2">{row.vatToClaim === null ? <span className="block text-right text-slate-700">none</span> : <Money amount={row.vatToClaim} />}</td>
       <td className="px-2">
@@ -80,10 +107,45 @@ function Row({ row, month }: { row: RecordRow; month: string }) {
   );
 }
 
+const REFUSED_SHOWN = 50;
+
+/** After a refusal, the records that could not be approved come first, each with its reason (R14). */
+function Refusal({ month, refusal, onDismiss }: { month: string; refusal: ApprovalProblem; onDismiss: () => void }) {
+  const shown = refusal.records.slice(0, REFUSED_SHOWN);
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    heading.current?.focus();
+  }, []);
+  return (
+    <section aria-labelledby="refusal-title" className="space-y-2 rounded border border-red-300 bg-red-50 p-3 text-red-950">
+      <h2 id="refusal-title" ref={heading} tabIndex={-1} className="font-semibold">
+        Nothing was approved. {plural(refusal.records.length, 'record', 'records')} could not be approved.
+      </h2>
+      <p className="text-sm">Something changed after you opened the list. The list below is now at run {refusal.currentRun}, and your selection was cleared. Read each reason, then select again.</p>
+      <table className="w-full text-sm">
+        <caption className="sr-only">Records that could not be approved</caption>
+        <thead className="text-left"><tr><th scope="col" className="pr-2 font-medium">Record</th><th scope="col" className="px-2 font-medium">Why</th></tr></thead>
+        <tbody>
+          {shown.map((item) => (
+            <tr key={item.id} className="border-t border-red-200 align-top">
+              <th scope="row" className="py-1 pr-2 text-left font-medium whitespace-nowrap">
+                {item.problem === 'REMOVED' ? (item.recordRef ?? `Record ${item.id}`) : <Link to={`/months/${month}/records/${item.id}`} className={link}>{item.recordRef ?? `Record ${item.id}`}</Link>}
+              </th>
+              <td className="px-2">{REFUSAL_WORD(item.problem, refusal.currentRun)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {refusal.records.length > shown.length ? <p className="text-sm">{formatCount(refusal.records.length - shown.length)} more could not be approved either.</p> : null}
+      <button type="button" onClick={onDismiss} className="rounded border border-slate-500 bg-white px-3 py-1 hover:bg-slate-100">Dismiss this message</button>
+    </section>
+  );
+}
+
 /** The Records screen (R11): filter, search, sort and page, all in the address. */
 export function RecordsScreen() {
   const { month = '' } = useParams();
-  return isMonth(month) ? <RecordsLoaded month={month} /> : <NotAMonth />;
+  return isMonth(month) ? <RecordsLoaded key={month} month={month} /> : <NotAMonth />;
 }
 
 function RecordsLoaded({ month }: { month: string }) {
@@ -107,6 +169,16 @@ function RecordsLoaded({ month }: { month: string }) {
   });
   const overview = useQuery({ queryKey: ['overview', month], queryFn: () => getOverview(month), retry: false });
   const suppliers = useQuery({ queryKey: ['suppliers', month], queryFn: () => listSuppliers(month), retry: false });
+  const me = useMe();
+  const approver = me.data?.role === 'APPROVER';
+  const client = useQueryClient();
+
+  const [selection, setSelection] = useState<Selection | null>(null);
+  const [decision, setDecision] = useState<Decision | null>(null);
+  const [refusal, setRefusal] = useState<ApprovalProblem | null>(null);
+  const [notice, setNotice] = useState<{ text: string; alert: boolean } | null>(null);
+  const [loadingIds, setLoadingIds] = useState(false);
+  const opener = useRef<HTMLButtonElement>(null);
 
   /** Changing a filter starts again from the first page. Each change is a step of Back. */
   function change(update: (next: URLSearchParams) => void, keepPage = false) {
@@ -123,7 +195,77 @@ function RecordsLoaded({ month }: { month: string }) {
     });
 
   const data = records.data;
+  const shownRun = records.isPlaceholderData ? undefined : data?.run;
+
+  // One run at a time: a list from another run clears the selection, says so, and starts from the first page.
+  useEffect(() => {
+    if (shownRun === undefined || !selection || selection.run === shownRun) return;
+    setNotice({ text: `The list changed, from run ${selection.run} to run ${shownRun}, so your selection was cleared. Nothing was approved. Select again from the new list.`, alert: false });
+    setSelection(null);
+    setDecision(null);
+    if (filters.page > 0) {
+      const next = new URLSearchParams(params);
+      next.delete('page');
+      setParams(next);
+    }
+  }, [shownRun, selection, filters.page, params, setParams]);
+
+  /** Adds or removes records of the list on screen. A selection of another run is never extended. */
+  function pick(rows: RecordRow[], on: boolean) {
+    if (!data) return;
+    const base = selection && selection.run === data.run ? selection : { run: data.run, ids: new Set<number>(), vatCents: 0, key: '' };
+    const ids = new Set(base.ids);
+    let vatCents = base.vatCents;
+    for (const row of rows) {
+      if (on && !ids.has(row.id)) {
+        ids.add(row.id);
+        vatCents += centsOf(row);
+      } else if (!on && ids.has(row.id)) {
+        ids.delete(row.id);
+        vatCents -= centsOf(row);
+      }
+    }
+    if (ids.size > MAX_SELECTED) {
+      setNotice({ text: `At most ${formatCount(MAX_SELECTED)} records can be approved in one step. Approve these first, then select the rest.`, alert: true });
+      return;
+    }
+    setNotice(null);
+    setRefusal(null);
+    setSelection(ids.size === 0 ? null : { run: data.run, ids, vatCents, key: newKey() });
+  }
+
+  async function selectEverything() {
+    if (loadingIds) return;
+    setLoadingIds(true);
+    setNotice(null);
+    try {
+      const all = await listApprovableIds(month, filters.supplier, filters.search);
+      if (data && all.run !== data.run) {
+        setSelection(null);
+        setNotice({ text: `The list changed, from run ${data.run} to run ${all.run}, so nothing was selected. The list is loading again. Select again from the new list.`, alert: false });
+        await client.invalidateQueries({ queryKey: ['records', month] });
+      } else if (all.recordIds.length === 0) {
+        setSelection(null);
+        setNotice({ text: 'No matched record waits for approval with this supplier and search.', alert: false });
+      } else {
+        setRefusal(null);
+        setSelection({ run: all.run, ids: new Set(all.recordIds), vatCents: toCents(all.vatToClaim), key: newKey() });
+        setNotice(all.total > all.recordIds.length
+          ? { text: `${formatCount(all.recordIds.length)} of ${formatCount(all.total)} matched records are selected, the ones with the largest VAT to claim. At most ${formatCount(MAX_SELECTED)} can be approved in one step. Approve these, then select again.`, alert: false }
+          : null);
+      }
+    } catch {
+      setNotice({ text: 'The records to select could not be loaded. Nothing was selected. Try again.', alert: true });
+    } finally {
+      setLoadingIds(false);
+    }
+  }
   const pages = data ? Math.max(1, Math.ceil(data.total / data.size)) : 1;
+  const refusedIds = new Set(refusal?.records.map((item) => item.id));
+  const rows = data ? data.items.filter((row) => !refusedIds.has(row.id)) : [];
+  const pickable = rows.filter(selectable);
+  const picked = pickable.filter((row) => selection?.ids.has(row.id)).length;
+  const chosen = selection?.ids.size ?? 0;
   const filtered = filters.results.length > 0 || filters.approved !== null || filters.supplier !== '' || filters.search !== '' || filters.difference !== null;
   /** The counts of the Month screen: records that wait, so approved ones are not in them. */
   const waitingFor = (value: Result[]) => {
@@ -140,6 +282,8 @@ function RecordsLoaded({ month }: { month: string }) {
   return (
     <Screen title={`Records, ${formatMonth(month)}`}>
       {data ? <p className="text-sm text-slate-700">List from run {data.run}</p> : null}
+      {refusal ? <Refusal month={month} refusal={refusal} onDismiss={() => setRefusal(null)} /> : null}
+      {notice ? <p role={notice.alert ? 'alert' : 'status'} className="rounded border border-amber-600 bg-amber-50 p-2 text-amber-950">{notice.text}</p> : null}
 
       <div role="group" aria-label="Show results" className="flex flex-wrap gap-1">
         {chips.map(([label, value]) => {
@@ -235,11 +379,46 @@ function RecordsLoaded({ month }: { month: string }) {
           {data.items.length > 0 ? <p className="text-sm" aria-live="polite">
             {data.total.toLocaleString('en-US')} records. Your own VAT: {formatCents(toCents(data.vat))}. VAT to claim of the matched records: {formatCents(toCents(data.vatToClaim))}.
           </p> : null}
+          {approver ? (
+            <div role="group" aria-label="Selection" className="flex flex-wrap items-center gap-3 rounded border border-slate-300 bg-slate-50 p-2 text-sm">
+              <button type="button" onClick={() => void selectEverything()} disabled={loadingIds} className="rounded border border-slate-500 bg-white px-3 py-1 enabled:hover:bg-slate-100 disabled:text-slate-500">
+                {loadingIds ? 'Loading...' : `Select all matched records${filters.supplier || filters.search ? ' for this supplier and search' : ''}`}
+              </button>
+              <p aria-live="polite">
+                {chosen === 0
+                  ? 'Nothing is selected.'
+                  : `${plural(chosen, 'record', 'records')} selected. VAT to claim: ${formatCents(selection?.vatCents ?? 0)}.`}
+              </p>
+              <button type="button" disabled={chosen === 0} onClick={() => setSelection(null)} className="rounded border border-slate-500 bg-white px-3 py-1 enabled:hover:bg-slate-100 disabled:text-slate-500">Clear selection</button>
+              <button
+                type="button"
+                ref={opener}
+                disabled={chosen === 0 || !selection}
+                onClick={() => selection && setDecision({ month, run: selection.run, ids: [...selection.ids], vatCents: selection.vatCents, key: selection.key })}
+                className="rounded bg-blue-800 px-3 py-1 font-medium text-white enabled:hover:bg-blue-900 disabled:bg-slate-500"
+              >
+                Approve{chosen > 0 ? ` ${plural(chosen, 'record', 'records')}` : ''}
+              </button>
+            </div>
+          ) : null}
           {data.items.length > 0 ? <div className="overflow-x-auto">
             <table className="w-full min-w-[56rem] text-sm">
               <caption className="sr-only">Records of {formatMonth(month)}</caption>
               <thead className="text-left text-slate-700">
                 <tr>
+                  {approver ? (
+                    <th scope="col" className="py-1 pr-2 font-medium">
+                      <input
+                        type="checkbox"
+                        aria-label={`Select the ${plural(pickable.length, 'matched record', 'matched records')} on this page`}
+                        disabled={pickable.length === 0}
+                        checked={pickable.length > 0 && picked === pickable.length}
+                        ref={(box) => { if (box) box.indeterminate = picked > 0 && picked < pickable.length; }}
+                        onChange={(event) => pick(pickable, event.target.checked)}
+                        className="size-4"
+                      />
+                    </th>
+                  ) : null}
                   <th scope="col" className="py-1 pr-2 font-medium">Record</th>
                   <th scope="col" className="px-2 font-medium">Supplier</th>
                   <th scope="col" className="px-2 font-medium">Invoice</th>
@@ -249,15 +428,36 @@ function RecordsLoaded({ month }: { month: string }) {
                   <th scope="col" className="px-2 font-medium">Result</th>
                 </tr>
               </thead>
-              <tbody>{data.items.map((row) => <Row key={row.id} row={row} month={month} />)}</tbody>
+              <tbody>
+                {rows.map((row) => (
+                  <Row key={row.id} row={row} month={month} picker={approver ? { checked: selection?.ids.has(row.id) ?? false, onChange: (on) => pick([row], on) } : null} />
+                ))}
+              </tbody>
             </table>
           </div> : null}
-          <nav aria-label="Pages" className="flex items-center gap-3 text-sm">
-            <button type="button" disabled={filters.page === 0} onClick={() => change((next) => next.set('page', String(filters.page - 1)), true)} className="rounded border border-slate-500 px-3 py-1 enabled:hover:bg-slate-100 disabled:text-slate-500">Previous page</button>
-            <span>Page {filters.page + 1} of {pages}</span>
-            <button type="button" disabled={filters.page + 1 >= pages} onClick={() => change((next) => next.set('page', String(filters.page + 1)), true)} className="rounded border border-slate-500 px-3 py-1 enabled:hover:bg-slate-100 disabled:text-slate-500">Next page</button>
-          </nav>
+          <Pager page={filters.page} size={data.size} total={data.total} what="records" onPage={(page) => change((next) => next.set('page', String(page)), true)} />
         </>
+      ) : null}
+      {decision ? (
+        <ApproveDialog
+          decision={decision}
+          onClose={() => {
+            setDecision(null);
+            opener.current?.focus();
+          }}
+          onApproved={() => {
+            setSelection(null);
+            setRefusal(null);
+            setNotice(null);
+          }}
+          onRefused={(problem) => {
+            setDecision(null);
+            setSelection(null);
+            setNotice(null);
+            setRefusal(problem);
+            void client.invalidateQueries({ queryKey: ['records', month] });
+          }}
+        />
       ) : null}
     </Screen>
   );
