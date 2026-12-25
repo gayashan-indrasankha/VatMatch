@@ -704,6 +704,33 @@
       "tests": ["RoleMatrixIT", "ErrorFormatIT", "SupplierListCsvTest", "accessibility.spec.ts"], "verify": ["backend", "browser"]
     },
     {
+      "id": "VM-51", "title": "Match many invoices with one tidied number in under a second", "kind": "fix", "epic": "Matching", "day": 5,
+      "agent": "matching-engineer", "size": "M", "after": ["VM-49"], "covers": ["Q3"],
+      "packages": ["matching"], "files": ["docs/learn/matching.md"],
+      "read": ["docs/quality.md#speed-q3", "docs/benchmarks/speed.md", "docs/design.md#matching-rules-r6-to-r9"],
+      "deliver": "5,000 records of one supplier whose raw numbers all tidy to the number of 5,000 invoices with another amount are matched in under a second, and no result changes",
+      "accept": [
+        "SpeedIT's row of 5,000 records INV-1 against 5,000 different raw numbers that tidy to INV|1 has a median under 1 second with -Pspeed, run only when the lead says that nothing else runs",
+        "No result changes: the evaluation gives the same numbers as docs/benchmarks/matching.md, and every matcher test passes without a change to what it checks",
+        "PIT still finds at least 85% of its changes",
+        "The raw-number case of MatcherSpeedTest uses 5,000 different raw numbers, as the database requires"
+      ],
+      "tests": ["MatcherSpeedTest", "MatcherRulesTest", "EvaluationTest"], "verify": ["unit", "mutation", "evaluate"], "learn": "docs/learn/matching.md"
+    },
+    {
+      "id": "VM-52", "title": "Measure the speed after the last matching fix", "kind": "test", "epic": "Proof", "day": 5, "alone": true,
+      "agent": "qa-engineer", "size": "S", "after": ["VM-51"], "covers": ["Q3"],
+      "files": ["backend/src/test/java/lk/vatmatch/speed/**", "docs/benchmarks/speed.md"],
+      "read": ["docs/quality.md#speed-q3"],
+      "deliver": "docs/benchmarks/speed.md has the numbers of the matcher after VM-51",
+      "accept": [
+        "Nothing else ran on the PC at the time, shown by the load of every process before and during the run",
+        "The numbers are medians of five runs after two to warm up, with the raw times on the page",
+        "A missed target is reported as missed"
+      ],
+      "tests": [], "verify": ["backend"]
+    },
+    {
       "id": "VM-38", "title": "Simulate a tax portal", "kind": "feature", "epic": "Later", "day": 8, "optional": true,
       "agent": "backend-engineer", "size": "L", "after": ["VM-37"], "covers": [],
       "files": ["portal/**"],
