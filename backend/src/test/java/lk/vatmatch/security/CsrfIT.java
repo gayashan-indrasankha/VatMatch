@@ -20,11 +20,12 @@ import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandl
  * something is called over real HTTP, signed in and not, without the token, with a token that does
  * not match the cookie, and with a header but no cookie. All of them must be refused as 403
  * CSRF_TOKEN_MISSING, before any role is looked at. The list of endpoints comes from Spring, so a
- * new endpoint is checked without anybody remembering it.
+ * new endpoint is checked without anybody remembering it. Demo mode is on, so that POST
+ * /api/demo/reset is called too: in the public demo any signed-in visitor can reach it.
  */
 @SpringBootTest(
     webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-    properties = "vatmatch.demo=false")
+    properties = "vatmatch.demo=true")
 @Tag("T14")
 class CsrfIT extends DatabaseTestBase {
 
@@ -78,8 +79,8 @@ class CsrfIT extends DatabaseTestBase {
   @Test
   void refusesEveryChangeWithoutTheTokenWhetherSignedInOrNot() throws Exception {
     Http http = new Http(port);
-    Http.Who preparer = http.signIn("preparer", PREPARER_PASSWORD);
-    Http.Who approver = http.signIn("approver", APPROVER_PASSWORD);
+    Http.Who preparer = http.signIn("demo-preparer", "demo-preparer-pass");
+    Http.Who approver = http.signIn("demo-approver", "demo-approver-pass");
     for (String endpoint : changingEndpoints()) {
       String[] parts = endpoint.split(" ");
       // The session cookie only: what a page on another site causes the browser to send.
@@ -98,7 +99,7 @@ class CsrfIT extends DatabaseTestBase {
   @Test
   void refusesATokenThatIsNotTheOneInTheCookie() throws Exception {
     Http http = new Http(port);
-    Http.Who preparer = http.signIn("preparer", PREPARER_PASSWORD);
+    Http.Who preparer = http.signIn("demo-preparer", "demo-preparer-pass");
     String otherToken = http.anonymousToken();
     for (String endpoint : changingEndpoints()) {
       String[] parts = endpoint.split(" ");
@@ -122,7 +123,7 @@ class CsrfIT extends DatabaseTestBase {
   @Test
   void doesNotAskForTheTokenOnReadsAndAcceptsTheRightPair() throws Exception {
     Http http = new Http(port);
-    Http.Who preparer = http.signIn("preparer", PREPARER_PASSWORD);
+    Http.Who preparer = http.signIn("demo-preparer", "demo-preparer-pass");
 
     HttpResponse<String> read =
         http.send("GET", "/api/me", preparer.cookies().split(";")[0], null, null, null);
@@ -142,7 +143,7 @@ class CsrfIT extends DatabaseTestBase {
             "POST",
             "/api/login",
             new Http.Who("XSRF-TOKEN=" + xsrf, xsrf),
-            "{\"username\":\"preparer\",\"password\":\"%s\"}".formatted(PREPARER_PASSWORD));
+            "{\"username\":\"demo-preparer\",\"password\":\"%s\"}".formatted("demo-preparer-pass"));
 
     List<String> headers = login.headers().allValues("set-cookie");
     assertThat(headers)

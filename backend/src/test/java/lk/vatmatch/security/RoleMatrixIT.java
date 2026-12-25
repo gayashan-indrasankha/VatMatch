@@ -3,6 +3,9 @@ package lk.vatmatch.security;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import jakarta.servlet.http.Cookie;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.regex.Pattern;
@@ -29,7 +32,8 @@ import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandl
  * does, and until then it may answer 404. A refusal must be exactly 401 or 403.
  *
  * <p>Demo mode is on, so the endpoints of the demo are mapped and checked as well. In demo mode
- * only the two demo accounts can sign in.
+ * only the two demo accounts can sign in. That is enough, because the access rules do not depend on
+ * the mode: a role is a role, whichever account holds it.
  *
  * <p>T13: the table is also compared with the endpoints that Spring has mapped. An endpoint that
  * somebody adds without a row here fails {@link #everyEndpointOfTheCodeIsInTheTable()}, and the
@@ -139,6 +143,67 @@ class RoleMatrixIT extends DatabaseTestBase {
     assertThat(missing)
         .as("endpoints without a row in docs/security.md and in TABLE of this test")
         .isEmpty();
+  }
+
+  private static final Path SECURITY_DOCUMENT = Path.of("..", "docs", "security.md");
+
+  /** The section "Who may do what" of docs/security.md. */
+  private static String documentTable() throws IOException {
+    String text = Files.readString(SECURITY_DOCUMENT);
+    int start = text.indexOf("## Who may do what");
+    int end = text.indexOf("\n## ", start + 5);
+    return text.substring(start, end < 0 ? text.length() : end);
+  }
+
+  /** Rows of TABLE under /api whose endpoint the text does not name. */
+  private static List<String> rowsMissingFrom(String document) {
+    List<String> missing = new ArrayList<>();
+    for (Row row : TABLE) {
+      if (!row.path().startsWith("/api/")
+          || row.path().contains("anything-else")
+          || row.path().equals("/api/info")
+          || row.path().equals("/api/login")
+          || (row.nobody() == 401 && row.preparer() == 403 && row.approver() == 403)) {
+        continue;
+      }
+      String path =
+          row.path()
+              .replace("/2026-10", "/{month}")
+              .replace("/samples/some-file", "/samples/{name}")
+              .replaceAll("/\\d+(?=/|$)", "/{id}");
+      String named = "`" + row.method() + " " + path + "`";
+      String below = path.replaceFirst("^/api/months/\\{month}/", "");
+      boolean found =
+          document.contains(named)
+              // The document writes the paths below a month once: GET overview, suppliers, ...
+              || (path.startsWith("/api/months/{month}/")
+                  && row.method() == HttpMethod.GET
+                  && document.contains("below `/api/months/{month}`")
+                  && (document.contains("`" + below + "`")
+                      || document.contains("`GET " + below + "`")));
+      if (!found) {
+        missing.add(row.method() + " " + path);
+      }
+    }
+    return missing;
+  }
+
+  @Test
+  @Tag("T13")
+  void everyRowOfTheTableIsNamedInTheDocument() throws IOException {
+    assertThat(rowsMissingFrom(documentTable()))
+        .as("rows of TABLE that docs/security.md does not name")
+        .isEmpty();
+  }
+
+  @Test
+  @Tag("T13")
+  void theCheckAgainstTheDocumentFindsARowThatTheDocumentLacks() throws IOException {
+    String without =
+        documentTable().replace("`POST /api/approvals`", "").replace("`suppliers`, ", "");
+
+    assertThat(rowsMissingFrom(without))
+        .containsExactlyInAnyOrder("POST /api/approvals", "GET /api/months/{month}/suppliers");
   }
 
   @Test

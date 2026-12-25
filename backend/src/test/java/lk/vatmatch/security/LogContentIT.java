@@ -165,7 +165,7 @@ class LogContentIT extends ImportTestBase {
     // Strange and failing requests
     api.get(preparer, "/api/records/abc");
     api.get(preparer, "/api/months/" + TIN + "/overview");
-    api.get(null == preparer ? preparer : preparer, "/api/nothing?password=" + WRONG_PASSWORD);
+    api.get(preparer, "/api/nothing?password=" + WRONG_PASSWORD);
     api.postJson(preparer, "/api/logout", null, "{}");
 
     assertThat(recordIds).as("the round approved something").isNotEmpty();
