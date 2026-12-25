@@ -434,7 +434,7 @@ A small evaluation in every build, and the full one with a report.
 
 A sample month, sample files to download, limits, and the reset.
 
-- **Who and where:** backend-engineer, on `feature/VM-26-add-the-public-demo`, in `backend/src/main/java/lk/vatmatch/demo/**`, `backend/src/test/java/lk/vatmatch/demo/**`, `backend/src/main/java/lk/vatmatch/imports/**`, `backend/src/test/java/lk/vatmatch/imports/**`
+- **Who and where:** backend-engineer, on `feature/VM-26-add-the-public-demo`, in `backend/src/main/java/lk/vatmatch/demo/**`, `backend/src/test/java/lk/vatmatch/demo/**`, `backend/src/main/java/lk/vatmatch/imports/**`, `backend/src/test/java/lk/vatmatch/imports/**`, `backend/src/main/java/lk/vatmatch/security/SecurityConfiguration.java`, `backend/src/main/java/lk/vatmatch/common/InfoController.java`
 - **Read first:** [requirements.md, public demo](../requirements.md#public-demo), [design.md, resetting the demo step by step r19](../design.md#resetting-the-demo-step-by-step-r19), [security.md, threats](../security.md#threats)
 - **Tests that must exist and pass:** `DemoIT`, `DemoLimitIT`
 - **Checked with:** `mvnw -B -ntp verify`

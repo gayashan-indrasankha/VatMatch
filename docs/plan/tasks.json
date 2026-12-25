@@ -407,7 +407,7 @@
     {
       "id": "VM-26", "title": "Add the public demo", "kind": "feature", "epic": "Demo", "day": 5,
       "agent": "backend-engineer", "size": "M", "after": ["VM-13", "VM-18", "VM-20"], "covers": ["R19", "T21"],
-      "packages": ["demo", "imports"], "files": [],
+      "packages": ["demo", "imports"], "files": ["backend/src/main/java/lk/vatmatch/security/SecurityConfiguration.java", "backend/src/main/java/lk/vatmatch/common/InfoController.java"],
       "read": ["docs/requirements.md#public-demo", "docs/design.md#resetting-the-demo-step-by-step-r19", "docs/security.md#threats"],
       "deliver": "A sample month, sample files to download, limits, and the reset",
       "accept": [
