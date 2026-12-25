@@ -16,6 +16,9 @@ record Plan(String name, List<Month> months) {
 
   static final long FINAL_LAST_SEED = 9064;
 
+  /** Seeds 1 to 100 are for building and trial runs. */
+  static final long BUILDING_LAST_SEED = 100;
+
   /** The small evaluation of every build: 2 months of 1,000 records for each column. */
   static Plan small() {
     List<Month> months = new ArrayList<>();
@@ -64,13 +67,18 @@ record Plan(String name, List<Month> months) {
       return full(FINAL_FIRST_SEED);
     }
     Plan plan = full(seeds == null ? 1 : Long.parseLong(seeds));
-    if (plan.usesFinalSeeds()) {
+    long last = plan.months().get(plan.months().size() - 1).seed();
+    if (plan.months().get(0).seed() < 1 || last > BUILDING_LAST_SEED) {
       throw new IllegalArgumentException(
-          "Seeds "
+          "A trial run uses seeds 1 to "
+              + BUILDING_LAST_SEED
+              + ", so the first seed is 1 to "
+              + (BUILDING_LAST_SEED - 63)
+              + ". Seeds "
               + FINAL_FIRST_SEED
               + " to "
               + FINAL_LAST_SEED
-              + " are the final seeds. Use -Dfinal.");
+              + " are the final seeds and need -Dfinal.");
     }
     return plan;
   }

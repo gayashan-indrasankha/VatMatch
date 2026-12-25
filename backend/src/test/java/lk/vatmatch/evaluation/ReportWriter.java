@@ -188,7 +188,7 @@ final class ReportWriter {
       }
     }
     md.append(
-        "\nMISTYPED_NUMBER is round 3 of docs/design.md: a record with a number one slip away from a real invoice, with the same amounts. The design says that one slip is weak evidence. A record that the supplier did not report can be matched this way to another invoice, and this is the known weakness of the rules.\n");
+        "\nMISTYPED_NUMBER is round 3 of docs/design.md: a record with a number one slip away from a real invoice, with amounts within Rs 1.00. The design says that one slip is weak evidence. A record that the supplier did not report can be matched this way to another invoice, and this is the known weakness of the rules.\n");
 
     Invariants i = run.invariants();
     md.append("\n## Always true, for VatMatch's rules\n\n");
@@ -212,7 +212,7 @@ final class ReportWriter {
     md.append(
         "- Recall counts only the records whose right answer is a match. The column about the hard case also counts the records where a person decides.\n");
     md.append(
-        "- Records entered twice are in neither recall. Their right answer is one match and one Possible duplicate, and the column Entered twice shows them.\n");
+        "- Records entered twice are in neither recall. Their right answer is one match and one Possible duplicate, and the section Entered twice shows them.\n");
     md.append(
         "- In the second recall a correct suggestion does not count as found. Only an automatic match to the right invoice does. How often the right invoice was suggested is in the hard-case table.\n");
     md.append(

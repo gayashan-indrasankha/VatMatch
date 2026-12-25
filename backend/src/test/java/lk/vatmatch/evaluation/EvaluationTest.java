@@ -213,7 +213,13 @@ class EvaluationTest {
     assertThatThrownBy(() -> Plan.chosen(false, "8990"))
         .isInstanceOf(IllegalArgumentException.class);
     assertThat(Plan.chosen(false, null).months().get(0).seed()).isEqualTo(1);
-    assertThat(Plan.chosen(false, "5001").usesFinalSeeds()).isFalse();
+    assertThatThrownBy(() -> Plan.chosen(false, "38")).isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() -> Plan.chosen(false, "5001"))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() -> Plan.chosen(false, "0")).isInstanceOf(IllegalArgumentException.class);
+    Plan last = Plan.chosen(false, "37");
+    assertThat(last.months().get(63).seed()).isEqualTo(100);
+    assertThat(Plan.chosen(false, "1").months().get(63).seed()).isEqualTo(64);
     Plan finalPlan = Plan.chosen(true, null);
     assertThat(finalPlan.months().get(0).seed()).isEqualTo(9001);
     assertThat(finalPlan.months().get(63).seed()).isEqualTo(9064);
@@ -319,5 +325,23 @@ class EvaluationTest {
     var origin = Where.now(folder.toFile());
 
     assertThat(origin.commit()).isEqualTo("unknown");
+  }
+
+  @Test
+  @Tag("Q1")
+  void printsTheOwnCountOfEveryReasonInTheWrongByReasonTable() {
+    Evaluation.Result run =
+        Evaluation.run(new Plan("one month", List.of(ONE)), Evaluation.allFour());
+    Counts v = run.all().get("VatMatch's rules");
+    v.wrongByReason[lk.vatmatch.matching.Reason.SAME_NUMBER.ordinal()] = 11;
+    v.wrongByReason[lk.vatmatch.matching.Reason.SHORT_NUMBER.ordinal()] = 22;
+    v.wrongByReason[lk.vatmatch.matching.Reason.MISTYPED_NUMBER.ordinal()] = 33;
+
+    String md = ReportWriter.markdown(run, new ReportWriter.Origin("abc", "21", "pc"), false);
+
+    assertThat(md).contains("| SAME_NUMBER | 11 |");
+    assertThat(md).contains("| SHORT_NUMBER | 22 |");
+    assertThat(md).contains("| MISTYPED_NUMBER | 33 |");
+    assertThat(md).contains("amounts within Rs 1.00").contains("the section Entered twice");
   }
 }
