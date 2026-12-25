@@ -338,8 +338,20 @@
       "tests": ["ReviewNoteIT", "SupplierListCsvTest", "ChangedLaterIT", "ReviewApiIT"], "verify": ["backend"]
     },
     {
+      "id": "VM-40", "title": "Keep unchanged results out of a new run", "kind": "fix", "epic": "Imports", "day": 4,
+      "agent": "backend-engineer", "size": "S", "after": ["VM-12"], "covers": ["R14", "R15"],
+      "packages": ["runs"], "files": [],
+      "read": ["docs/design.md#importing-step-by-step-r1-to-r6-r22", "docs/quality.md#approving-at-the-same-time"],
+      "deliver": "A matched result that an import does not change keeps its run, so an approval from the earlier list is not refused as changed",
+      "accept": [
+        "An import that changes none of the selected records leaves their changed_in_run as it was, and writes no record change for them",
+        "A test fails without the fix, because Rematch reads the old invoice id as empty for every matched result"
+      ],
+      "tests": ["RematchUnchangedIT"], "verify": ["backend"]
+    },
+    {
       "id": "VM-22", "title": "Try to break approvals", "kind": "test", "epic": "Approvals", "day": 4,
-      "agent": "qa-engineer", "size": "L", "after": ["VM-20", "VM-21"], "covers": ["R13", "R14", "R15", "R18", "T12", "T16", "T17"],
+      "agent": "qa-engineer", "size": "L", "after": ["VM-20", "VM-21", "VM-40"], "covers": ["R13", "R14", "R15", "R18", "T12", "T16", "T17"],
       "files": ["backend/src/test/java/lk/vatmatch/approvals/ApprovalConcurrencyIT.java", "backend/src/test/java/lk/vatmatch/DatabaseRulesIT.java", "backend/src/test/java/lk/vatmatch/support/**"],
       "read": ["docs/quality.md#approving-at-the-same-time"],
       "deliver": "Tests for C1 to C12 and C14, written from the documents and not from the code",
