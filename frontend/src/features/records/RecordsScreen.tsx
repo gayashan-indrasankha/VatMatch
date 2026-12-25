@@ -298,7 +298,7 @@ function RecordsLoaded({ month }: { month: string }) {
     <Screen title={`Records, ${formatMonth(month)}`}>
       {data ? <p className="text-sm text-slate-700">List from run {data.run}</p> : null}
       {refusal ? <Refusal key={refusal.currentRun} month={month} refusal={refusal} onDismiss={() => setRefusal(null)} /> : null}
-      {notice ? <p ref={noticeBox} tabIndex={-1} role={notice.alert ? 'alert' : 'status'} className="rounded border border-amber-600 bg-amber-50 p-2 text-amber-950">{notice.text}</p> : null}
+      {notice ? <p ref={noticeBox} tabIndex={-1} role={notice.alert ? 'alert' : 'status'} className={`rounded border p-2 ${notice.approved ? 'border-green-700 bg-green-50 text-green-900' : 'border-amber-600 bg-amber-50 text-amber-950'}`}>{notice.text}</p> : null}
 
       <div role="group" aria-label="Show results" className="flex flex-wrap gap-1">
         {chips.map(([label, value]) => {
