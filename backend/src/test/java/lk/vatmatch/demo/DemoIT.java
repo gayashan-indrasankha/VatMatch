@@ -198,7 +198,11 @@ class DemoIT extends DatabaseTestBase {
                 "SELECT details->>'automatic' FROM audit_event WHERE action = 'DEMO_RESET'",
                 String.class))
         .isEqualTo("false");
-    assertThat(count("app_user")).isEqualTo(2);
+    // The accounts stay. Other tests share the database, so only the demo accounts are counted.
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT count(*) FROM app_user WHERE username LIKE 'demo-%'", Integer.class))
+        .isEqualTo(2);
   }
 
   @Test
