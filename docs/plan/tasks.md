@@ -464,7 +464,7 @@ Security tests against the whole application.
 
 Browser tests that follow the user stories from sign-in to approval, also in CI.
 
-- **Who and where:** qa-engineer, on `test/VM-28-test-the-application-in-a-browser`, in `frontend/e2e/**`, `frontend/playwright.config.ts`, `frontend/package.json`, `frontend/package-lock.json`, `.github/workflows/checks.yml`, `.gitleaksignore`
+- **Who and where:** qa-engineer, on `test/VM-28-test-the-application-in-a-browser`, in `frontend/e2e/**`, `frontend/playwright.config.ts`, `frontend/package.json`, `frontend/package-lock.json`, `.github/workflows/checks.yml`
 - **Read first:** [quality.md, kinds of tests](../quality.md#kinds-of-tests), [requirements.md, user stories](../requirements.md#user-stories), [delivery.md, checks on every pull request](../delivery.md#checks-on-every-pull-request)
 - **Tests that must exist and pass:** `demo.spec.ts`, `month.spec.ts`, `records.spec.ts`, `honesty.spec.ts`, `xss.spec.ts`, `accessibility.spec.ts`
 - **Checked with:** `npm ci --no-audit --no-fund && npm run e2e`
