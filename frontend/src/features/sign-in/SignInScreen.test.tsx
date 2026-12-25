@@ -1,16 +1,10 @@
-import { configure, getConfig, screen, waitFor } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { HttpResponse, http } from 'msw';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { renderApp } from '../../test/render';
 import { info, nimal, notSignedIn, server, signedInHandlers, unexpected } from '../../test/server';
 import { HONESTY_LINE } from '../../ui/HonestyLine';
-
-// Every wait in this file is for a real answer of the mock server. The default of 1,000 ms is too short on a
-// loaded machine (VM-46), so a wait may take up to 3,000 ms.
-const defaultWait = getConfig().asyncUtilTimeout;
-beforeAll(() => configure({ asyncUtilTimeout: 3000 }));
-afterAll(() => configure({ asyncUtilTimeout: defaultWait }));
 
 function signedOut(demo: boolean) {
   server.use(http.get('/api/me', notSignedIn), ...signedInHandlers(demo));
@@ -87,10 +81,11 @@ describe('SignInScreen', () => {
 
   it('offers a retry when the demo accounts cannot be loaded', async () => {
     signedOut(true);
-    let calls = 0;
-    server.use(http.get('/api/info', () => (calls++ === 0 ? unexpected() : HttpResponse.json(info(true)))));
+    let failing = true;
+    server.use(http.get('/api/info', () => (failing ? unexpected() : HttpResponse.json(info(true)))));
     renderApp('/sign-in');
     expect(await screen.findByRole('alert')).toHaveTextContent('The demo accounts could not be loaded');
+    failing = false;
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(await screen.findByRole('button', { name: /^Sign in as Approver/ })).toBeVisible();
     await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
