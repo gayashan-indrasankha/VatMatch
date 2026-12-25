@@ -1,0 +1,12 @@
+# Only what the build needs goes into the build context.
+**
+!backend/mvnw
+!backend/.mvn/**
+!backend/pom.xml
+!backend/src/**
+!frontend/package.json
+!frontend/package-lock.json
+!frontend/index.html
+!frontend/tsconfig.json
+!frontend/vite.config.ts
+!frontend/src/**
