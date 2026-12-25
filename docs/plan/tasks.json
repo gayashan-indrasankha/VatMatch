@@ -437,7 +437,7 @@
     {
       "id": "VM-28", "title": "Test the application in a browser", "kind": "test", "epic": "Proof", "day": 5,
       "agent": "qa-engineer", "size": "L", "after": ["VM-19", "VM-21", "VM-24", "VM-26"], "covers": ["R10", "R11", "R19", "R20", "Q5", "T11"],
-      "files": ["frontend/e2e/**", "frontend/playwright.config.ts", "frontend/package.json", "frontend/package-lock.json", ".github/workflows/checks.yml"],
+      "files": ["frontend/e2e/**", "frontend/playwright.config.ts", "frontend/package.json", "frontend/package-lock.json", ".github/workflows/checks.yml", ".gitleaksignore"],
       "read": ["docs/quality.md#kinds-of-tests", "docs/requirements.md#user-stories", "docs/delivery.md#checks-on-every-pull-request"],
       "deliver": "Browser tests that follow the user stories from sign-in to approval, also in CI",
       "accept": [
