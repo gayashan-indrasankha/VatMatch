@@ -238,3 +238,45 @@ jobs:
       - name: Look for known holes in the image
         # Only holes of level High or Critical that already have a fix count (delivery.md, Dependencies).
         run: ./trivy image --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 --no-progress vatmatch:check
+
+  browser:
+    name: Browser
+    needs: changes
+    if: needs.changes.outputs.image == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      COMMIT: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install
+        working-directory: frontend
+        run: npm ci --no-audit --no-fund
+      - name: Install the browser
+        working-directory: frontend
+        run: npx playwright install --with-deps chromium
+      # The tests start this image next to a throwaway PostgreSQL (frontend/e2e/global-setup.ts).
+      - name: Build the image
+        run: docker build --build-arg "COMMIT=${COMMIT}" -t vatmatch:e2e .
+      - name: Run the browser tests
+        working-directory: frontend
+        env:
+          E2E_IMAGE: vatmatch:e2e
+        run: npm run e2e
+      - name: Keep the reports when something failed
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: browser-reports
+          path: |
+            frontend/reports/e2e-results
+            frontend/reports/e2e-junit.xml
+          retention-days: 7
+          if-no-files-found: ignore
