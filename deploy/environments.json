@@ -10,8 +10,8 @@
     "oidcSubject": "repo:gayashan-indrasankha@171343211/VatMatch@1508925925:ref:refs/heads/main",
     "url": null,
     "env": {
-      "SPRING_DATASOURCE_URL": null,
-      "SPRING_DATASOURCE_USERNAME": null,
+      "SPRING_DATASOURCE_URL": "jdbc:postgresql://ep-lingering-salad-bshcnvvd.c-7.ap-southeast-1.aws.neon.tech:5432/vatmatch?sslmode=require",
+      "SPRING_DATASOURCE_USERNAME": "vatmatch_app",
       "VATMATCH_DEMO": "true",
       "VATMATCH_COMPANY_TIN": "999000001",
       "VATMATCH_COMPANY_NAME": "VatMatch Demo Company",
