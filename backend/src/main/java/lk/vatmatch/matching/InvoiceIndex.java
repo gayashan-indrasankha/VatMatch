@@ -6,8 +6,10 @@ import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * The invoices, looked up by key so that no record is compared with every invoice ("Keeping it
@@ -28,6 +30,7 @@ final class InvoiceIndex {
   private final Map<Key, List<Known>> byLastGroup = new HashMap<>();
   private final Map<Key, List<Known>> byVatRupee = new HashMap<>();
   private final Map<String, List<Known>> byWholeNumber = new HashMap<>();
+  private final Map<Key, List<Known>> byOneDeletion = new HashMap<>();
   private final Map<Key, List<Known>> agreeingCache = new HashMap<>();
 
   InvoiceIndex(List<InvoiceLine> invoices) {
@@ -42,6 +45,9 @@ final class InvoiceIndex {
         byWholeNumber
             .computeIfAbsent(wholeNumber(known.number()), k -> new ArrayList<>())
             .add(known);
+        for (String variant : oneDeletionVariants(wholeNumber(known.number()))) {
+          add(byOneDeletion, new Key(line.supplierTin(), variant), known);
+        }
       }
       add(byVatRupee, new Key(line.supplierTin(), rupees(line.vatLeft()).toString()), known);
     }
@@ -53,6 +59,20 @@ final class InvoiceIndex {
 
   private static String wholeNumber(InvoiceNumber number) {
     return String.join("|", number.groups());
+  }
+
+  /**
+   * The text itself and the text with one character left out, each once. Two numbers that are one
+   * slip apart (one character changed, missing, extra, or two neighbours swapped) always share one
+   * of these, so the lookup finds every possible one-slip invoice without comparing with them all.
+   */
+  private static Set<String> oneDeletionVariants(String text) {
+    Set<String> variants = new LinkedHashSet<>();
+    variants.add(text);
+    for (int i = 0; i < text.length(); i++) {
+      variants.add(text.substring(0, i) + text.substring(i + 1));
+    }
+    return variants;
   }
 
   private static BigInteger rupees(BigDecimal amount) {
@@ -93,6 +113,52 @@ final class InvoiceIndex {
       }
     }
     return fits;
+  }
+
+  /**
+   * The first invoice, in order, of this supplier whose amounts agree with these and whose number
+   * is one slip from this number. Null if there is none. Same answer as walking all the invoices
+   * whose amounts agree, but only the invoices with a nearly equal number are looked at.
+   */
+  Known firstMistyped(String supplierTin, InvoiceNumber number, BigDecimal net, BigDecimal vat) {
+    if (number.groups().isEmpty()) {
+      return null;
+    }
+    List<Known> agreeing = agreeing(supplierTin, net, vat);
+    if (agreeing.isEmpty()) {
+      return null;
+    }
+    List<List<Known>> candidates = new ArrayList<>();
+    int candidateCount = 0;
+    for (String variant : oneDeletionVariants(wholeNumber(number))) {
+      List<Known> list = byOneDeletion.getOrDefault(new Key(supplierTin, variant), List.of());
+      candidates.add(list);
+      candidateCount += list.size();
+    }
+    // Walk the shorter side. Both give the first one in order, so the answer is the same.
+    if (agreeing.size() <= candidateCount) {
+      for (Known known : agreeing) {
+        if (number.kindAgainst(known.number()) == InvoiceNumber.Kind.MISTYPED) {
+          return known;
+        }
+      }
+      return null;
+    }
+    Known first = null;
+    for (List<Known> list : candidates) {
+      for (Known known : list) {
+        if (first != null && known.rank() >= first.rank()) {
+          break; // the list is in order, so nothing later in it can be earlier
+        }
+        InvoiceLine line = known.line();
+        if (number.kindAgainst(known.number()) == InvoiceNumber.Kind.MISTYPED
+            && Amounts.agree(net, vat, line.netLeft(), line.vatLeft())) {
+          first = known;
+          break;
+        }
+      }
+    }
+    return first;
   }
 
   /**

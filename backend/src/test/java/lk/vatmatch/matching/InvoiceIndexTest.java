@@ -1,0 +1,68 @@
+package lk.vatmatch.matching;
+
+import static lk.vatmatch.matching.Lines.A;
+import static lk.vatmatch.matching.Lines.B;
+import static lk.vatmatch.matching.Lines.d;
+import static lk.vatmatch.matching.Lines.invoice;
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Random;
+import lk.vatmatch.matching.InvoiceIndex.Known;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+
+/**
+ * The lookup of a mistyped number must find what a walk over all invoices of the supplier finds.
+ */
+@Tag("R6")
+class InvoiceIndexTest {
+
+  private static final String LETTERS = "AB1";
+
+  private static String randomNumber(Random random) {
+    int length = 1 + random.nextInt(5);
+    StringBuilder text = new StringBuilder();
+    for (int i = 0; i < length; i++) {
+      if (i > 0 && random.nextInt(4) == 0) {
+        text.append('-');
+      }
+      text.append(LETTERS.charAt(random.nextInt(LETTERS.length())));
+    }
+    return text.toString();
+  }
+
+  @Test
+  void findsTheSameFirstMistypedInvoiceAsAWalkOverAllInvoicesOfTheSupplier() {
+    Random random = new Random(21);
+    for (int month = 0; month < 300; month++) {
+      List<InvoiceLine> invoices = new ArrayList<>();
+      for (int i = 0; i < 40; i++) {
+        String net = random.nextInt(3) == 0 ? "1500.00" : "1000.00";
+        invoices.add(
+            invoice(i + 1, random.nextBoolean() ? A : B, randomNumber(random), net, "180.00"));
+      }
+      InvoiceIndex index = new InvoiceIndex(invoices);
+      for (int probe = 0; probe < 40; probe++) {
+        InvoiceNumber typed = InvoiceNumber.tidy(randomNumber(random));
+        String tin = random.nextBoolean() ? A : B;
+
+        Known expected = null;
+        for (Known known : index.all()) {
+          if (known.line().supplierTin().equals(tin)
+              && typed.kindAgainst(known.number()) == InvoiceNumber.Kind.MISTYPED
+              && Amounts.agree(
+                  d("1000.00"), d("180.00"), known.line().netLeft(), known.line().vatLeft())) {
+            expected = known;
+            break;
+          }
+        }
+
+        assertThat(index.firstMistyped(tin, typed, d("1000.00"), d("180.00")))
+            .as("number %s of %s", typed, tin)
+            .isEqualTo(expected);
+      }
+    }
+  }
+}
