@@ -23,12 +23,15 @@ public class UploadLimits {
 
   UploadLimits(
       JdbcTemplate jdbc,
-      @Value("${vatmatch.demo:false}") boolean demo,
+      @Value("${vatmatch.demo:false}") String demo,
       @Value("${vatmatch.limit.records:50000}") long records,
       @Value("${vatmatch.limit.documents:50000}") long documents) {
     this.jdbc = jdbc;
-    this.records = demo ? records : Long.MAX_VALUE;
-    this.documents = demo ? documents : Long.MAX_VALUE;
+    // Read as ConditionalOnDemo reads it (ConditionalOnProperty ignores case): only "true" is demo
+    // mode, not "on", "yes" or "1".
+    boolean limited = "true".equalsIgnoreCase(demo);
+    this.records = limited ? records : Long.MAX_VALUE;
+    this.documents = limited ? documents : Long.MAX_VALUE;
   }
 
   /** Refuses the whole upload when the saved purchase records would go above the limit. */

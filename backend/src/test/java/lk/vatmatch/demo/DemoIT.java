@@ -250,6 +250,19 @@ class DemoIT extends DatabaseTestBase {
     try (CompanyLock lock = CompanyLock.hold(dataSource)) {
       var otherVisitor = async(() -> resetAs(preparer));
       waitUntilWaiting(jdbc, 1);
+      // The reset takes the lock before it touches anything: while it waits, its session holds
+      // no lock on any of the tables that it is going to empty.
+      assertThat(
+              jdbc.queryForObject(
+                  """
+                  SELECT count(*) FROM pg_locks l
+                  JOIN pg_stat_activity a ON a.pid = l.pid
+                  WHERE a.wait_event_type = 'Lock' AND a.query LIKE '%FROM company%FOR UPDATE'
+                    AND l.granted AND l.relation IS NOT NULL
+                    AND l.relation::regclass::text = ANY(string_to_array(?, ', '))
+                  """,
+                  Integer.class, DemoReset.TABLES))
+          .isZero();
       lock.commit();
       assertThat(otherVisitor.get(120, TimeUnit.SECONDS).status()).isEqualTo(204);
     }
@@ -277,6 +290,28 @@ class DemoIT extends DatabaseTestBase {
     Answer old = api.approve(approver, UUID.randomUUID(), viewedRun, newIds);
     assertThat(old.status()).isEqualTo(409);
     assertThat(count("approval")).isZero();
+  }
+
+  @Test
+  @Tag("R19")
+  void answers503BusyWithRetryAfterWhenAnImportOrApprovalHoldsTheLockTooLong() throws Exception {
+    resetAs(approver);
+    long firstId = jdbc.queryForObject("SELECT min(id) FROM purchase", Long.class);
+    int run = currentRun();
+
+    // The wait for the lock ends by itself after the lock-wait of the settings. The test does not
+    // sleep: PostgreSQL ends the wait.
+    try (CompanyLock lock = CompanyLock.hold(dataSource)) {
+      Answer busy = resetAs(preparer);
+
+      assertThat(busy.status()).isEqualTo(503);
+      assertThat(busy.code()).isEqualTo("BUSY");
+      assertThat(busy.raw().headers().firstValue("Retry-After")).isPresent();
+    }
+
+    assertThat(jdbc.queryForObject("SELECT min(id) FROM purchase", Long.class)).isEqualTo(firstId);
+    assertThat(currentRun()).isEqualTo(run);
+    assertThat(resetAs(preparer).status()).as("works again").isEqualTo(204);
   }
 
   // ---- the reset at start ----
