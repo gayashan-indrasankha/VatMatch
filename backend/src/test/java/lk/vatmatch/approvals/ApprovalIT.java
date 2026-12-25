@@ -318,7 +318,76 @@ class ApprovalIT extends DatabaseTestBase {
     assertThat(count("audit_event")).isZero();
   }
 
+  @Test
+  @Tag("R15")
+  void answersADoubleClickWithTheFirstAnswerWhenBothRequestsWaitForTheLock() throws Exception {
+    seed(2);
+    UUID key = UUID.randomUUID();
+    // Both clicks arrive while another writer holds the lock. The key must be looked up after the
+    // lock, or both see no saved approval, and the second one is refused with 409 instead of 200.
+    try (Connection holder = dataSource.getConnection()) {
+      holder.setAutoCommit(false);
+      holder.createStatement().execute("SELECT 1 FROM company WHERE id = 1 FOR UPDATE");
+      CompletableFuture<Answer> first = async(key, 5, List.of(1001L, 1002L));
+      waitUntilWaiters(1);
+      CompletableFuture<Answer> second = async(key, 5, List.of(1002L, 1001L));
+      waitUntilWaiters(2);
+      holder.commit();
+
+      List<Integer> statuses =
+          List.of(
+              first.get(30, TimeUnit.SECONDS).status(), second.get(30, TimeUnit.SECONDS).status());
+
+      assertThat(statuses).containsExactlyInAnyOrder(201, 200);
+    }
+    assertThat(count("approval")).isEqualTo(1);
+    assertThat(count("approval_item")).isEqualTo(2);
+  }
+
+  @Test
+  @Tag("R13")
+  void savesTheSuppliersNetAndNotTheNetThatTheCompanyTyped() throws Exception {
+    seed(3);
+
+    Answer answer = approve(UUID.randomUUID(), 5, List.of(1001L, 1002L, 1003L));
+
+    // The company typed Rs 0.25 more for each record than the supplier's invoice says.
+    BigDecimal invoices =
+        jdbc.queryForObject("SELECT sum(net) FROM supplier_invoice", BigDecimal.class);
+    BigDecimal typed = jdbc.queryForObject("SELECT sum(net) FROM purchase", BigDecimal.class);
+    assertThat(typed).isNotEqualByComparingTo(invoices);
+    assertThat(answer.body().path("net").asString()).isEqualTo(invoices.toPlainString());
+    assertThat(jdbc.queryForObject("SELECT sum(net) FROM approval_item", BigDecimal.class))
+        .isEqualByComparingTo(invoices);
+  }
+
   // ---- helpers ----
+
+  private CompletableFuture<Answer> async(UUID key, int run, List<Long> ids) {
+    return CompletableFuture.supplyAsync(() -> {
+      try {
+        return approve(key, run, ids);
+      } catch (Exception e) {
+        throw new IllegalStateException(e);
+      }
+    });
+  }
+
+  private void waitUntilWaiters(int expected) {
+    long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(30);
+    int waiting = 0;
+    while (waiting < expected && System.nanoTime() < deadline) {
+      waiting =
+          jdbc.queryForObject(
+              "SELECT count(*) FROM pg_stat_activity WHERE wait_event_type = 'Lock'"
+                  + " AND query LIKE '%FROM company%FOR UPDATE'",
+              Integer.class);
+      Thread.onSpinWait();
+    }
+    if (waiting < expected) {
+      throw new AssertionError("Only " + waiting + " approvals waited for the company lock");
+    }
+  }
 
   private void waitUntilSomeoneWaitsForTheCompanyLock() {
     long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(30);
@@ -360,7 +429,7 @@ class ApprovalIT extends DatabaseTestBase {
     jdbc.update(
         "INSERT INTO purchase (id, record_ref, claim_month, supplier_tin, invoice_number,"
             + " invoice_date, net, vat, import_id) SELECT 1000 + g, 'JR-' || g, DATE"
-            + " '2027-01-01', ?, 'J-' || g, DATE '2027-01-02', 100 + g, 18 + g, 2"
+            + " '2027-01-01', ?, 'J-' || g, DATE '2027-01-02', 100.25 + g, 18 + g, 2"
             + " FROM generate_series(1, ?) g",
         TIN,
         records);
