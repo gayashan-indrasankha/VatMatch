@@ -219,4 +219,34 @@
       </plugin>
     </plugins>
   </build>
+
+  <profiles>
+    <!-- mvnw verify -Pevaluate: only the full matching evaluation (docs/quality.md). Add -Dfinal for the final seeds, or -Dseeds=N for a trial run. -->
+    <profile>
+      <id>evaluate</id>
+      <build>
+        <plugins>
+          <plugin>
+            <groupId>org.apache.maven.plugins</groupId>
+            <artifactId>maven-surefire-plugin</artifactId>
+            <configuration>
+              <skip>true</skip>
+            </configuration>
+          </plugin>
+          <plugin>
+            <groupId>org.apache.maven.plugins</groupId>
+            <artifactId>maven-failsafe-plugin</artifactId>
+            <configuration>
+              <includes>
+                <include>**/FullEvaluationIT.java</include>
+              </includes>
+              <systemPropertyVariables>
+                <vatmatch.evaluate>true</vatmatch.evaluate>
+              </systemPropertyVariables>
+            </configuration>
+          </plugin>
+        </plugins>
+      </build>
+    </profile>
+  </profiles>
 </project>
