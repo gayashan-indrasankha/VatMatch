@@ -31,6 +31,7 @@ Sizes are estimates of the agents' time from start to merge, with checks, review
 | [VM-19](#vm-19-put-everything-in-one-image) | Put everything in one image | platform-engineer | M | 3 | VM-04 | - |
 | [VM-20](#vm-20-approve-records-in-bulk) | Approve records in bulk | backend-engineer | L | 4 | VM-13 | R13, R14, R15 |
 | [VM-21](#vm-21-add-notes-the-supplier-list-and-late-changes) | Add notes, the supplier list and late changes | backend-engineer | M | 4 | VM-15, VM-20 | R12, R16, R21, T9 |
+| [VM-40](#vm-40-keep-unchanged-results-out-of-a-new-run) | Keep unchanged results out of a new run | backend-engineer | S | 4 | VM-12 | R14, R15 |
 | [VM-22](#vm-22-try-to-break-approvals) | Try to break approvals | qa-engineer | L | 4 | VM-20, VM-21, VM-40 | R13, R14, R15, R18, T12, T16, T17 |
 | [VM-23](#vm-23-select-and-approve-in-the-browser) | Select and approve in the browser | frontend-engineer | M | 4 | VM-17 | R13, R14, R15 |
 | [VM-24](#vm-24-show-suppliers-notes-and-late-changes) | Show suppliers, notes and late changes | frontend-engineer | M | 4 | VM-23 | R12, R16, R19, R21 |
@@ -47,7 +48,6 @@ Sizes are estimates of the agents' time from start to merge, with checks, review
 | [VM-35](#vm-35-compare-the-documents-with-the-code) | Compare the documents with the code | lead | S | 7 | VM-33, VM-34 | - |
 | [VM-36](#vm-36-write-the-video-script) | Write the video script | lead | S | 7 | VM-34 | - |
 | [VM-37](#vm-37-release-version-100) | Release version 1.0.0 | lead | S | 7 | VM-35, VM-36 | - |
-| [VM-40](#vm-40-keep-unchanged-results-out-of-a-new-run) | Keep unchanged results out of a new run | backend-engineer | S | 4 | VM-12 | R14, R15 |
 | [VM-38](#vm-38-simulate-a-tax-portal) | Simulate a tax portal (optional) | backend-engineer | L | 8 | VM-37 | - |
 
 ## VM-01 Add the development plan
@@ -361,6 +361,18 @@ Notes on mismatches, what each supplier has to check with a CSV download, and ap
   - Formulas in names and numbers arrive harmless in the CSV
   - A credit note after approval lists the record, for one month or for all, and leaves the approval as it was
 
+## VM-40 Keep unchanged results out of a new run
+
+A matched result that an import does not change keeps its run, so an approval from the earlier list is not refused as changed.
+
+- **Who and where:** backend-engineer, on `fix/VM-40-keep-unchanged-results-out-of-a-new-run`, in `backend/src/main/java/lk/vatmatch/runs/**`, `backend/src/test/java/lk/vatmatch/runs/**`
+- **Read first:** [design.md, importing step by step r1 to r6 r22](../design.md#importing-step-by-step-r1-to-r6-r22), [quality.md, approving at the same time](../quality.md#approving-at-the-same-time)
+- **Tests that must exist and pass:** `RematchUnchangedIT`
+- **Checked with:** `mvnw -B -ntp verify`
+- **Accepted when:**
+  - An import that changes none of the selected records leaves their changed_in_run as it was, and writes no record change for them
+  - A test fails without the fix, because Rematch reads the old invoice id as empty for every matched result
+
 ## VM-22 Try to break approvals
 
 Tests for C1 to C12 and C14, written from the documents and not from the code.
@@ -576,18 +588,6 @@ The release notes and the final status in the log, ready to be tagged.
 - **Accepted when:**
   - The notes say what version 1.0.0 can do, what it cannot do, and where the measured numbers are
   - Every line of the last gate has its proof, except the ones about the release itself. Those are shown after the merge
-
-## VM-40 Keep unchanged results out of a new run
-
-A matched result that an import does not change keeps its run, so an approval from the earlier list is not refused as changed.
-
-- **Who and where:** backend-engineer, on `fix/VM-40-keep-unchanged-results-out-of-a-new-run`, in `backend/src/main/java/lk/vatmatch/runs/**`, `backend/src/test/java/lk/vatmatch/runs/**`
-- **Read first:** [design.md, importing step by step r1 to r6 r22](../design.md#importing-step-by-step-r1-to-r6-r22), [quality.md, approving at the same time](../quality.md#approving-at-the-same-time)
-- **Tests that must exist and pass:** `RematchUnchangedIT`
-- **Checked with:** `mvnw -B -ntp verify`
-- **Accepted when:**
-  - An import that changes none of the selected records leaves their changed_in_run as it was, and writes no record change for them
-  - A test fails without the fix, because Rematch reads the old invoice id as empty for every matched result
 
 ## VM-38 Simulate a tax portal
 
