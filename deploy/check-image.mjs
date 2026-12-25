@@ -72,6 +72,11 @@ async function main() {
   if (!user || user === 'root' || user === '0' || uid === '0') problems.push(`The image runs as root (user "${user}", uid ${uid})`);
   else say(`Runs as user ${user}, uid ${uid}`);
 
+  // The running user must not be able to change the application (a file it could replace would run as itself).
+  const write = tryDocker('exec', app, 'sh', '-c', 'touch /app/vatmatch-1.0.0-SNAPSHOT.jar /app/lib/.probe 2>/dev/null || touch /app/.probe 2>/dev/null');
+  if (write.status === 0) problems.push('The running user can write in /app, so it could change the application');
+  else say('The running user cannot change the application files');
+
   const info = await (await fetch(`${base}/api/info`)).json();
   if (info.commit !== commit) problems.push(`/api/info says commit "${info.commit}", not ${commit}`);
   else say(`/api/info shows commit ${info.commit.slice(0, 7)}`);

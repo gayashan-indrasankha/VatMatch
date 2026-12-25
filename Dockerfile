@@ -1,6 +1,6 @@
 # One image: the React files are built first and put inside the application. See docs/delivery.md#the-image.
 # Build it from the folder of this file:  docker build --build-arg COMMIT=$(git rev-parse HEAD) -t vatmatch .
-# The base images are pinned by their digest, so the same files give the same image.
+# The base images are pinned by their digest. The packages of the last stage are upgraded while building, so two builds of the same files can differ in small package versions.
 
 # 1. The screens
 FROM node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f AS screens
@@ -24,12 +24,13 @@ RUN sh mvnw -B -ntp -DskipTests package \
 # 3. What runs: a Java runtime, the application, and a normal user
 FROM eclipse-temurin:21-jre-alpine@sha256:5d7689f47d670aca766b9503a70bccc2d73b4eb9221ae8f714ae958313c4ce70
 # The pinned base can be older than the fixes of its packages, so the packages are brought up to date once more.
-RUN apk upgrade --no-cache && addgroup -S -g 10001 vatmatch && adduser -S -u 10001 -G vatmatch -h /app -s /sbin/nologin vatmatch
+# The application files stay owned by root, so the running user can read them but not change them.
+RUN apk upgrade --no-cache && addgroup -S -g 10001 vatmatch && adduser -S -u 10001 -G vatmatch -H -h /app -s /sbin/nologin vatmatch
 WORKDIR /app
-COPY --from=application --chown=vatmatch:vatmatch /layers/dependencies/ ./
-COPY --from=application --chown=vatmatch:vatmatch /layers/spring-boot-loader/ ./
-COPY --from=application --chown=vatmatch:vatmatch /layers/snapshot-dependencies/ ./
-COPY --from=application --chown=vatmatch:vatmatch /layers/application/ ./
+COPY --from=application /layers/dependencies/ ./
+COPY --from=application /layers/spring-boot-loader/ ./
+COPY --from=application /layers/snapshot-dependencies/ ./
+COPY --from=application /layers/application/ ./
 USER 10001:10001
 
 # The settings come from the environment (delivery.md, "Where it runs"). Nothing secret is in the image.
