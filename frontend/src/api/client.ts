@@ -1,4 +1,8 @@
 import type {
+  ApprovableIds,
+  Approval,
+  ApprovalProblem,
+  ApprovalRequest,
   CreditNotePage,
   DemoAccount,
   HistoryPage,
@@ -39,8 +43,8 @@ function xsrfToken(): string | undefined {
   return entry ? decodeURIComponent(entry.slice('XSRF-TOKEN='.length)) : undefined;
 }
 
-async function send<T>(method: 'GET' | 'POST', path: string, body?: unknown): Promise<T> {
-  const headers: Record<string, string> = { Accept: 'application/json, application/problem+json' };
+async function send<T>(method: 'GET' | 'POST', path: string, body?: unknown, extra: Record<string, string> = {}): Promise<T> {
+  const headers: Record<string, string> = { Accept: 'application/json, application/problem+json', ...extra };
   if (body !== undefined && !(body instanceof FormData)) headers['Content-Type'] = 'application/json';
   if (method !== 'GET') {
     const token = xsrfToken();
@@ -71,6 +75,22 @@ export const getOverview = (month: string) => send<Overview>('GET', `/api/months
 export const listSuppliers = (month: string) => send<SupplierSummary[]>('GET', `/api/months/${month}/suppliers`);
 export const listRecords = (month: string, query: string) =>
   send<RecordPage>('GET', `/api/months/${month}/records${query ? `?${query}` : ''}`);
+
+/** The ids of the matched records that fit the supplier and the search, for Select all. At most 5,000. */
+export const listApprovableIds = (month: string, supplier: string, search: string) => {
+  const query = new URLSearchParams();
+  if (supplier) query.set('supplier', supplier);
+  if (search) query.set('search', search);
+  const text = query.toString();
+  return send<ApprovableIds>('GET', `/api/months/${month}/record-ids${text ? `?${text}` : ''}`);
+};
+
+/** Approves the records. A retry of the same decision sends the same key, so it cannot approve twice (R15). */
+export const approve = (request: ApprovalRequest, key: string) => send<Approval>('POST', '/api/approvals', request, { 'Idempotency-Key': key });
+
+/** The answer 409 lists every selected record that could not be approved, each with its reason (R14). */
+export const refusalOf = (error: unknown): ApprovalProblem | undefined =>
+  error instanceof ApiError && error.status === 409 && error.problem?.code === 'RECORDS_CHANGED' ? (error.problem as ApprovalProblem) : undefined;
 
 export const getRecord = (id: number) => send<RecordDetail>('GET', `/api/records/${id}`);
 export const getRecordHistory = (recordRef: string) => send<RecordHistory>('GET', `/api/record-history?recordRef=${encodeURIComponent(recordRef)}`);
