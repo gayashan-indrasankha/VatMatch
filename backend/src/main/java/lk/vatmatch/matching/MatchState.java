@@ -3,8 +3,11 @@ package lk.vatmatch.matching;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.BitSet;
+import java.util.Collections;
 import java.util.Comparator;
+import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Set;
 import lk.vatmatch.matching.InvoiceIndex.Known;
 
 /**
@@ -20,6 +23,8 @@ final class MatchState {
   /** The number of invoices that an unclear record keeps for the screen. */
   static final int KEPT_COULD_BE = 20;
 
+  private static final int LONG_LIST = 100;
+
   private static final Comparator<PurchaseLine> EARLIEST_FIRST =
       Comparator.comparing(PurchaseLine::invoiceDate, Comparator.<LocalDate>naturalOrder())
           .thenComparing(PurchaseLine::recordRef);
@@ -29,6 +34,8 @@ final class MatchState {
   private final MatchOutcome[] results;
   private final BitSet used = new BitSet();
   private final BitSet named = new BitSet();
+  // Long lists that are already named, compared by identity. Lists are never changed afterwards.
+  private final Set<List<Known>> namedLists = Collections.newSetFromMap(new IdentityHashMap<>());
 
   MatchState(List<PurchaseLine> records, InvoiceIndex index) {
     this.index = index;
@@ -95,11 +102,20 @@ final class MatchState {
    */
   void unclear(Entry entry, Reason reason, List<Known> couldBe) {
     List<Long> kept = new ArrayList<>();
+    // Many records can have the very same long list (same amounts). Naming it once is enough.
+    boolean alreadyNamed = namedLists.contains(couldBe);
     for (Known known : couldBe) {
-      named.set(known.rank());
+      if (!alreadyNamed) {
+        named.set(known.rank());
+      }
       if (kept.size() < KEPT_COULD_BE) {
         kept.add(known.line().id());
+      } else if (alreadyNamed) {
+        break;
       }
+    }
+    if (couldBe.size() > LONG_LIST) {
+      namedLists.add(couldBe);
     }
     set(entry, new MatchOutcome(entry.line().id(), reason, null, null, kept, couldBe.size()));
   }

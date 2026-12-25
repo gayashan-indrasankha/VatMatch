@@ -105,17 +105,12 @@ final class ThreeRounds {
 
   private void mistypedOne(Entry entry, Map<Integer, List<Entry>> claims) {
     PurchaseLine line = entry.line();
-    List<Known> agreeing = index.agreeing(line.supplierTin(), line.net(), line.vat());
-    Known mistyped = null;
-    for (Known known : agreeing) {
-      if (entry.number().kindAgainst(known.number()) == Kind.MISTYPED) {
-        mistyped = known;
-        break;
-      }
-    }
+    Known mistyped =
+        index.firstMistyped(line.supplierTin(), entry.number(), line.net(), line.vat());
     if (mistyped == null) {
       return; // waits for the check of what is left
     }
+    List<Known> agreeing = index.agreeing(line.supplierTin(), line.net(), line.vat());
     // Check 1: the amounts point to several invoices of this supplier.
     if (agreeing.size() > 1) {
       state.unclear(entry, Reason.SEVERAL_INVOICES_FIT, agreeing);

@@ -528,6 +528,7 @@ class MatcherRulesTest {
       return invoices;
     }
 
+    @Tag("T21")
     @Test
     void anUnclearRecordKeepsTheFirst20ByNumberAndCountsAll() {
       Matching m = match(List.of(rec(1, "QQQ")), manyWithTheSameAmount(25));

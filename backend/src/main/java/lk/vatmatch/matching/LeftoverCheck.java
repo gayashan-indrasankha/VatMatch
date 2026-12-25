@@ -1,7 +1,9 @@
 package lk.vatmatch.matching;
 
 import java.util.ArrayList;
+import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Map;
 import lk.vatmatch.matching.InvoiceIndex.Known;
 import lk.vatmatch.matching.InvoiceNumber.Kind;
 import lk.vatmatch.matching.MatchState.Entry;
@@ -11,6 +13,8 @@ final class LeftoverCheck {
 
   private final MatchState state;
   private final InvoiceIndex index;
+  // Keyed by the list itself, by identity: the index hands out the same list for the same amounts.
+  private final Map<List<Known>, List<Known>> unusedAgreeing = new IdentityHashMap<>();
 
   LeftoverCheck(MatchState state) {
     this.state = state;
@@ -64,8 +68,7 @@ final class LeftoverCheck {
     }
 
     // Line 5
-    List<Known> unusedAmountFits =
-        unused(index.agreeing(line.supplierTin(), line.net(), line.vat()));
+    List<Known> unusedAmountFits = unusedAgreeing(line);
     if (!unusedAmountFits.isEmpty()) {
       state.unclear(entry, Reason.ONLY_AMOUNT_FITS, unusedAmountFits);
       return;
@@ -73,6 +76,15 @@ final class LeftoverCheck {
 
     // Line 6
     state.notFound(entry);
+  }
+
+  /**
+   * The unused invoices whose amounts agree. Nothing is marked used in this check, so records with
+   * the same amounts share one list.
+   */
+  private List<Known> unusedAgreeing(PurchaseLine line) {
+    List<Known> agreeing = index.agreeing(line.supplierTin(), line.net(), line.vat());
+    return unusedAgreeing.computeIfAbsent(agreeing, this::unused);
   }
 
   private List<Known> unused(List<Known> invoices) {
