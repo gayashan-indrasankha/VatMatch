@@ -573,6 +573,18 @@
       "approval": "The final release (G6)"
     },
     {
+      "id": "VM-41", "title": "Use the Azure regions the subscription allows", "kind": "docs", "epic": "Delivery", "day": 4,
+      "agent": "lead", "size": "S", "after": ["VM-01"], "covers": [],
+      "files": ["docs/delivery.md"],
+      "read": ["docs/delivery.md#azure-and-neon"],
+      "deliver": "The region row of the delivery plan names southeastasia with Neon in aws-ap-southeast-1, and malaysiawest as the fallback",
+      "accept": [
+        "Frankfurt is gone, and the allowed regions are written as Gayashan read them in the portal on 25 December 2026",
+        "Nothing is created in Azure or Neon"
+      ],
+      "tests": [], "verify": ["docs"]
+    },
+    {
       "id": "VM-38", "title": "Simulate a tax portal", "kind": "feature", "epic": "Later", "day": 8, "optional": true,
       "agent": "backend-engineer", "size": "L", "after": ["VM-37"], "covers": [],
       "files": ["portal/**"],
