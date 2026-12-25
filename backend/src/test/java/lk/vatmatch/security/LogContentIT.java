@@ -22,10 +22,14 @@ import tools.jackson.databind.JsonNode;
  * output of the application, from its start, is searched for each of them. The round includes the
  * requests that fail, because an error is where a program is most likely to print what it was
  * given.
+ *
+ * <p>The extra property gives this class a Spring context of its own. With a context that an
+ * earlier class had started, the capture would have seen nothing at all and the search would have
+ * passed because there was nothing to search.
  */
 @SpringBootTest(
     webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-    properties = "vatmatch.demo=false")
+    properties = {"vatmatch.demo=false", "vatmatch.test.own-context=log-content"})
 @ExtendWith(OutputCaptureExtension.class)
 @Tag("T19")
 class LogContentIT extends ImportTestBase {
@@ -166,7 +170,10 @@ class LogContentIT extends ImportTestBase {
 
     assertThat(recordIds).as("the round approved something").isNotEmpty();
     String log = output.getAll();
-    assertThat(log).as("the application logged at all").contains("Started");
+    assertThat(log)
+        .as("the application started in this class, and the first request was logged")
+        .contains("Started")
+        .contains("Initializing Servlet");
     List<String> found = new ArrayList<>();
     for (String secret : secrets()) {
       if (log.contains(secret)) {
