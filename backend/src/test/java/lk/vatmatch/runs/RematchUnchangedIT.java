@@ -54,8 +54,32 @@ class RematchUnchangedIT extends ImportTestBase {
                     + " WHERE p.record_ref = 'PV-1006'",
                 String.class))
         .isEqualTo("MATCHED");
+    // This assertion catches the null invoice id bug. The record_change one below also passes
+    // with the bug, because the version of the record did not change.
     assertThat(changedInRun()).isEqualTo(changedBefore);
     assertThat(count("record_change")).isZero();
+  }
+
+  /** The other side of the rule: a changed value gives a matched record the new run (R14). */
+  @Test
+  void givesAMatchedRecordTheNewRunWhenOnlyItsInvoiceDateChanged() throws Exception {
+    Session preparer = signInAsPreparer();
+    assertThat(uploadDocuments(preparer, "invoice.xml", sampleBytes("invoice.xml")).status())
+        .isEqualTo(201);
+    assertThat(upload(preparer, "2026-10", HEADER + PV_1006, null).status()).isEqualTo(201);
+    int runBefore = run();
+    String otherDate = PV_1006.replace("2026-10-12", "2026-10-14");
+
+    assertThat(upload(preparer, "2026-10", HEADER + otherDate, null).status()).isEqualTo(201);
+
+    assertThat(run()).isEqualTo(runBefore + 1);
+    // Still MATCHED, so only the changed values can give it the new run.
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT result || ':' || changed_in_run FROM match_result", String.class))
+        .isEqualTo("MATCHED:" + (runBefore + 1));
+    assertThat(jdbc.queryForObject("SELECT kind FROM record_change", String.class))
+        .isEqualTo("VALUES_CHANGED");
   }
 
   private String changedInRun() {
