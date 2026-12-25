@@ -9,13 +9,13 @@ import lk.vatmatch.history.History;
 import lk.vatmatch.history.HistoryDetails;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
-import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.ErrorResponseException;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -30,7 +30,7 @@ import org.springframework.web.server.ResponseStatusException;
 class NoteController {
 
   /** The schema NewNote. The fields can be null here, so that we answer with a code. */
-  record NewNote(String decision, String note) {}
+  record NewNote(Decision decision, String note) {}
 
   private record Saved(String recordRef, OffsetDateTime at) {}
 
@@ -51,9 +51,12 @@ class NoteController {
       value = "/api/records/{id}/notes",
       consumes = MediaType.APPLICATION_JSON_VALUE,
       produces = MediaType.APPLICATION_JSON_VALUE)
-  ResponseEntity<RecordDetailController.Note> add(
-      @PathVariable long id, @RequestBody NewNote request) {
-    Decision decision = decision(request.decision());
+  @ResponseStatus(HttpStatus.CREATED)
+  RecordDetailController.Note add(@PathVariable long id, @RequestBody NewNote request) {
+    Decision decision = request.decision();
+    if (decision == null) {
+      throw Months.bad();
+    }
     String note = note(decision, request.note());
     if (id < 1) {
       throw Months.bad();
@@ -117,19 +120,7 @@ class NoteController {
             null,
             null,
             null));
-    return ResponseEntity.status(HttpStatus.CREATED)
-        .body(new RecordDetailController.Note(decision, note, user, written.get(0).at(), false));
-  }
-
-  private static Decision decision(String text) {
-    if (text == null) {
-      throw Months.bad();
-    }
-    try {
-      return Decision.valueOf(text);
-    } catch (IllegalArgumentException e) {
-      throw Months.bad();
-    }
+    return new RecordDetailController.Note(decision, note, user, written.get(0).at(), false);
   }
 
   /** At most 500 characters as the contract counts them, and a comment that says something. */
