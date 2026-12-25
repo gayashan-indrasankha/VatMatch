@@ -385,18 +385,18 @@ class ApprovalConcurrencyIT extends DatabaseTestBase {
     List<Long> ids = List.of(1001L, 1002L, 1003L);
     // The failure is made by the database: the first record of the approval is refused. At that
     // moment the approval row is already written in the same transaction.
-    jdbc.execute(
-        "CREATE FUNCTION test_refuse_item() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN"
-            + " RAISE EXCEPTION 'made-up failure'; END $$");
-    jdbc.execute(
-        "CREATE TRIGGER test_refuse_item BEFORE INSERT ON approval_item"
-            + " FOR EACH ROW EXECUTE FUNCTION test_refuse_item()");
     Answer failed;
     try {
+      jdbc.execute(
+          "CREATE FUNCTION test_refuse_item() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN"
+              + " RAISE EXCEPTION 'made-up failure'; END $$");
+      jdbc.execute(
+          "CREATE TRIGGER test_refuse_item BEFORE INSERT ON approval_item"
+              + " FOR EACH ROW EXECUTE FUNCTION test_refuse_item()");
       failed = api.approve(approver, key, 5, ids);
     } finally {
-      jdbc.execute("DROP TRIGGER test_refuse_item ON approval_item");
-      jdbc.execute("DROP FUNCTION test_refuse_item()");
+      jdbc.execute("DROP TRIGGER IF EXISTS test_refuse_item ON approval_item");
+      jdbc.execute("DROP FUNCTION IF EXISTS test_refuse_item()");
     }
 
     assertThat(failed.status()).isEqualTo(500);

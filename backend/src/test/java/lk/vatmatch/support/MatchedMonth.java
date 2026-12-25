@@ -15,6 +15,7 @@ public final class MatchedMonth {
 
   /** Empties every table that a test writes to, and sets the run counter to 5. */
   public static void empty(JdbcTemplate jdbc) {
+    repairLeftovers(jdbc);
     jdbc.execute(
         "TRUNCATE audit_event, approval_item, approval, review_note, record_change,"
             + " unrecorded_invoice, match_candidate, match_result, purchase, credit_note,"
@@ -53,9 +54,30 @@ public final class MatchedMonth {
   }
 
   private static void swapNames(JdbcTemplate jdbc) {
-    jdbc.update("UPDATE app_user SET username = 'swap_tmp' WHERE username = 'approver'");
-    jdbc.update("UPDATE app_user SET username = 'approver' WHERE username = ?", SECOND_APPROVER);
-    jdbc.update("UPDATE app_user SET username = ? WHERE username = 'swap_tmp'", SECOND_APPROVER);
+    // One statement, so one transaction: a failure cannot leave a half-done swap.
+    jdbc.execute(
+        "DO $$ BEGIN"
+            + " UPDATE app_user SET username = 'swap_tmp' WHERE username = 'approver';"
+            + " UPDATE app_user SET username = 'approver' WHERE username = '"
+            + SECOND_APPROVER
+            + "';"
+            + " UPDATE app_user SET username = '"
+            + SECOND_APPROVER
+            + "' WHERE username = 'swap_tmp';"
+            + " END $$");
+  }
+
+  /** Repairs what a test that stopped halfway could leave behind. */
+  private static void repairLeftovers(JdbcTemplate jdbc) {
+    jdbc.execute("DROP TRIGGER IF EXISTS test_refuse_item ON approval_item");
+    jdbc.execute("DROP FUNCTION IF EXISTS test_refuse_item()");
+    jdbc.update(
+        "UPDATE app_user SET username = 'approver' WHERE username = 'swap_tmp'"
+            + " AND NOT EXISTS (SELECT 1 FROM app_user WHERE username = 'approver')");
+    jdbc.update(
+        "UPDATE app_user SET username = 'approver' WHERE username = ?"
+            + " AND NOT EXISTS (SELECT 1 FROM app_user WHERE username = 'approver')",
+        SECOND_APPROVER);
   }
 
   /**
