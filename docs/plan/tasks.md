@@ -57,7 +57,7 @@ Sizes are estimates of the agents' time from start to merge, with checks, review
 | [VM-47](#vm-47-write-the-decisions-of-days-4-and-5-into-the-documents) | Write the decisions of days 4 and 5 into the documents | lead | S | 5 | VM-27 | - |
 | [VM-48](#vm-48-match-the-worst-one-supplier-month-in-under-a-second) | Match the worst one-supplier month in under a second | matching-engineer | M | 5 | VM-30 | Q3, T21 |
 | [VM-49](#vm-49-check-exact-answers-in-the-speed-test-and-measure-again) | Check exact answers in the speed test and measure again | qa-engineer | S | 5 | VM-48 | Q3 |
-| [VM-50](#vm-50-close-the-test-gaps-that-the-reviews-found) | Close the test gaps that the reviews found | qa-engineer | M | 5 | VM-27, VM-28, VM-43, VM-47 | R13, R17, T9, T18, T21, Q5 |
+| [VM-50](#vm-50-close-the-test-gaps-that-the-reviews-found) | Close the test gaps that the reviews found | qa-engineer | M | 5 | VM-27, VM-28, VM-42, VM-43, VM-47 | R17, T9, T13, T18, T21, Q5 |
 | [VM-38](#vm-38-simulate-a-tax-portal) | Simulate a tax portal (optional) | backend-engineer | L | 8 | VM-37 | - |
 
 ## VM-01 Add the development plan
@@ -706,7 +706,8 @@ SpeedIT checks the exact answers, and docs/benchmarks/speed.md has new numbers f
 
 - **Who and where:** qa-engineer, on `test/VM-49-check-exact-answers-in-the-speed-test-and-measure-again`, in `backend/src/test/java/lk/vatmatch/speed/**`, `docs/benchmarks/speed.md`
 - **Read first:** [quality.md, speed q3](../quality.md#speed-q3)
-- **Checked with:** `node scripts/check-docs.mjs`
+- **Runs alone**, because other work on the PC would change the result
+- **Checked with:** `mvnw -B -ntp verify`
 - **Accepted when:**
   - The generated months are compared with the generator's answers exactly, and a match is wrong in the same cases as in the evaluation's Judge, also for a record whose right answer is not a match
   - Nothing else ran on the PC at the time, and the numbers are medians of five runs after two to warm up, with the raw times on the page
