@@ -15,8 +15,11 @@ info:
 
     A path that has an encoded slash (`%2F`) or backslash (`%5C`) is refused by the web server before the
     application sees it, with 400 and a page of its own instead of a problem. Nothing is read for such a path.
-    `GET /api/months/{month}/supplier-list.csv` answers 406 with the code INVALID_REQUEST when the Accept header
-    rules out CSV.
+    A request whose Accept header rules out the type that an endpoint sends gets 406 with the code INVALID_REQUEST.
+
+    Two rules that the schemas below do not show:
+    - A note (`NewNote.note`) of only spaces, tabs or line breaks is refused with 400 INVALID_REQUEST.
+    - `ChangedLater.invoiceNumber` is the invoice number in the company's record, as in `Row`.
 servers:
   - url: /
 security:
@@ -852,7 +855,7 @@ components:
       required: [decision]
       properties:
         decision: { $ref: '#/components/schemas/Decision' }
-        note: { type: string, minLength: 1, maxLength: 500, pattern: '\S', description: Needed when the decision is OTHER. A note of only spaces is refused }
+        note: { type: string, minLength: 1, maxLength: 500, description: Needed when the decision is OTHER }
     Note:
       type: object
       required: [decision, note, writtenBy, writtenAt, resultChangedSince]
@@ -1001,7 +1004,7 @@ components:
         recordRef: { type: string }
         month: { type: string }
         supplierName: { type: string }
-        invoiceNumber: { type: string, description: The invoice number in the company's record, as in Row. Only the supplier list shows the supplier's number }
+        invoiceNumber: { type: string }
         approvedNet: { $ref: '#/components/schemas/Money' }
         approvedVat: { $ref: '#/components/schemas/Money' }
         netLeft: { $ref: '#/components/schemas/Money' }
