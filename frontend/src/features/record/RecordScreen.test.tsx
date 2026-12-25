@@ -99,7 +99,7 @@ describe('RecordScreen', () => {
     })));
     renderApp('/months/2026-10/records/2');
     expect(await screen.findByText('No upload has changed this record since it was first added.')).toBeVisible();
-    expect(screen.getByText('Asked the supplier')).toBeVisible();
+    expect(screen.getByText('Asked the supplier', { selector: 'p' })).toBeVisible();
     expect(screen.getByText(/The result has changed since this note was written/)).toBeVisible();
     expect(screen.getByText(/Approved by kamala, 31 Oct 2026, 05:30 UTC. Saved: net Rs 40,000.00, VAT to claim Rs 6,300.00/)).toBeVisible();
     expect(screen.getByText(/This record changed after it was approved/)).toBeVisible();

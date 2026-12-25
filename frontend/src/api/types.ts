@@ -38,3 +38,7 @@ export type ApprovalRequest = Schemas['ApprovalRequest'];
 export type Approval = Schemas['Approval'];
 export type ApprovalProblem = Schemas['ApprovalProblem'];
 export type RefusedRecord = Schemas['RefusedRecord'];
+export type SupplierToAsk = Schemas['SupplierToAsk'];
+export type NewNote = Schemas['NewNote'];
+export type ChangedLater = Schemas['ChangedLater'];
+export type ChangedLaterPage = Schemas['ChangedLaterPage'];

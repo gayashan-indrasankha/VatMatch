@@ -3,6 +3,7 @@ import type {
   Approval,
   ApprovalProblem,
   ApprovalRequest,
+  ChangedLaterPage,
   CreditNotePage,
   DemoAccount,
   HistoryPage,
@@ -12,6 +13,8 @@ import type {
   Info,
   InvoicePage,
   MonthSummary,
+  NewNote,
+  Note,
   Overview,
   Problem,
   RecordDetail,
@@ -20,6 +23,7 @@ import type {
   RemovalsProblem,
   Sample,
   SupplierSummary,
+  SupplierToAsk,
   User,
 } from './types';
 
@@ -134,3 +138,16 @@ export async function fetchSample(name: string): Promise<File> {
 }
 
 export type { DemoAccount };
+
+export const addNote = (recordId: number, note: NewNote) => send<Note>('POST', `/api/records/${recordId}/notes`, note);
+
+const supplierQuery = (supplier: string) => (supplier ? `?supplier=${encodeURIComponent(supplier)}` : '');
+export const getSupplierList = (month: string, supplier: string) => send<SupplierToAsk[]>('GET', `/api/months/${month}/supplier-list${supplierQuery(supplier)}`);
+/** The address of the CSV download. It has the same filter as the list on the screen, so both have the same rows (R12). */
+export const supplierCsvAddress = (month: string, supplier: string) => `/api/months/${month}/supplier-list.csv${supplierQuery(supplier)}`;
+
+export const listChangedLater = (month: string, page: number, size: number) =>
+  send<ChangedLaterPage>('GET', `/api/approvals/changed-later?month=${month}&${pageQuery(page, size)}`);
+
+/** Empties the data and loads the samples again. The server answers 404 when demo mode is off. */
+export const resetDemo = () => send<void>('POST', '/api/demo/reset');

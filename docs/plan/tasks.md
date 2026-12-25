@@ -31,7 +31,8 @@ Sizes are estimates of the agents' time from start to merge, with checks, review
 | [VM-19](#vm-19-put-everything-in-one-image) | Put everything in one image | platform-engineer | M | 3 | VM-04 | - |
 | [VM-20](#vm-20-approve-records-in-bulk) | Approve records in bulk | backend-engineer | L | 4 | VM-13 | R13, R14, R15 |
 | [VM-21](#vm-21-add-notes-the-supplier-list-and-late-changes) | Add notes, the supplier list and late changes | backend-engineer | M | 4 | VM-15, VM-20 | R12, R16, R21, T9 |
-| [VM-22](#vm-22-try-to-break-approvals) | Try to break approvals | qa-engineer | L | 4 | VM-20, VM-21 | R13, R14, R15, R18, T12, T16, T17 |
+| [VM-40](#vm-40-keep-unchanged-results-out-of-a-new-run) | Keep unchanged results out of a new run | backend-engineer | S | 4 | VM-12 | R14, R15 |
+| [VM-22](#vm-22-try-to-break-approvals) | Try to break approvals | qa-engineer | L | 4 | VM-20, VM-21, VM-40 | R13, R14, R15, R18, T12, T16, T17 |
 | [VM-23](#vm-23-select-and-approve-in-the-browser) | Select and approve in the browser | frontend-engineer | M | 4 | VM-17 | R13, R14, R15 |
 | [VM-24](#vm-24-show-suppliers-notes-and-late-changes) | Show suppliers, notes and late changes | frontend-engineer | M | 4 | VM-23 | R12, R16, R19, R21 |
 | [VM-25](#vm-25-compare-four-matching-methods) | Compare four matching methods | qa-engineer | L | 4 | VM-07, VM-18 | Q1, Q2, Q6 |
@@ -359,6 +360,18 @@ Notes on mismatches, what each supplier has to check with a CSV download, and ap
   - The supplier list has no records where only the company forgot a credit note, and can be limited to one supplier. Its sentences speak to the supplier, and it shows the invoice number as the supplier wrote it
   - Formulas in names and numbers arrive harmless in the CSV
   - A credit note after approval lists the record, for one month or for all, and leaves the approval as it was
+
+## VM-40 Keep unchanged results out of a new run
+
+A matched result that an import does not change keeps its run, so an approval from the earlier list is not refused as changed.
+
+- **Who and where:** backend-engineer, on `fix/VM-40-keep-unchanged-results-out-of-a-new-run`, in `backend/src/main/java/lk/vatmatch/runs/**`, `backend/src/test/java/lk/vatmatch/runs/**`
+- **Read first:** [design.md, importing step by step r1 to r6 r22](../design.md#importing-step-by-step-r1-to-r6-r22), [quality.md, approving at the same time](../quality.md#approving-at-the-same-time)
+- **Tests that must exist and pass:** `RematchUnchangedIT`
+- **Checked with:** `mvnw -B -ntp verify`
+- **Accepted when:**
+  - An import that changes none of the selected records leaves their changed_in_run as it was, and writes no record change for them
+  - A test fails without the fix, because Rematch reads the old invoice id as empty for every matched result
 
 ## VM-22 Try to break approvals
 

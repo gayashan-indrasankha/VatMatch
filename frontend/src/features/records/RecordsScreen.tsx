@@ -70,11 +70,11 @@ const selectable = (row: RecordRow) => row.result === 'MATCHED' && !row.approved
 const centsOf = (row: RecordRow) => (row.vatToClaim === null ? 0 : toCents(row.vatToClaim));
 const newKey = () => crypto.randomUUID();
 
-const REFUSAL_WORD = (problem: RefusedRecord['problem'], run: number) =>
+const REFUSAL_WORD = (problem: RefusedRecord['problem']) =>
   ({
     REMOVED: 'It was removed from your records.',
     ALREADY_APPROVED: 'It was already approved, perhaps by a colleague.',
-    CHANGED: `It changed after you opened the list. The list is now at run ${run}.`,
+    CHANGED: 'It changed after you opened the list.',
     NOT_MATCHED: 'It is not Matched any more.',
   })[problem];
 
@@ -122,7 +122,7 @@ function Refusal({ month, refusal, onDismiss }: { month: string; refusal: Approv
       <h2 id="refusal-title" ref={heading} tabIndex={-1} className="font-semibold">
         Nothing was approved. {plural(refusal.records.length, 'record', 'records')} could not be approved.
       </h2>
-      <p className="text-sm">Something changed after you opened the list. The list below is now at run {refusal.currentRun}, and your selection was cleared. Read each reason, then select again.</p>
+      <p className="text-sm">Something changed after you opened the list. The list below was loaded again and shows run {refusal.currentRun}, and your selection was cleared. Read each reason, then select again.</p>
       <table className="w-full text-sm">
         <caption className="sr-only">Records that could not be approved</caption>
         <thead className="text-left"><tr><th scope="col" className="pr-2 font-medium">Record</th><th scope="col" className="px-2 font-medium">Why</th></tr></thead>
@@ -132,7 +132,7 @@ function Refusal({ month, refusal, onDismiss }: { month: string; refusal: Approv
               <th scope="row" className="py-1 pr-2 text-left font-medium whitespace-nowrap">
                 {item.problem === 'REMOVED' ? (item.recordRef ?? `Record ${item.id}`) : <Link to={`/months/${month}/records/${item.id}`} className={link}>{item.recordRef ?? `Record ${item.id}`}</Link>}
               </th>
-              <td className="px-2">{REFUSAL_WORD(item.problem, refusal.currentRun)}</td>
+              <td className="px-2">{REFUSAL_WORD(item.problem)}</td>
             </tr>
           ))}
         </tbody>
@@ -392,7 +392,7 @@ function RecordsLoaded({ month }: { month: string }) {
       {data && data.total > 0 ? (
         <>
           {data.items.length > 0 ? <p className="text-sm" aria-live="polite">
-            {data.total.toLocaleString('en-US')} records. Your own VAT: {formatCents(toCents(data.vat))}. VAT to claim of the matched records: {formatCents(toCents(data.vatToClaim))}.
+            {plural(data.total, 'record', 'records')}. Your own VAT: {formatCents(toCents(data.vat))}. VAT to claim of the matched records: {formatCents(toCents(data.vatToClaim))}.
           </p> : null}
           {approver ? (
             <div role="group" aria-label="Selection" className="flex flex-wrap items-center gap-3 rounded border border-slate-300 bg-slate-50 p-2 text-sm">

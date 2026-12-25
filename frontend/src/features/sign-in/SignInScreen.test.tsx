@@ -86,6 +86,8 @@ describe('SignInScreen', () => {
     renderApp('/sign-in');
     expect(await screen.findByRole('alert')).toHaveTextContent('The demo accounts could not be loaded');
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
-    expect(await screen.findByRole('button', { name: /^Sign in as Approver/ })).toBeVisible();
+    // The retry renders after the answer, so the screen is read only when the new state is there.
+    expect(await screen.findByRole('button', { name: /^Sign in as Approver/ }, { timeout: 3000 })).toBeVisible();
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
   });
 });
