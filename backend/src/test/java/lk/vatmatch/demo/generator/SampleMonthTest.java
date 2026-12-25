@@ -157,6 +157,13 @@ class SampleMonthTest {
   }
 
   // --- the rates ------------------------------------------------------------------------------
+  /** The table of docs/quality.md, typed here again, in the order of CaseKind. */
+  private static final Map<Profile, double[]> QUALITY_MD_PERCENT =
+      Map.of(
+          Profile.CLEAN, new double[] {80, 9, 4, 1, 0.5, 1, 0.5, 0.5, 0.5, 3},
+          Profile.TYPICAL, new double[] {58, 16, 10, 3, 1.5, 3, 1, 1, 1, 5.5},
+          Profile.MESSY, new double[] {42, 20, 14, 5, 3, 4, 2, 2, 2, 6},
+          Profile.VERY_MESSY, new double[] {28, 24, 17, 8, 5, 5, 2, 3, 2, 6});
 
   /**
    * 16 months of 5,000 records for each column, like the final evaluation, on the building seeds.
@@ -176,7 +183,7 @@ class SampleMonthTest {
         }
       }
       for (CaseKind kind : CaseKind.values()) {
-        double p = profile.percent(kind) / 100;
+        double p = QUALITY_MD_PERCENT.get(profile)[kind.ordinal()] / 100;
         double expected = records * p;
         // Four standard deviations of a coin that falls p of the time. A pair that was entered
         // twice counts as two, so its spread is about twice as wide. At 0.5% this is about plus
@@ -240,6 +247,9 @@ class SampleMonthTest {
       double sum = 0;
       for (CaseKind kind : CaseKind.values()) {
         sum += profile.percent(kind);
+        assertThat(profile.percent(kind))
+            .as("%s %s", profile, kind)
+            .isEqualTo(QUALITY_MD_PERCENT.get(profile)[kind.ordinal()]);
       }
       assertThat(sum)
           .as(profile.name())
@@ -316,6 +326,14 @@ class SampleMonthTest {
             .filter(d -> count.get(d.supplierTin() + "|" + d.net() + "|" + d.vat()) > 1)
             .count();
     assertThat((double) sharing / invoices.size()).isBetween(0.28, 0.40);
+  }
+
+  @Test
+  void branchCodesHoldADigitSoNoWordCanShowOnTheScreen() {
+    GeneratedMonth month = MonthGenerator.generate(62, SEPTEMBER, 2_000, Profile.TYPICAL);
+    for (GeneratedDocument d : month.documents()) {
+      assertThat(d.number()).matches("[0-9]{2}SEP_[A-Z][2-9][A-Z](CN)?_[0-9]{5}");
+    }
   }
 
   @Test
