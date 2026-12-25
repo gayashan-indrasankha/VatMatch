@@ -377,7 +377,7 @@ A matched result that an import does not change keeps its run, so an approval fr
 
 Tests for C1 to C12 and C14, written from the documents and not from the code.
 
-- **Who and where:** qa-engineer, on `test/VM-22-try-to-break-approvals`, in `backend/src/test/java/lk/vatmatch/approvals/ApprovalConcurrencyIT.java`, `backend/src/test/java/lk/vatmatch/DatabaseRulesIT.java`, `backend/src/test/java/lk/vatmatch/support/**`
+- **Who and where:** qa-engineer, on `test/VM-22-try-to-break-approvals`, in `backend/src/test/java/lk/vatmatch/approvals/ApprovalConcurrencyIT.java`, `backend/src/test/java/lk/vatmatch/DatabaseRulesIT.java`, `backend/src/test/java/lk/vatmatch/support/**`, `backend/src/test/java/lk/vatmatch/DatabaseTestBase.java`
 - **Read first:** [quality.md, approving at the same time](../quality.md#approving-at-the-same-time)
 - **Tests that must exist and pass:** `ApprovalConcurrencyIT`, `DatabaseRulesIT`
 - **Checked with:** `mvnw -B -ntp verify`
