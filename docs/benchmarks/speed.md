@@ -6,56 +6,57 @@ After the timed runs, the test checks the answers, so a fast wrong answer fails.
 
 | | |
 |---|---|
-| Commit | 1b7a839 (no uncommitted changes). The matcher is the one of main at 86ba067, after VM-48. |
-| Date | 2026-12-25 |
+| Commit | 978bcb1 (no uncommitted changes). The matcher is the one of main at 86ba067, after VM-48. |
+| Date | 2026-12-26 |
 | Processor | 12th Gen Intel Core i7-12650H, 10 cores, 16 logical processors |
 | Memory | 15.7 GB |
 | Operating system | Windows 11 Home Single Language 10.0.26300 |
 | Java | 21.0.13 (Eclipse Adoptium), default heap limit |
 | PostgreSQL | 18.7, in a Docker container (Docker 29.9.2) with `fsync=off`, started by Testcontainers |
 | Seed | 31001 for the generated months (typical profile). The final evaluation seeds 9001 to 9064 were not used. |
-| Other work on the PC | Before the run: no `java` process and no container. Not a quiet machine: one other desktop program (process id 46412) used 19.0 CPU-seconds in a 10 second window before the run (about 1.9 of 16 logical processors). The check during the run was one 10 second window from 23:29:18, near the start of the run, and the same program used 18.8 CPU-seconds in it. The second-busiest processes used 1.03 CPU-seconds before the run and 0.44 during it (the Java process of the test used 14.3 CPU-seconds in that window). I did not start or stop the busy program, so the numbers below were measured with it busy. Each check read the CPU time of every process twice, ten seconds apart, with `Get-Process`. The lead started nothing. This is the record of the run on 1b7a839 and is replaced after the quiet run. |
+| Other work on the PC | Before the run: no `java` process and no container. A PowerShell loop read the CPU time of every process every 30 seconds from 00:37:14 to 00:39:14 (5 samples, covering the whole run). Apart from the `java` process of the build (36.2 CPU-seconds in total), the busiest process was `EpicGamesLauncher` with 2.6 CPU-seconds in total and at most 1.0 in one 30 second step. Next were `com.docker.backend` (1.9 total, at most 1.0 in a step), `ServiceHub.Helper`, `explorer`, `WindowsTerminal` and `claude` (all at most 0.6 in a step). Nothing came near 2 CPU-seconds in 30 seconds. The CPU of the PostgreSQL container runs inside the Docker virtual machine and `Get-Process` does not show it. The lead started nothing. The samples are not kept in the repository. |
 
 ## Results
 
 | What | Detail | Median ms | Fastest ms | Slowest ms | Target | Met |
 |---|---|---|---|---|---|---|
-| Matching alone | 1,000 records, 966 invoices | 16 | 14 | 19 | no sudden jump | yes |
-| Matching alone | 5,000 records, 4,861 invoices | 60 | 48 | 79 | under 1,000 ms | yes |
-| Matching alone | 10,000 records, 9,754 invoices | 102 | 85 | 133 | no sudden jump | yes |
-| Matching alone | 20,000 records, 19,340 invoices | 197 | 139 | 230 | no sudden jump | yes |
-| Matching alone | 5,000 records of one supplier, one amount, numbers equal to the invoices | 17 | 16 | 41 | under 1,000 ms | yes |
-| Matching alone | 5,000 records of one supplier, one amount, numbers that fit no invoice | 31 | 28 | 35 | under 1,000 ms | yes |
-| Matching alone | 5,000 records of one supplier, one amount, numbers one changed letter from every invoice | 22 | 20 | 30 | under 1,000 ms | yes |
-| Matching alone | 5,000 records of one supplier, one amount, equal numbers, no amount fits | 17 | 14 | 20 | under 1,000 ms | yes |
-| Matching alone | 5,000 records numbered INV-2, 5,000 different raw numbers of one supplier that all tidy to INV\|1, no amount fits (round 3) | 16 | 12 | 19 | under 1,000 ms | yes |
-| Matching alone | 5,000 records numbered INV-1, 5,000 different raw numbers of one supplier that all tidy to INV\|1, no amount fits (rounds 1 and 2) | 3,096 | 3,053 | 3,286 | under 1,000 ms | **NO, missed** |
-| Import and match supplier files through the API | one zip of 5,000 files, 5,200 purchase records uploaded before | 2,562 | 2,456 | 2,727 | under 15,000 ms | yes |
-| Approve through the API | 5,000 matched records, one request | 181 | 176 | 187 | under 2,000 ms | yes |
-| Approve through the API (extra) | 4,420 matched records left by the import above | 174 | 173 | 178 | none | not applicable |
+| Matching alone | 1,000 records, 966 invoices | 11 | 9 | 17 | no sudden jump | yes |
+| Matching alone | 5,000 records, 4,861 invoices | 41 | 35 | 52 | under 1,000 ms | yes |
+| Matching alone | 10,000 records, 9,754 invoices | 73 | 41 | 83 | no sudden jump | yes |
+| Matching alone | 20,000 records, 19,340 invoices | 153 | 91 | 157 | no sudden jump | yes |
+| Matching alone | 5,000 records of one supplier, one amount, numbers equal to the invoices | 9 | 8 | 20 | under 1,000 ms | yes |
+| Matching alone | 5,000 records of one supplier, one amount, numbers that fit no invoice | 19 | 13 | 24 | under 1,000 ms | yes |
+| Matching alone | 5,000 records of one supplier, one amount, numbers one changed letter from every invoice | 20 | 19 | 20 | under 1,000 ms | yes |
+| Matching alone | 5,000 records of one supplier, one amount, equal numbers, no amount fits | 13 | 9 | 16 | under 1,000 ms | yes |
+| Matching alone | 5,000 records numbered INV-2, 5,000 different raw numbers of one supplier that all tidy to INV\|1, no amount fits (round 3) | 11 | 7 | 13 | under 1,000 ms | yes |
+| Matching alone | 5,000 records numbered INV-1, 5,000 different raw numbers of one supplier that all tidy to INV\|1, no amount fits (rounds 1 and 2) | 1,849 | 1,805 | 1,954 | under 1,000 ms | **NO, missed** |
+| Import and match supplier files through the API | one zip of 5,000 files, 5,200 purchase records uploaded before | 2,333 | 2,222 | 2,389 | under 15,000 ms | yes |
+| Approve through the API | 5,000 matched records, one request | 177 | 172 | 180 | under 2,000 ms | yes |
+| Approve through the API (extra) | 4,420 matched records left by the import above | 173 | 172 | 176 | none | not applicable |
 
 All five measured runs in milliseconds, in order, copied from `backend/target/speed-result.md`:
 
-- 1,000 records: 15, 17, 19, 14, 16
-- 5,000 records: 79, 66, 59, 48, 60
-- 10,000 records: 133, 100, 102, 102, 85
-- 20,000 records: 157, 230, 197, 139, 203
-- one supplier, one amount, equal numbers: 17, 20, 16, 16, 41
-- one supplier, one amount, numbers that fit no invoice: 35, 31, 28, 31, 35
-- one supplier, one amount, one changed letter from every invoice: 30, 28, 20, 21, 22
-- one supplier, one amount, equal numbers, no amount fits: 18, 20, 17, 14, 14
-- INV-2 records against 5,000 raw numbers of INV|1: 16, 12, 14, 19, 16
-- INV-1 records against 5,000 raw numbers of INV|1: 3096, 3286, 3089, 3053, 3122
-- supplier zip import (5,000 files): 2668, 2542, 2562, 2727, 2456
-- approve 4,420 records: 178, 174, 173, 174, 175
-- approve 5,000 records: 177, 176, 187, 181, 181
+- 1,000 records: 9, 17, 15, 11, 9
+- 5,000 records: 41, 39, 52, 42, 35
+- 10,000 records: 73, 75, 60, 83, 41
+- 20,000 records: 153, 126, 157, 91, 157
+- one supplier, one amount, equal numbers: 9, 9, 8, 20, 8
+- one supplier, one amount, numbers that fit no invoice: 19, 18, 20, 24, 13
+- one supplier, one amount, one changed letter from every invoice: 20, 19, 20, 20, 20
+- one supplier, one amount, equal numbers, no amount fits: 11, 9, 13, 14, 16
+- INV-2 records against 5,000 raw numbers of INV|1: 12, 11, 13, 7, 8
+- INV-1 records against 5,000 raw numbers of INV|1: 1954, 1905, 1805, 1849, 1807
+- supplier zip import (5,000 files): 2333, 2389, 2373, 2222, 2234
+- approve 4,420 records: 176, 172, 173, 173, 173
+- approve 5,000 records: 177, 180, 172, 176, 179
 
 ## What the numbers mean
 
-- **One target is missed.** 5,000 records numbered INV-1 against 5,000 different raw numbers of one supplier that all tidy to INV|1 take a median of 3,096 ms (fastest 3,053 ms) against a target of under 1,000 ms. This shape belongs to Q3's row "5,000 records of one supplier with one amount". The target stays. By the rules of "Check what is left", each INV-1 record fits several unused invoices and is Unclear, which the test checks. VM-51 is to fix the matcher.
-- **The other shapes of that row meet it.** The same shape with INV-2 (round 3) takes 16 ms, and the four earlier shapes take 17, 31, 22 and 17 ms. The shape with numbers that fit no invoice took 1,367 ms before VM-48.
-- **No sudden jump with size, but the times are higher than in the earlier measurement.** From 1,000 to 20,000 records the time grows from 16 to 197 ms. Per 1,000 records it is 16, 12, 10.2 and 9.9 ms. The page before VM-48 gave 11 to 76 ms for the same sizes. Two things changed: the matcher (VM-48) and the test (the invoices now have their credit notes taken off). I did not measure which one caused the difference. The first measurement on this commit family gave 226 ms for 20,000 records, so the two runs differ by about 13 to 15%.
-- **Matching is a small part of the import.** The 2.6 seconds of the supplier import include reading and checking 5,000 XML files, saving them, and matching 5,200 records.
+- **One target is missed.** 5,000 records numbered INV-1 against 5,000 different raw numbers of one supplier that all tidy to INV|1 take a median of 1,849 ms (fastest 1,805 ms, slowest 1,954 ms) against a target of under 1,000 ms. This shape belongs to Q3's row "5,000 records of one supplier with one amount". The target stays. By the rules of "Check what is left", each INV-1 record fits several unused invoices and is Unclear, which the test checks. VM-51 is to fix the matcher.
+- **The other shapes of that row meet it.** The same shape with INV-2 (round 3) takes 11 ms, and the four earlier shapes take 9, 19, 20 and 13 ms. The shape with numbers that fit no invoice took 1,367 ms before VM-48.
+- **No sudden jump with size.** From 1,000 to 20,000 records the time grows from 11 to 153 ms. Per 1,000 records it is 11, 8.2, 7.3 and 7.7 ms. The page before VM-48 gave 11 to 76 ms for the same sizes, so the larger sizes are slower than then (the invoices now have their credit notes taken off, and the matcher changed in VM-48). I did not measure which of the two causes it.
+- **Runs differ between sessions.** The INV-1 median was 3,096 ms in an earlier run on this code with a busy desktop program (about 1.9 processors) and is 1,849 ms in this run with a quiet PC. The 20,000 record median was 226, 197 and 153 ms in three runs. Compare numbers only from one page.
+- **Matching is a small part of the import.** The 2.3 seconds of the supplier import include reading and checking 5,000 XML files, saving them, and matching 5,200 records.
 - **Approval** of 5,000 records took about 0.18 seconds. Only the request is timed. Reading the list of ids before it is not included.
 
 ## Exact answers of the generated months
@@ -79,5 +80,5 @@ How the check was seen failing: with the credit notes left out of the invoices a
 - The zip holds the first 5,000 of the 5,052 files of a generated month of 5,200 records. The matching-alone rows with 5,000 records have 5,000 generated records, so the import row has 200 more records than the matching rows.
 - Times are rounded to whole milliseconds in the report.
 - Matching alone ran in the same Java process as the Spring application and the test, after the application had started. The CPU use of the process is in the first table.
-- Two whole measurements were made on nearly the same code (the first at commit e5367f5, with a different test class layout and the same matcher). The spread between days is not known.
+- Three whole measurements were made on this matcher (the two earlier ones had a busy desktop program or a different test layout). Only this one was made on a quiet PC. The spread between days is not known.
 - PostgreSQL ran with `fsync=off`, as in the tests. A production-like setting would make saving slower, so the import and approval numbers are not a statement about a deployed system.
