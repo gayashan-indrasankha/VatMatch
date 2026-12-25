@@ -190,16 +190,12 @@ class ChangedLaterIT extends ReviewTestBase {
   @Test
   void ordersByTheTimeOfTheApprovalNewestFirst() throws Exception {
     data.october();
-    approvedAndUnchanged(80, "2026-10", "PV-80", 80, 80);
+    // PV-80 has the newest approval, but PV-2 has the lower id, so the id cannot give the order.
+    data.invoice(80, ReviewData.SUPPLIER_A, "X-80", "100.00", "18.00", 2);
+    data.purchase(80, "PV-80", "2026-10", ReviewData.SUPPLIER_A, "X-80", "100.00", "18.00");
+    data.result(80, "MATCHED", "SAME_NUMBER", null, 80, "100.00", "18.00", 1);
+    data.approve(80, 80, 80, "100.00", "18.00", "2099-01-01T00:00:00Z");
     data.creditNote(80, ReviewData.SUPPLIER_A, "CN-80", "X-80", "1.00", "0.18");
-    // The approval of PV-2 is older than the one of PV-80.
-    otherConnection("ALTER TABLE approval DISABLE TRIGGER approval_is_final");
-    try {
-      otherConnection("UPDATE approval SET approved_at = now() - interval '2 days' WHERE id = 1");
-      otherConnection("UPDATE approval SET approved_at = now() - interval '1 day' WHERE id = 80");
-    } finally {
-      otherConnection("ALTER TABLE approval ENABLE TRIGGER approval_is_final");
-    }
 
     assertThat(refs(read(asApprover(PATH)))).containsExactly("PV-80", "PV-2");
   }
