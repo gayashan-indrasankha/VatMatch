@@ -25,9 +25,10 @@ import tools.jackson.databind.json.JsonMapper;
 /**
  * The server keeps the promise of docs/api.yaml (Q4, and the contract row of docs/quality.md). The
  * comparison is in {@link ContractComparer}. Here it runs against the real server description, and
- * the error answers that the description cannot show are checked by calling the server.
+ * the error answers that the description cannot show are checked by calling the server. Demo mode
+ * is on, because the endpoints of the demo exist only then.
  */
-@SpringBootTest(properties = "vatmatch.demo=false")
+@SpringBootTest(properties = "vatmatch.demo=true")
 @AutoConfigureMockMvc
 class ContractIT extends DatabaseTestBase {
 
@@ -67,7 +68,7 @@ class ContractIT extends DatabaseTestBase {
             ((Map<String, Object>) ((Map<String, Object>) problem.get("properties")).get("code"))
                 .get("enum");
     List<String> required = (List<String>) problem.get("required");
-    MockHttpSession preparer = SignIn.as(mvc, "preparer", PREPARER_PASSWORD);
+    MockHttpSession preparer = SignIn.as(mvc, "demo-preparer", "demo-preparer-pass");
 
     List<MockHttpServletResponse> answers =
         List.of(
