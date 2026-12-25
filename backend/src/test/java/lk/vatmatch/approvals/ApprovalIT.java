@@ -32,7 +32,7 @@ import tools.jackson.databind.json.JsonMapper;
  */
 @SpringBootTest(
     webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-    properties = {"vatmatch.demo=false", "vatmatch.lock-wait=2s"})
+    properties = "vatmatch.demo=false")
 class ApprovalIT extends DatabaseTestBase {
 
   private static final String TIN = "999100001";
