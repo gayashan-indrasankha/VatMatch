@@ -5,11 +5,14 @@ import static org.assertj.core.api.Assertions.assertThat;
 import jakarta.servlet.http.Cookie;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.regex.Pattern;
 import lk.vatmatch.DatabaseTestBase;
 import org.junit.jupiter.api.DynamicTest;
 import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.HttpMethod;
@@ -17,18 +20,24 @@ import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
+import org.springframework.web.servlet.mvc.method.RequestMappingInfo;
+import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
 
 /**
  * The table in docs/security.md "Who may do what", row by row, as nobody, as a preparer and as an
  * approver. "Yes" means any answer that is not 401 or 403: a later task decides what the endpoint
  * does, and until then it may answer 404. A refusal must be exactly 401 or 403.
  *
- * <p>This checks the rules of the package security. VM-27 adds the check that every endpoint of the
- * code is in the table.
+ * <p>Demo mode is on, so the endpoints of the demo are mapped and checked as well. In demo mode
+ * only the two demo accounts can sign in.
+ *
+ * <p>T13: the table is also compared with the endpoints that Spring has mapped. An endpoint that
+ * somebody adds without a row here fails {@link #everyEndpointOfTheCodeIsInTheTable()}, and the
+ * rows then show what the rules must do for it.
  */
-@SpringBootTest(properties = "vatmatch.demo=false")
+@SpringBootTest(properties = "vatmatch.demo=true")
 @AutoConfigureMockMvc
-class AccessTableIT extends DatabaseTestBase {
+class RoleMatrixIT extends DatabaseTestBase {
 
   /** What a kind of user gets. YES is "not refused". */
   private static final int YES = 0;
@@ -49,6 +58,7 @@ class AccessTableIT extends DatabaseTestBase {
             "/actuator/health/liveness",
             "/v3/api-docs",
             "/v3/api-docs.yaml",
+            "/v3/api-docs/swagger-config",
             "/swagger-ui.html",
             "/swagger-ui/index.html")) {
       rows.add(new Row(HttpMethod.GET, path, YES, YES, YES));
@@ -97,14 +107,67 @@ class AccessTableIT extends DatabaseTestBase {
 
   @Autowired MockMvc mvc;
 
+  @Autowired
+  @Qualifier("requestMappingHandlerMapping")
+  RequestMappingHandlerMapping mappings;
+
+  /** Pages of the screens and the container's own error address are not endpoints of the API. */
+  private static final List<String> NOT_ENDPOINTS = List.of("/error");
+
+  @Test
+  @Tag("T13")
+  void everyEndpointOfTheCodeIsInTheTable() {
+    List<String> missing = new ArrayList<>();
+    for (RequestMappingInfo info : mappings.getHandlerMethods().keySet()) {
+      var methods = info.getMethodsCondition().getMethods();
+      var patterns = info.getPathPatternsCondition().getPatternValues();
+      for (String pattern : patterns) {
+        if (NOT_ENDPOINTS.contains(pattern)) {
+          continue;
+        }
+        if (methods.isEmpty()) {
+          missing.add("ANY " + pattern + " (name the method in the mapping)");
+          continue;
+        }
+        for (var method : methods) {
+          if (!isInTheTable(method.name(), pattern)) {
+            missing.add(method + " " + pattern);
+          }
+        }
+      }
+    }
+    assertThat(missing)
+        .as("endpoints without a row in docs/security.md and in TABLE of this test")
+        .isEmpty();
+  }
+
+  @Test
+  @Tag("T13")
+  void theCheckForMissingRowsFindsAnEndpointThatTheTableLacks() {
+    assertThat(isInTheTable("GET", "/api/months/{month}/overview")).isTrue();
+    assertThat(isInTheTable("GET", "/api/brand-new")).isFalse();
+    assertThat(isInTheTable("DELETE", "/api/months/{month}/overview")).isFalse();
+  }
+
+  /** A path variable such as {month} matches any one segment of a row's path. */
+  private static boolean isInTheTable(String method, String pattern) {
+    Pattern regex = Pattern.compile(pattern.replaceAll("\\{[^/}]+}", "[^/]+"));
+    return TABLE.stream()
+        .filter(row ->
+            row.method().name().equals(method)
+                && !row.path().contains("anything-else")
+                && !(row.nobody() == 401 && row.preparer() == 403 && row.approver() == 403))
+        .anyMatch(row -> regex.matcher(row.path()).matches());
+  }
+
   @TestFactory
   @Tag("R17")
   List<DynamicTest> everyRowOfTheTableHoldsForEveryKindOfUser() {
     List<DynamicTest> tests = new ArrayList<>();
     for (Row row : TABLE) {
       tests.add(check(row, "nobody", null, null, row.nobody()));
-      tests.add(check(row, "preparer", "preparer", PREPARER_PASSWORD, row.preparer()));
-      tests.add(check(row, "approver", "approver", APPROVER_PASSWORD, row.approver()));
+      tests.add(check(row, "preparer", "demo-preparer", "demo-preparer-pass", row.preparer()));
+      tests.add(check(row, "approver", "demo-approver", "demo-approver-pass", row.approver()));
     }
     return tests;
   }
