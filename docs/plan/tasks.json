@@ -352,7 +352,7 @@
     {
       "id": "VM-22", "title": "Try to break approvals", "kind": "test", "epic": "Approvals", "day": 4,
       "agent": "qa-engineer", "size": "L", "after": ["VM-20", "VM-21", "VM-40"], "covers": ["R13", "R14", "R15", "R18", "T12", "T16", "T17"],
-      "files": ["backend/src/test/java/lk/vatmatch/approvals/ApprovalConcurrencyIT.java", "backend/src/test/java/lk/vatmatch/DatabaseRulesIT.java", "backend/src/test/java/lk/vatmatch/support/**"],
+      "files": ["backend/src/test/java/lk/vatmatch/approvals/ApprovalConcurrencyIT.java", "backend/src/test/java/lk/vatmatch/DatabaseRulesIT.java", "backend/src/test/java/lk/vatmatch/support/**", "backend/src/test/java/lk/vatmatch/DatabaseTestBase.java"],
       "read": ["docs/quality.md#approving-at-the-same-time"],
       "deliver": "Tests for C1 to C12 and C14, written from the documents and not from the code",
       "accept": [

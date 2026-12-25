@@ -11,7 +11,12 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
  */
 public abstract class DatabaseTestBase {
 
-  protected static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:18");
+  protected static final PostgreSQLContainer POSTGRES =
+      new PostgreSQLContainer("postgres:18")
+          // Each cached Spring context keeps a pool of 10 connections, and the limit of 100 is used
+          // up
+          // by about ten contexts. The application's own pool is not changed.
+          .withCommand("postgres", "-c", "max_connections=300");
 
   /** Made-up values for the accounts and the company that tests start the application with. */
   protected static final String COMPANY_TIN = "999000001";
