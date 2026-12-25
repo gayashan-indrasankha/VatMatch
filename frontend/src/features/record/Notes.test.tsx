@@ -110,4 +110,23 @@ describe('Notes on the Record screen', () => {
     expect(within(form).getByRole('radio', { name: 'No action' })).toBeChecked();
     await waitFor(() => expect(within(form).getByRole('button', { name: 'Save the note' })).toBeEnabled());
   });
+
+  it('[R21] a 403 is worded by its code', async () => {
+    let code = 'CSRF_TOKEN_MISSING';
+    server.use(
+      http.get('/api/records/2', () => HttpResponse.json(detail([]))),
+      http.post('/api/records/2/notes', () => problemJson({ title: 'Refused', status: 403, code }, 403)),
+      ...signedInHandlers(),
+    );
+    const user = userEvent.setup();
+    renderApp('/months/2026-10/records/2');
+    const form = await screen.findByRole('form', { name: 'Write a note' });
+    await user.click(within(form).getByRole('radio', { name: 'No action' }));
+    await user.click(within(form).getByRole('button', { name: 'Save the note' }));
+    expect(await within(form).findByRole('alert')).toHaveTextContent('Reload the page and try again.');
+    expect(within(form).getByRole('alert')).not.toHaveTextContent(/Only a preparer/);
+    code = 'WRONG_ROLE';
+    await user.click(within(form).getByRole('button', { name: 'Save the note' }));
+    await waitFor(() => expect(within(form).getByRole('alert')).toHaveTextContent('Only a preparer can write notes, and your role is another.'));
+  });
 });

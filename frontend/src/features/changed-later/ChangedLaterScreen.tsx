@@ -51,7 +51,7 @@ function Loaded({ month }: { month: string }) {
                 <tr>
                   <th scope="col" className="py-1 pr-2 font-medium">Record</th>
                   <th scope="col" className="px-2 font-medium">Supplier</th>
-                  <th scope="col" className="px-2 font-medium">Your invoice number</th>
+                  <th scope="col" className="px-2 font-medium">Invoice number in your records</th>
                   <th scope="col" className="px-2 text-right font-medium">Net approved</th>
                   <th scope="col" className="px-2 text-right font-medium">VAT approved</th>
                   <th scope="col" className="px-2 text-right font-medium">Net left now</th>

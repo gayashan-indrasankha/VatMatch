@@ -28,7 +28,7 @@ function SupplierBlock({ month, supplier }: { month: string; supplier: SupplierT
           <thead className="text-left text-slate-700">
             <tr>
               <th scope="col" className="py-1 pr-2 font-medium">Record</th>
-              <th scope="col" className="px-2 font-medium">Your invoice number</th>
+              <th scope="col" className="px-2 font-medium">Invoice number in your records</th>
               <th scope="col" className="px-2 font-medium">Date</th>
               <th scope="col" className="px-2 text-right font-medium">Net</th>
               <th scope="col" className="px-2 text-right font-medium">VAT</th>
@@ -96,6 +96,7 @@ function SuppliersLoaded({ month }: { month: string }) {
           >
             <option value="">All suppliers</option>
             {names.data?.map((entry) => <option key={entry.supplierTin} value={entry.supplierTin}>{entry.supplierName}</option>)}
+            {supplier && names.data && !names.data.some((entry) => entry.supplierTin === supplier) ? <option value={supplier}>TIN {supplier}</option> : null}
           </select>
         </label>
         <a href={supplierCsvAddress(month, supplier)} download className={download}>

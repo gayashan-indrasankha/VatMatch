@@ -163,6 +163,7 @@ describe('Approving', () => {
       'PV-1008It was already approved, perhaps by a colleague.',
       'PV-1009It is not Matched any more.',
     ]);
+    expect(within(panel).getByText(/The list below was loaded again and shows run 18, and your selection was cleared/)).toBeVisible();
     expect(within(panel).getByRole('link', { name: 'PV-1002' })).toHaveAttribute('href', '/months/2026-10/records/2');
     expect(within(panel).queryByRole('link', { name: 'Record 7' })).toBeNull();
     // The panel comes before the list, and the selection is gone, so nothing is approved by a second click.

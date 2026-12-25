@@ -11,7 +11,11 @@ const MAX = 500;
 function failure(error: unknown): string {
   if (error instanceof ApiError) {
     if (error.status === 409) return 'The note was not saved. This record is Matched now, so there is nothing to decide. Reload the record to see its result.';
-    if (error.status === 403) return 'The note was not saved. Only a preparer can write notes.';
+    if (error.status === 403) {
+      if (error.problem?.code === 'WRONG_ROLE') return 'The note was not saved. Only a preparer can write notes, and your role is another.';
+      if (error.problem?.code === 'CSRF_TOKEN_MISSING') return 'The note was not saved. The security token of this page is missing or has expired. Reload the page and try again.';
+      return 'The note was not saved. The server refused it.';
+    }
     if (error.status === 404) return 'The note was not saved. This record was removed by a later upload.';
     if (error.status === 400) return 'The note was not saved. The server did not accept the decision or the comment. Check both and save again.';
   }

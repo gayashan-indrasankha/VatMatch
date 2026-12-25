@@ -72,4 +72,32 @@ describe('Reset the demo', () => {
     expect(await within(dialog).findByRole('alert')).toHaveTextContent('Nothing was reset. Wait 5 seconds and try again.');
     expect(router.state.location.pathname).toBe('/imports');
   });
+
+  it('[R19] a 403 is worded by its code: the missing token asks for a reload, and no role sentence is used', async () => {
+    let code = 'CSRF_TOKEN_MISSING';
+    serve(true, () => problemJson({ title: 'Refused', status: 403, code }, 403));
+    const user = userEvent.setup();
+    renderApp('/imports');
+    await user.click(await screen.findByRole('button', { name: 'Reset the demo' }));
+    const dialog = await screen.findByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: 'Reset the demo for everybody' }));
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('Nothing was reset. Reload the page and try again.');
+    code = 'WRONG_ROLE';
+    await user.click(within(dialog).getByRole('button', { name: 'Reset the demo for everybody' }));
+    await waitFor(() => expect(within(dialog).getByRole('alert')).toHaveTextContent('The server refused the reset. Nothing was reset.'));
+    expect(within(dialog).getByRole('alert')).not.toHaveTextContent(/role/);
+  });
+
+  it('[R19] after a refusal the focus stays inside the dialog, so Escape still closes it', async () => {
+    serve(true, () => problemJson({ title: 'Busy', status: 503, code: 'BUSY' }, 503));
+    const user = userEvent.setup();
+    renderApp('/imports');
+    await user.click(await screen.findByRole('button', { name: 'Reset the demo' }));
+    const dialog = await screen.findByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: 'Reset the demo for everybody' }));
+    const alert = await within(dialog).findByRole('alert');
+    await waitFor(() => expect(alert).toHaveFocus());
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
 });

@@ -87,6 +87,22 @@ describe('SuppliersScreen', () => {
     expect(screen.getByLabelText('Supplier')).toHaveValue('999100001');
   });
 
+  it('[R12] the select shows the supplier of the address even when this month does not list it', async () => {
+    serve();
+    renderApp('/months/2026-10/suppliers?supplier=999100009');
+    expect(await screen.findByText(/This supplier has nothing to check/)).toBeVisible();
+    expect(screen.getByLabelText('Supplier')).toHaveValue('999100009');
+    expect(screen.getByRole('option', { name: 'TIN 999100009' })).toBeVisible();
+  });
+
+  it('[R12] names the two invoice numbers without saying your for the supplier', async () => {
+    serve();
+    renderApp('/months/2026-10/suppliers');
+    await screen.findByRole('table', { name: 'What Sample Ink has to check' });
+    expect(screen.getAllByRole('columnheader', { name: 'Invoice number in your records' }).length).toBeGreaterThan(0);
+    expect(screen.getAllByRole('columnheader', { name: "Supplier's invoice number" }).length).toBeGreaterThan(0);
+  });
+
   it('[R12] says what to do next when no supplier has anything to check', async () => {
     serve([]);
     renderApp('/months/2026-10/suppliers');

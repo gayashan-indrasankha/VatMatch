@@ -32,6 +32,7 @@ describe('ChangedLaterScreen', () => {
     const row = await screen.findByRole('row', { name: /PV-1001/ });
     expect(within(row).getAllByRole('cell').map((cell) => cell.textContent).slice(0, 6)).toEqual(['Sample Paper', '26OCT_COL_1', 'Rs 40,000.00', 'Rs 7,200.00', 'Rs 35,000.00', 'Rs 6,300.00']);
     expect(within(row).getByRole('link', { name: 'PV-1001' })).toHaveAttribute('href', '/months/2026-10/records/1');
+    expect(screen.getByRole('columnheader', { name: 'Invoice number in your records' })).toBeVisible();
     expect(asked[0]).toBe('?month=2026-10&page=0&size=50');
     expect(screen.getByText(/The approval is kept as it was/)).toBeVisible();
   });
