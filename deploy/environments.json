@@ -1,0 +1,24 @@
+{
+  "about": "Names and settings of the hosted copies. Nothing in this file is secret. A value of null is not filled in yet, and the scripts refuse to run until it is. The database password is never here: the application reads it from the Container Apps secret named under secretEnv.",
+  "staging": {
+    "subscription": "Chosen by az account set, or AZURE_SUBSCRIPTION_ID in a workflow",
+    "location": "southeastasia",
+    "resourceGroup": "vatmatch-staging-rg",
+    "environment": "vatmatch-staging-env",
+    "app": "vatmatch-staging",
+    "identity": "vatmatch-staging-deployer",
+    "oidcSubject": "repo:gayashan-indrasankha@171343211/VatMatch@1508925925:ref:refs/heads/main",
+    "url": null,
+    "env": {
+      "SPRING_DATASOURCE_URL": null,
+      "SPRING_DATASOURCE_USERNAME": null,
+      "VATMATCH_DEMO": "true",
+      "VATMATCH_COMPANY_TIN": "999000001",
+      "VATMATCH_COMPANY_NAME": "VatMatch Demo Company",
+      "SERVER_FORWARD_HEADERS_STRATEGY": "native"
+    },
+    "secretEnv": {
+      "SPRING_DATASOURCE_PASSWORD": "db-password"
+    }
+  }
+}
