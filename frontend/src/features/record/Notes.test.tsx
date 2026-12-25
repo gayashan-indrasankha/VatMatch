@@ -128,5 +128,9 @@ describe('Notes on the Record screen', () => {
     code = 'WRONG_ROLE';
     await user.click(within(form).getByRole('button', { name: 'Save the note' }));
     await waitFor(() => expect(within(form).getByRole('alert')).toHaveTextContent('Only a preparer can write notes, and your role is another.'));
+    code = 'SOMETHING_ELSE';
+    await user.click(within(form).getByRole('button', { name: 'Save the note' }));
+    await waitFor(() => expect(within(form).getByRole('alert')).toHaveTextContent('The note was not saved. The server refused it.'));
+    expect(within(form).getByRole('alert')).not.toHaveTextContent(/role|preparer|token/);
   });
 });

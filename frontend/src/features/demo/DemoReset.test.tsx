@@ -100,4 +100,24 @@ describe('Reset the demo', () => {
     await user.keyboard('{Escape}');
     expect(screen.queryByRole('dialog')).toBeNull();
   });
+
+  it('[R19] Shift+Tab and Tab from the message keep the focus inside the dialog', async () => {
+    serve(true, () => problemJson({ title: 'Busy', status: 503, code: 'BUSY' }, 503));
+    const user = userEvent.setup();
+    renderApp('/imports');
+    await user.click(await screen.findByRole('button', { name: 'Reset the demo' }));
+    const dialog = await screen.findByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: 'Reset the demo for everybody' }));
+    const alert = await within(dialog).findByRole('alert');
+    await waitFor(() => expect(alert).toHaveFocus());
+    await user.tab({ shift: true });
+    expect(dialog).toContainElement(document.activeElement as HTMLElement);
+    expect(within(dialog).getByRole('button', { name: 'Cancel' })).toHaveFocus();
+    await user.click(alert);
+    alert.focus();
+    await user.tab();
+    expect(within(dialog).getByRole('button', { name: 'Reset the demo for everybody' })).toHaveFocus();
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
 });
