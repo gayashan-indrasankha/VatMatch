@@ -97,4 +97,36 @@ class MessagesTest {
           .isNotBlank();
     }
   }
+
+  @Test
+  @Tag("R12")
+  void writesTheSupplierListSentencesToTheSupplier() {
+    assertThat(
+            Messages.forSupplier(
+                "AMOUNTS_DIFFER",
+                rupees("15000.00"),
+                rupees("2700.00"),
+                rupees("16500.00"),
+                rupees("2970.00")))
+        .isEqualTo(
+            "You reported Rs 15,000.00 net and Rs 2,700.00 VAT, with credit notes taken off."
+                + " We recorded Rs 16,500.00 and Rs 2,970.00. Please check this invoice.");
+    assertThat(Messages.forSupplier("NOTHING_FOUND", null, null, rupees("1.00"), rupees("1.00")))
+        .isEqualTo(
+            "We recorded this invoice, but we found nothing like it in what you reported."
+                + " Please check whether you reported it.");
+  }
+
+  @Test
+  @Tag("R12")
+  void hasNoSupplierSentenceForAReasonTheSupplierCannotAct() {
+    org.assertj.core.api.Assertions.assertThatThrownBy(() ->
+            Messages.forSupplier(
+                "CREDIT_NOTE_NOT_DEDUCTED",
+                rupees("1.00"),
+                rupees("1.00"),
+                rupees("1.00"),
+                rupees("1.00")))
+        .isInstanceOf(IllegalStateException.class);
+  }
 }
