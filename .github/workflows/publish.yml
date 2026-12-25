@@ -1,9 +1,25 @@
-# Stores the tested image of main on GHCR. It only starts by hand, and nobody starts it before Gayashan's yes for VM-29.
-# See docs/delivery.md#the-image. The token of the run is the only sign-in, so no password is stored anywhere.
+# Stores the tested image of main on GHCR and, after every merge, puts it on staging.
+# See docs/delivery.md#the-image and #releasing. The token of the run stores the image, and a short-lived OIDC token signs in to Azure,
+# so no password is stored anywhere. Nothing starts on a merge until the repository variable DELIVERY is "on", which is set only after Gayashan's yes for VM-29.
 name: Publish
 
 on:
+  # Starting it by hand stores the image only. Tick "staging" to also put it on staging.
   workflow_dispatch:
+    inputs:
+      staging:
+        description: Also put this image on staging
+        type: boolean
+        default: false
+  # Only changes that reach the image start it, so a change of a document does not use minutes.
+  push:
+    branches: [main]
+    paths:
+      - backend/**
+      - frontend/**
+      - Dockerfile
+      - .dockerignore
+      - .github/workflows/publish.yml
 
 concurrency:
   group: publish
@@ -20,9 +36,11 @@ jobs:
   publish:
     name: Publish
     # Whatever branch somebody picks in the form, only main is stored.
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || vars.DELIVERY == 'on')
     runs-on: ubuntu-24.04
     timeout-minutes: 25
+    outputs:
+      image: ${{ steps.store.outputs.image }}
     env:
       TRIVY_VERSION: 0.77.0
       TRIVY_SHA256: c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6
@@ -47,6 +65,7 @@ jobs:
       - name: Look for known holes in the image
         run: ./trivy image --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 --no-progress vatmatch:check
       - name: Store it
+        id: store
         env:
           TOKEN: ${{ secrets.GITHUB_TOKEN }}
           ACTOR: ${{ github.actor }}
@@ -59,4 +78,38 @@ jobs:
           docker tag vatmatch:check "$name:main"
           docker push "$name:$COMMIT"
           docker push "$name:main"
-          docker inspect --format '{{index .RepoDigests 0}}' "$name:$COMMIT"
+          image="$(docker inspect --format '{{index .RepoDigests 0}}' "$name:$COMMIT")"
+          echo "$image"
+          # The next job starts exactly this digest, and refuses anything that does not look like one.
+          [[ "$image" =~ ^ghcr\.io/[a-z0-9._/-]+@sha256:[0-9a-f]{64}$ ]]
+          echo "image=$image" >> "$GITHUB_OUTPUT"
+
+  staging:
+    name: Staging
+    needs: publish
+    if: needs.publish.result == 'success' && vars.DELIVERY == 'on' && (github.event_name == 'push' || inputs.staging)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    # The sign-in of this job is the credential for ref:refs/heads/main in Azure, so it only works on main.
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - uses: azure/login@dd104cccd42cbd608de2c6d3d0c5822097a29b4e # v3.1.1
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+          allow-no-subscriptions: true
+      - name: Start this image on staging and wait for it
+        env:
+          IMAGE: ${{ needs.publish.outputs.image }}
+          COMMIT: ${{ github.sha }}
+          AZURE_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+        run: bash deploy/release.sh staging "$IMAGE" "$COMMIT"
