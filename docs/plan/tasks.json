@@ -647,6 +647,21 @@
       "tests": ["SignInScreen.test.tsx"], "verify": ["frontend"]
     },
     {
+      "id": "VM-47", "title": "Write the decisions of days 4 and 5 into the documents", "kind": "docs", "epic": "Proof", "day": 5,
+      "agent": "lead", "size": "S", "after": ["VM-27"], "covers": [],
+      "files": ["docs/design.md", "docs/api.yaml", "docs/security.md"],
+      "read": ["docs/design.md#5-say-why", "docs/security.md#threats"],
+      "deliver": "The design, the contract and the threat table say what the lead decided in the reviews of VM-14 to VM-28",
+      "accept": [
+        "The reason table has the sentences for a VAT difference and for both, as the server writes them",
+        "The approval steps check the run after the lock and the key, as the code does",
+        "The contract names the company's invoice number in ChangedLater, refuses a note of only spaces, and says what the web server answers for an encoded slash",
+        "The threat table names the tests of the suggestions limit, and says why a cell with a semicolon is safe",
+        "No requirement, endpoint or answer of the application changes"
+      ],
+      "tests": [], "verify": ["docs"]
+    },
+    {
       "id": "VM-38", "title": "Simulate a tax portal", "kind": "feature", "epic": "Later", "day": 8, "optional": true,
       "agent": "backend-engineer", "size": "L", "after": ["VM-37"], "covers": [],
       "files": ["portal/**"],
