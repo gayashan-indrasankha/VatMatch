@@ -66,9 +66,10 @@ record Plan(String name, List<Month> months) {
     if (finalRun) {
       return full(FINAL_FIRST_SEED);
     }
-    Plan plan = full(seeds == null ? 1 : Long.parseLong(seeds));
-    long last = plan.months().get(plan.months().size() - 1).seed();
-    if (plan.months().get(0).seed() < 1 || last > BUILDING_LAST_SEED) {
+    long first = seeds == null ? 1 : Long.parseLong(seeds);
+    // Checked before the plan is made, because a very large first seed would wrap round to a
+    // negative number when 63 is added.
+    if (first < 1 || first > BUILDING_LAST_SEED - 63) {
       throw new IllegalArgumentException(
           "A trial run uses seeds 1 to "
               + BUILDING_LAST_SEED
@@ -80,6 +81,6 @@ record Plan(String name, List<Month> months) {
               + FINAL_LAST_SEED
               + " are the final seeds and need -Dfinal.");
     }
-    return plan;
+    return full(first);
   }
 }

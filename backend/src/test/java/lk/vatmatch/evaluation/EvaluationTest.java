@@ -216,6 +216,10 @@ class EvaluationTest {
     assertThatThrownBy(() -> Plan.chosen(false, "38")).isInstanceOf(IllegalArgumentException.class);
     assertThatThrownBy(() -> Plan.chosen(false, "5001"))
         .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() -> Plan.chosen(false, "9223372036854775807"))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() -> Plan.chosen(false, "-9223372036854775808"))
+        .isInstanceOf(IllegalArgumentException.class);
     assertThatThrownBy(() -> Plan.chosen(false, "0")).isInstanceOf(IllegalArgumentException.class);
     Plan last = Plan.chosen(false, "37");
     assertThat(last.months().get(63).seed()).isEqualTo(100);
