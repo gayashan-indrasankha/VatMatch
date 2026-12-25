@@ -8,6 +8,7 @@ import lk.vatmatch.common.SignedIn;
 import lk.vatmatch.history.Action;
 import lk.vatmatch.history.History;
 import lk.vatmatch.history.HistoryDetails;
+import lk.vatmatch.imports.UploadLimits;
 import lk.vatmatch.runs.Rematch;
 import lk.vatmatch.runs.Runs;
 import lk.vatmatch.runs.Snapshot;
@@ -34,6 +35,7 @@ public class PurchaseImporter {
   private final History history;
   private final SignedIn signedIn;
   private final PurchaseWriter writer;
+  private final UploadLimits limits;
 
   PurchaseImporter(
       JdbcTemplate jdbc,
@@ -41,13 +43,15 @@ public class PurchaseImporter {
       Rematch rematch,
       History history,
       SignedIn signedIn,
-      PurchaseWriter writer) {
+      PurchaseWriter writer,
+      UploadLimits limits) {
     this.jdbc = jdbc;
     this.runs = runs;
     this.rematch = rematch;
     this.history = history;
     this.signedIn = signedIn;
     this.writer = writer;
+    this.limits = limits;
   }
 
   /**
@@ -68,6 +72,7 @@ public class PurchaseImporter {
           removals, plan.removals().subList(0, Math.min(removals, EXAMPLES)));
     }
 
+    limits.checkPurchases(removals, plan.added().size());
     writer.saveSupplierNames(plan.supplierNames());
 
     // An upload that changes no record starts no run, so an approver's open list stays valid.
