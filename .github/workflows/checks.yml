@@ -31,6 +31,7 @@ jobs:
       backend: ${{ steps.which.outputs.backend }}
       matching: ${{ steps.which.outputs.matching }}
       frontend: ${{ steps.which.outputs.frontend }}
+      image: ${{ steps.which.outputs.image }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -53,6 +54,7 @@ jobs:
             flag backend '^(backend/|docs/schema\.sql$|docs/api\.yaml$|compose\.yaml$|\.github/)'
             flag matching '^(backend/pom\.xml$|backend/src/(main|test)/java/lk/vatmatch/matching/|backend/src/test/resources/|\.github/workflows/checks\.yml$)'
             flag frontend '^(frontend/|docs/api\.yaml$|\.github/)'
+            flag image '^(backend/|frontend/|Dockerfile$|\.dockerignore$|deploy/|\.github/)'
           } >> "$GITHUB_OUTPUT"
           cat "$GITHUB_OUTPUT"
 
@@ -207,3 +209,32 @@ jobs:
       - name: Check
         working-directory: frontend
         run: npm run check
+
+  image:
+    name: Image
+    needs: changes
+    if: needs.changes.outputs.image == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      TRIVY_VERSION: 0.77.0
+      TRIVY_SHA256: c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      # Builds the image, starts it with half a core and 1 GB next to a throwaway database,
+      # and fails when it does not start within a minute, runs as root, or names another commit.
+      - name: Build and start the image
+        run: node deploy/check-image.mjs
+      - name: Install trivy
+        run: |
+          curl -fsSL -o trivy.tar.gz "https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}/trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz"
+          echo "${TRIVY_SHA256}  trivy.tar.gz" | sha256sum --check
+          tar -xzf trivy.tar.gz trivy
+      - name: Look for known holes in the image
+        # Only holes of level High or Critical that already have a fix count (delivery.md, Dependencies).
+        run: ./trivy image --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 --no-progress vatmatch:check
