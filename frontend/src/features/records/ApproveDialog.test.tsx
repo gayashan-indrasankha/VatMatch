@@ -158,7 +158,7 @@ describe('Approving', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
     const lines = within(panel).getAllByRole('row').slice(1);
     expect(lines.map((line) => line.textContent)).toEqual([
-      'PV-1002It changed after you opened the list. The list is now at run 18.',
+      'PV-1002It changed after you opened the list.',
       'Record 7It was removed from your records.',
       'PV-1008It was already approved, perhaps by a colleague.',
       'PV-1009It is not Matched any more.',
