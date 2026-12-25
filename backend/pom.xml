@@ -248,5 +248,32 @@
         </plugins>
       </build>
     </profile>
+    <!-- mvnw verify -Pspeed: only the speed measurement of docs/quality.md#speed-q3. By hand, with nothing else running. -->
+    <profile>
+      <id>speed</id>
+      <build>
+        <plugins>
+          <plugin>
+            <groupId>org.apache.maven.plugins</groupId>
+            <artifactId>maven-surefire-plugin</artifactId>
+            <configuration>
+              <skip>true</skip>
+            </configuration>
+          </plugin>
+          <plugin>
+            <groupId>org.apache.maven.plugins</groupId>
+            <artifactId>maven-failsafe-plugin</artifactId>
+            <configuration>
+              <includes>
+                <include>**/SpeedIT.java</include>
+              </includes>
+              <systemPropertyVariables>
+                <vatmatch.speed>true</vatmatch.speed>
+              </systemPropertyVariables>
+            </configuration>
+          </plugin>
+        </plugins>
+      </build>
+    </profile>
   </profiles>
 </project>
