@@ -97,16 +97,16 @@ Not in your records: invoices that nobody named
 
 A record only reads the state from the start of the round. The invoices that a round matched become "used" when the round ends, never in the middle. This is why the order of the records cannot change the answer. The earliest record is chosen by invoice date and then reference, and the unclear lists by number and then supplier TIN. No id is read anywhere.
 
-Speed comes from lookups. `InvoiceIndex` keeps invoices by supplier and last number group (rounds 1 and 2), by supplier and whole rupees of VAT left, one rupee either side (round 3 and the leftover table), and by the whole tidied number (other suppliers). A record is never compared with every invoice, except when thousands of invoices have the same amount and unrelated numbers. Then round 3 still looks at them, which took one to two seconds for 5,000 records on this computer.
+Speed comes from lookups. `InvoiceIndex` keeps invoices by supplier and last number group (rounds 1 and 2), by supplier and whole rupees of VAT left, one rupee either side (round 3 and the leftover table), and by the whole tidied number (other suppliers). A record is never compared with every invoice. To find a mistyped number in round 3, the index also keeps every invoice under its number and under that number with one character left out. A number that is one slip away (one character changed, missing or extra, or two neighbours swapped) shares one of these keys, so `firstMistyped` looks at a few invoices and not at all of them. Before this, 5,000 records of one supplier with one amount and unrelated numbers took about 1.4 seconds, because every record walked over all 5,000 invoices.
 
 ### Walk through the code
 
 1. `backend/src/main/java/lk/vatmatch/matching/Matcher.java:13` `match` is the whole story in three lines: rounds, leftover check, unrecorded invoices.
 2. `backend/src/main/java/lk/vatmatch/matching/MatchState.java:23` `EARLIEST_FIRST` sorts the records once. Because the claimers of an invoice are added in this order, the first claimer is the earliest.
 3. `backend/src/main/java/lk/vatmatch/matching/ThreeRounds.java:30` `sameOrShort` is rounds 1 and 2, because they differ only in the kind of number and the reason. Claims are collected first and settled at the end of the round.
-4. `ThreeRounds.java:106` `mistypedOne` is round 3: no mistyped invoice means wait, then check 1 (several agreeing invoices), then check 2 (the number is exactly, or a short form of, another invoice), then the table.
-5. `backend/src/main/java/lk/vatmatch/matching/LeftoverCheck.java:28` `decide` has one comment for each line of the table, so a row of the table can be found in the code.
-6. `backend/src/main/java/lk/vatmatch/matching/MatchState.java:96` `unclear` counts every invoice, names every invoice for the "not in your records" check, and keeps only the first 20.
+4. `ThreeRounds.java:106` `mistypedOne` is round 3, and `InvoiceIndex.java:123` `firstMistyped` finds its invoice by the one-deletion keys: no mistyped invoice means wait, then check 1 (several agreeing invoices), then check 2 (the number is exactly, or a short form of, another invoice), then the table.
+5. `backend/src/main/java/lk/vatmatch/matching/LeftoverCheck.java:32` `decide` has one comment for each line of the table, so a row of the table can be found in the code.
+6. `backend/src/main/java/lk/vatmatch/matching/MatchState.java:103` `unclear` counts every invoice, names every invoice for the "not in your records" check, and keeps only the first 20.
 7. `backend/src/main/java/lk/vatmatch/matching/NotInYourRecords.java:16` `find` reads the names that `unclear` and the other results recorded, so an invoice beyond the first 20 is not wrongly reported.
 
 ### What could go wrong
@@ -122,7 +122,7 @@ An optimal assignment, such as the Hungarian method, would find the pairing with
 1. Why three rounds and not one score? Each round is stricter than the one before and its reason is one sentence. A same number never loses to a guess about a slip.
 2. What if two records claim one invoice? The earlier by invoice date, then reference, is Matched and the other is a possible duplicate. In round 3 both are Unclear, because one slip is weak evidence.
 3. What if the file is read in another order? Nothing reads the order. A round only sees what was used before it started, and every choice is made by date, reference, number or TIN.
-4. What if one supplier has 5,000 invoices of the same amount? A record keeps the first 20 for the screen and counts all of them. The lists are shared between records with the same amounts, so the work is not repeated.
+4. What if one supplier has 5,000 invoices of the same amount? A record keeps the first 20 for the screen and counts all of them. The lists are shared between records with the same amounts, so the work is not repeated: the list is built once, the unused ones are worked out once, and its invoices are named once.
 5. What if an invoice has been used up by credit notes? It never agrees with anything. A record with its number gets "credit note not deducted" if the record agrees with the full amounts from before the credit notes, and "amounts differ" otherwise.
 
 ### Try it yourself
