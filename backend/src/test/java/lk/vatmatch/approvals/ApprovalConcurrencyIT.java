@@ -99,7 +99,14 @@ class ApprovalConcurrencyIT extends DatabaseTestBase {
             "SELECT sum(17.50 + g) FROM generate_series(1, 5000) g", BigDecimal.class);
     assertThat(saved).isEqualByComparingTo(invoices);
     BigDecimal typed = jdbc.queryForObject("SELECT sum(vat) FROM purchase", BigDecimal.class);
-    assertThat(saved).isNotEqualByComparingTo(typed);
+    assertThat(typed.subtract(saved)).isGreaterThan(new BigDecimal("1000"));
+    // Each saved row is its own invoice's amount, whatever the count of records.
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT count(*) FROM approval_item i JOIN supplier_invoice s ON s.id = i.invoice_id"
+                    + " WHERE i.vat <> s.vat OR i.net <> s.net",
+                Long.class))
+        .isZero();
     assertThat(count(jdbc, "approval_item")).isEqualTo(5000);
     assertThat(count(jdbc, "approval")).isEqualTo(1);
   }

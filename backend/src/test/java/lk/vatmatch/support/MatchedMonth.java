@@ -60,8 +60,9 @@ public final class MatchedMonth {
 
   /**
    * The invoice of record g says net 100 + g and VAT 17.50 + g. The company typed other amounts,
-   * and the cents differ in three ways, so the saved total can only be right if it comes from the
-   * supplier's side.
+   * and every typed amount is higher, by 0.40 to 1.00 for the VAT, so the typed total never equals
+   * the supplier's and the difference cannot cancel out. So the saved total can only be right if it
+   * comes from the supplier's side.
    */
   public static void seed(JdbcTemplate jdbc, int records) {
     jdbc.update("INSERT INTO supplier (tin, name) VALUES (?, 'Alpha Traders')", TIN);
@@ -83,8 +84,8 @@ public final class MatchedMonth {
     jdbc.update(
         "INSERT INTO purchase (id, record_ref, claim_month, supplier_tin, invoice_number,"
             + " invoice_date, net, vat, import_id) SELECT 1000 + g, 'JR-' || g, DATE"
-            + " '2027-01-01', ?, 'J-' || g, DATE '2027-01-02', 100 + g + (g % 3) * 0.25,"
-            + " 17.50 + g + ((g % 3) - 1) * 0.37, 2 FROM generate_series(1, ?) g",
+            + " '2027-01-01', ?, 'J-' || g, DATE '2027-01-02', 100 + g + 0.25 + (g % 3) * 0.25,"
+            + " 17.50 + g + 0.40 + (g % 3) * 0.30, 2 FROM generate_series(1, ?) g",
         TIN, records);
     jdbc.update(
         "INSERT INTO match_result (purchase_id, result, reason, invoice_id, net_left, vat_left,"
