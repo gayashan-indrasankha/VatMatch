@@ -64,6 +64,22 @@ describe('Notes on the Record screen', () => {
     expect(bodies).toEqual([{ decision: 'OTHER', note: 'Waiting for the supplier to call back' }]);
   });
 
+  it('[R21] a comment of only spaces counts as empty, so Other is not sent, and another decision is sent without it', async () => {
+    const bodies = serve();
+    const user = userEvent.setup();
+    renderApp('/months/2026-10/records/2');
+    const form = await screen.findByRole('form', { name: 'Write a note' });
+    await user.click(within(form).getByRole('radio', { name: 'Other' }));
+    await user.type(within(form).getByLabelText(/Comment/), '    ');
+    await user.click(within(form).getByRole('button', { name: 'Save the note' }));
+    expect(await within(form).findByRole('alert')).toHaveTextContent('Write a comment, because you chose Other.');
+    expect(bodies).toEqual([]);
+    await user.click(within(form).getByRole('radio', { name: 'No action' }));
+    await user.click(within(form).getByRole('button', { name: 'Save the note' }));
+    expect(await screen.findByRole('status')).toHaveTextContent('The note was saved.');
+    expect(bodies).toEqual([{ decision: 'NO_ACTION' }]);
+  });
+
   it('[R21] an approver does not get the form, but reads the notes', async () => {
     server.use(http.get('/api/me', () => HttpResponse.json(kamala)), http.get('/api/records/2', () => HttpResponse.json(detail([written]))), ...signedInHandlers());
     renderApp('/months/2026-10/records/2');
