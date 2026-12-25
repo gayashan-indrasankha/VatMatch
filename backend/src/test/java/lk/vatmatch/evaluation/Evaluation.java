@@ -22,13 +22,13 @@ final class Evaluation {
 
   private Evaluation() {}
 
-  static List<Method> allFour() {
+  static List<MatchingMethod> allFour() {
     return List.of(
         Baselines.exact(), Baselines.normalized(), Baselines.broad(), new VatMatchMethod());
   }
 
   /** The Always true checks look at the last method, so VatMatch's rules must come last. */
-  static Result run(Plan plan, List<Method> methods) {
+  static Result run(Plan plan, List<MatchingMethod> methods) {
     // The months are made one at a time, so the work uses all processors but the answer does not
     // depend on which month ends first: counts are only added up afterwards, in the order of the
     // plan.
@@ -40,7 +40,7 @@ final class Evaluation {
     for (Profile profile : Profile.values()) {
       columns.put(profile, new LinkedHashMap<>());
     }
-    for (Method method : methods) {
+    for (MatchingMethod method : methods) {
       all.put(method.name(), new Counts());
       for (Profile profile : Profile.values()) {
         columns.get(profile).put(method.name(), new Counts());
@@ -49,30 +49,31 @@ final class Evaluation {
     Invariants invariants = new Invariants();
     for (int i = 0; i < results.size(); i++) {
       Plan.Month month = plan.months().get(i);
-      for (Method method : methods) {
+      for (MatchingMethod method : methods) {
         Counts counts = results.get(i).counts().get(method.name());
         all.get(method.name()).add(counts);
         columns.get(month.profile()).get(method.name()).add(counts);
       }
       invariants.add(results.get(i).invariants());
     }
-    return new Result(plan, methods.stream().map(Method::name).toList(), all, columns, invariants);
+    return new Result(
+        plan, methods.stream().map(MatchingMethod::name).toList(), all, columns, invariants);
   }
 
   private record MonthResult(Map<String, Counts> counts, Invariants invariants) {}
 
-  private static MonthResult runMonth(Plan.Month month, List<Method> methods) {
+  private static MonthResult runMonth(Plan.Month month, List<MatchingMethod> methods) {
     GeneratedMonth generated =
         MonthGenerator.generate(month.seed(), month.month(), month.records(), month.profile());
     MonthData data = MonthData.of(generated);
     Map<String, Counts> counts = new LinkedHashMap<>();
-    for (Method method : methods) {
+    for (MatchingMethod method : methods) {
       counts.put(method.name(), Judge.judge(data, method.run(data.records(), data.invoices())));
     }
     return new MonthResult(counts, Properties.check(month.seed(), data));
   }
 
-  static List<String> namesOf(List<Method> methods) {
-    return new ArrayList<>(methods.stream().map(Method::name).toList());
+  static List<String> namesOf(List<MatchingMethod> methods) {
+    return new ArrayList<>(methods.stream().map(MatchingMethod::name).toList());
   }
 }

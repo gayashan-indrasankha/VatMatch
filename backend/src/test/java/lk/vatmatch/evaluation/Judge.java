@@ -35,6 +35,9 @@ final class Judge {
         } else {
           c.wrong++;
           c.wrongByCase[kind.ordinal()]++;
+          if (verdict.reason() != null) {
+            c.wrongByReason[verdict.reason().ordinal()]++;
+          }
         }
       }
       if (answer.answer() == RightAnswer.MATCH) {

@@ -43,6 +43,11 @@ record Plan(String name, List<Month> months) {
         "full: 64 months of 5,000 records, seeds " + first + " to " + (first + 63), months);
   }
 
+  /** Only -Dfinal and -Dfinal=true ask for the final run. -Dfinal=false does not. */
+  static boolean asksForFinal(String property) {
+    return property != null && (property.isEmpty() || property.equals("true"));
+  }
+
   /** True when any month of the plan uses a final seed. */
   boolean usesFinalSeeds() {
     return months.stream()

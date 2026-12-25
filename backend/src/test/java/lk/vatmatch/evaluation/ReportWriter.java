@@ -9,6 +9,7 @@ import java.util.Locale;
 import java.util.Map;
 import lk.vatmatch.demo.generator.CaseKind;
 import lk.vatmatch.demo.generator.Profile;
+import lk.vatmatch.matching.Reason;
 import lk.vatmatch.matching.Result;
 
 /** Writes the numbers as a page for people and as JSON for programs. Only whole numbers go in. */
@@ -89,6 +90,13 @@ final class ReportWriter {
         .append(" | at most 0.100% | ")
         .append(limit <= 0.001 ? "yes" : "no")
         .append(" |\n");
+    md.append("| Second recall, not asked, with the hard case in the denominator | ")
+        .append(v.matchFound + v.hardMatchedRight)
+        .append(" of ")
+        .append(v.matchRecords + v.hardRecords)
+        .append(", ")
+        .append(percent2(v.recallWithHardCase()))
+        .append(" | none | not applicable |\n");
     md.append("| Q2 recall | ")
         .append(v.matchFound)
         .append(" of ")
@@ -168,6 +176,20 @@ final class ReportWriter {
           .append(" |\n");
     }
 
+    md.append("\n## Wrong matches of VatMatch's rules, for each reason\n\n");
+    md.append("| Reason | Wrong matches |\n|---|---|\n");
+    for (Reason reason : Reason.values()) {
+      if (reason.result() == Result.MATCHED) {
+        md.append("| ")
+            .append(reason)
+            .append(" | ")
+            .append(v.wrongByReason[reason.ordinal()])
+            .append(" |\n");
+      }
+    }
+    md.append(
+        "\nMISTYPED_NUMBER is round 3 of docs/design.md: a record with a number one slip away from a real invoice, with the same amounts. The design says that one slip is weak evidence. A record that the supplier did not report can be matched this way to another invoice, and this is the known weakness of the rules.\n");
+
     Invariants i = run.invariants();
     md.append("\n## Always true, for VatMatch's rules\n\n");
     md.append("| Check | Breaks found in ").append(i.months).append(" months |\n|---|---|\n");
@@ -190,6 +212,12 @@ final class ReportWriter {
     md.append(
         "- Recall counts only the records whose right answer is a match. The column about the hard case also counts the records where a person decides.\n");
     md.append(
+        "- Records entered twice are in neither recall. Their right answer is one match and one Possible duplicate, and the column Entered twice shows them.\n");
+    md.append(
+        "- In the second recall a correct suggestion does not count as found. Only an automatic match to the right invoice does. How often the right invoice was suggested is in the hard-case table.\n");
+    md.append(
+        "- The calendar month goes round the year over the 64 months, one month after the other, starting in January 2026.\n");
+    md.append(
         "- The 95% limit is the exact one-sided limit for the number of wrong matches that were seen.\n");
     md.append(
         "- These rates of mistakes are made up by a generator. They compare methods and do not predict any real company.\n");
@@ -198,8 +226,8 @@ final class ReportWriter {
 
   private static void table(StringBuilder md, List<String> methods, Map<String, Counts> counts) {
     md.append(
-        "| Method | Automatic | Correct | Wrong | Wrong rate | Highest real rate (95%) | Recall | Unclear | Amount differs | Possible duplicate | Nothing found |\n");
-    md.append("|---|---|---|---|---|---|---|---|---|---|---|\n");
+        "| Method | Automatic | Correct | Wrong | Wrong rate | Highest real rate (95%) | Recall | Recall that counts the hard case too | Unclear | Amount differs | Possible duplicate | Nothing found |\n");
+    md.append("|---|---|---|---|---|---|---|---|---|---|---|---|\n");
     for (String method : methods) {
       Counts c = counts.get(method);
       md.append("| ")
@@ -216,6 +244,8 @@ final class ReportWriter {
           .append(percent(Stats.upperLimit95(c.wrong, c.automatic)))
           .append(" | ")
           .append(percent2(c.recall()))
+          .append(" | ")
+          .append(percent2(c.recallWithHardCase()))
           .append(" | ")
           .append(c.count(Result.UNCLEAR))
           .append(" | ")
@@ -308,7 +338,15 @@ final class ReportWriter {
       for (Result r : Result.values()) {
         j.append(", ").append(quote(r.name())).append(": ").append(c.count(r));
       }
-      j.append(", \"byCase\": {");
+      j.append(", \"wrongByReason\": {");
+      Reason[] reasons = Reason.values();
+      for (int r = 0; r < reasons.length; r++) {
+        j.append(quote(reasons[r].name()))
+            .append(": ")
+            .append(c.wrongByReason[r])
+            .append(r < reasons.length - 1 ? ", " : "");
+      }
+      j.append("}, \"byCase\": {");
       CaseKind[] kinds = CaseKind.values();
       for (int k = 0; k < kinds.length; k++) {
         j.append(quote(kinds[k].name())).append(": {");

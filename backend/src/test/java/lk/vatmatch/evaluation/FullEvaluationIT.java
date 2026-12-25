@@ -18,7 +18,7 @@ class FullEvaluationIT {
 
   @Test
   void runsTheFullEvaluation() throws Exception {
-    boolean finalRun = System.getProperty("final") != null;
+    boolean finalRun = Plan.asksForFinal(System.getProperty("final"));
     Plan plan = Plan.chosen(finalRun, System.getProperty("seeds"));
     var origin = Where.now();
     long started = System.nanoTime();

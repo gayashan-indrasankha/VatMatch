@@ -9,7 +9,7 @@ import lk.vatmatch.matching.Matcher;
 import lk.vatmatch.matching.PurchaseLine;
 
 /** The rules of docs/design.md, as the application runs them. */
-final class VatMatchMethod implements Method {
+final class VatMatchMethod implements MatchingMethod {
 
   @Override
   public String name() {
@@ -22,7 +22,8 @@ final class VatMatchMethod implements Method {
     for (MatchOutcome o : Matcher.match(records, invoices).outcomes()) {
       verdicts.put(
           o.purchaseId(),
-          new Verdict(o.result(), o.invoiceId() == null ? -1 : o.invoiceId(), o.couldBeIds()));
+          new Verdict(
+              o.result(), o.reason(), o.invoiceId() == null ? -1 : o.invoiceId(), o.couldBeIds()));
     }
     return verdicts;
   }

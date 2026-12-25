@@ -6,7 +6,7 @@ import lk.vatmatch.matching.InvoiceLine;
 import lk.vatmatch.matching.PurchaseLine;
 
 /** One way to match records with invoices. All methods get the same two lists. */
-interface Method {
+interface MatchingMethod {
 
   String name();
 

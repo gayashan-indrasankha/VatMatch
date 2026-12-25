@@ -52,7 +52,7 @@ class BaselinesTest {
   @Test
   void exactNeedsTheSameTextAndTheSameAmounts() {
     var invoices = List.of(invoice(1, A, "26OCT_COL_00125", "1000.00", "180.00"));
-    Method exact = Baselines.exact();
+    MatchingMethod exact = Baselines.exact();
 
     assertThat(
             matchedInvoice(
@@ -97,7 +97,7 @@ class BaselinesTest {
   @Test
   void normalizedTidiesTheNumberAndAllowsOneRupeeOnBothAmounts() {
     var invoices = List.of(invoice(1, A, "26OCT_COL_00125", "1000.00", "180.00"));
-    Method normalized = Baselines.normalized();
+    MatchingMethod normalized = Baselines.normalized();
 
     assertThat(
             matchedInvoice(
@@ -198,6 +198,36 @@ class BaselinesTest {
     assertThat(matchedInvoice(verdicts, 1)).isEqualTo(-1);
   }
 
+  // --- Credit notes
+
+  @Test
+  void everyMethodComparesWithTheAmountsLeftAfterCreditNotes() {
+    var invoice =
+        new InvoiceLine(
+            1,
+            A,
+            "ABC123",
+            new BigDecimal("1000.00"),
+            new BigDecimal("180.00"),
+            new BigDecimal("600.00"),
+            new BigDecimal("108.00"),
+            false);
+    var forgotTheCreditNote = List.of(record(1, A, "ABC123", "2026-10-05", "1000.00", "180.00"));
+    var deductedIt = List.of(record(2, A, "ABC123", "2026-10-05", "600.00", "108.00"));
+
+    for (MatchingMethod method : List.of(Baselines.exact(), Baselines.normalized())) {
+      assertThat(matchedInvoice(method.run(forgotTheCreditNote, List.of(invoice)), 1))
+          .as(method.name())
+          .isEqualTo(-1);
+      assertThat(matchedInvoice(method.run(deductedIt, List.of(invoice)), 2))
+          .as(method.name())
+          .isEqualTo(1);
+    }
+    // The broad method scores the net amount. With the net left it is a perfect score.
+    assertThat(Baselines.broadScore(deductedIt.get(0), invoice)).isEqualTo(1.0);
+    assertThat(Baselines.broadScore(forgotTheCreditNote.get(0), invoice)).isLessThan(1.0);
+  }
+
   // --- All of them -----------------------------------------------------------------------------
 
   @Test
@@ -209,7 +239,8 @@ class BaselinesTest {
             record(2, A, "ABC123", "2026-10-05", "1000.00", "180.00"),
             record(1, A, "ABC123", "2026-10-05", "1000.00", "180.00"));
 
-    for (Method method : List.of(Baselines.exact(), Baselines.normalized(), Baselines.broad())) {
+    for (MatchingMethod method :
+        List.of(Baselines.exact(), Baselines.normalized(), Baselines.broad())) {
       Map<Long, Verdict> verdicts = method.run(records, invoices);
       // PV-1 and PV-2 have the same date, so the reference decides
       assertThat(matchedInvoice(verdicts, 1)).as(method.name()).isEqualTo(1);
@@ -229,7 +260,8 @@ class BaselinesTest {
             record(1, A, "ABC123", "2026-10-05", "1000.00", "180.00"),
             record(2, A, "ABC124", "2026-10-05", "1000.00", "180.00"));
 
-    for (Method method : List.of(Baselines.exact(), Baselines.normalized(), Baselines.broad())) {
+    for (MatchingMethod method :
+        List.of(Baselines.exact(), Baselines.normalized(), Baselines.broad())) {
       assertThat(method.run(records, invoices))
           .as(method.name())
           .isEqualTo(

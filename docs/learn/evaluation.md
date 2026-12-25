@@ -49,4 +49,4 @@ The other mistake is a limit that nothing can reach. The small evaluation is che
 
 ## Try it yourself
 
-In `backend/src/main/java/lk/vatmatch/matching/Amounts.java` change the tolerance `new BigDecimal("1.00")` to `"5000.00"`. Run `./mvnw test -Dtest=EvaluationTest`. `keepsVatMatchWithinTheLimitsOfTheSmallEvaluation` should fail with about 230 wrong matches in 1,000. Undo it with `git restore backend/src/main/java/lk/vatmatch/matching/Amounts.java`.
+In `backend/src/main/java/lk/vatmatch/matching/Amounts.java` change the tolerance `new BigDecimal("1.00")` to `"5000.00"`. Run `./mvnw test -Dtest=EvaluationTest`. `keepsVatMatchWithinTheLimitsOfTheSmallEvaluation` should fail with 230 wrong of 6,948 automatic matches, about 33 in 1,000. Undo it with `git restore backend/src/main/java/lk/vatmatch/matching/Amounts.java`.

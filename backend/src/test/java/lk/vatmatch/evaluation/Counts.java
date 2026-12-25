@@ -1,6 +1,7 @@
 package lk.vatmatch.evaluation;
 
 import lk.vatmatch.demo.generator.CaseKind;
+import lk.vatmatch.matching.Reason;
 import lk.vatmatch.matching.Result;
 
 /** Everything that is counted for one method over some months. Only whole numbers. */
@@ -32,6 +33,10 @@ final class Counts {
 
   final long[] results = new long[Result.values().length];
   final long[][] byCase = new long[CaseKind.values().length][Result.values().length];
+
+  /** Wrong matches by the reason of VatMatch's rules. Zero for the simple methods. */
+  final long[] wrongByReason = new long[Reason.values().length];
+
   final long[] wrongByCase = new long[CaseKind.values().length];
 
   void add(Counts o) {
@@ -51,6 +56,9 @@ final class Counts {
     pairsOneMatchedOneDuplicate += o.pairsOneMatchedOneDuplicate;
     for (int r = 0; r < results.length; r++) {
       results[r] += o.results[r];
+    }
+    for (int r = 0; r < wrongByReason.length; r++) {
+      wrongByReason[r] += o.wrongByReason[r];
     }
     for (int k = 0; k < byCase.length; k++) {
       wrongByCase[k] += o.wrongByCase[k];

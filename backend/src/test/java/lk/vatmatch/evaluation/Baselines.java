@@ -25,7 +25,7 @@ final class Baselines {
 
   private Baselines() {}
 
-  static Method exact() {
+  static MatchingMethod exact() {
     return new Greedy("Exact") {
       @Override
       Double score(PurchaseLine r, InvoiceLine i) {
@@ -39,7 +39,7 @@ final class Baselines {
     };
   }
 
-  static Method normalized() {
+  static MatchingMethod normalized() {
     return new Greedy("Normalized") {
       @Override
       Double score(PurchaseLine r, InvoiceLine i) {
@@ -61,7 +61,7 @@ final class Baselines {
     };
   }
 
-  static Method broad() {
+  static MatchingMethod broad() {
     return new Greedy("Broad heuristic") {
       @Override
       Double score(PurchaseLine r, InvoiceLine i) {
@@ -89,7 +89,7 @@ final class Baselines {
   }
 
   /** Finds every pair that fits, then gives the best pairs their invoice first. */
-  private abstract static class Greedy implements Method {
+  private abstract static class Greedy implements MatchingMethod {
 
     private final String name;
 

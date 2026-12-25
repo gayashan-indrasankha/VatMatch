@@ -18,6 +18,7 @@ import lk.vatmatch.matching.PurchaseLine;
 import lk.vatmatch.matching.Result;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 /**
  * The small evaluation of every build, from "Matching evaluation" in docs/quality.md. It fails
@@ -74,10 +75,10 @@ class EvaluationTest {
   void giveAllFourMethodsExactlyTheSameData() {
     List<List<PurchaseLine>> recordsSeen = new ArrayList<>();
     List<List<InvoiceLine>> invoicesSeen = new ArrayList<>();
-    List<Method> spies = new ArrayList<>();
-    for (Method method : Evaluation.allFour()) {
+    List<MatchingMethod> spies = new ArrayList<>();
+    for (MatchingMethod method : Evaluation.allFour()) {
       spies.add(
-          new Method() {
+          new MatchingMethod() {
             @Override
             public String name() {
               return method.name();
@@ -259,5 +260,64 @@ class EvaluationTest {
     assertThat(ReportWriter.json(run, origin)).contains("\"commit\": \"abc\"");
     assertThat(run.all().get("Exact").count(Result.MATCHED))
         .isEqualTo(run.all().get("Exact").automatic);
+  }
+
+  @Test
+  @Tag("Q2")
+  void printsTheSecondRecallNextToTheFirstAndInTheHardCaseSection() {
+    Evaluation.Result run =
+        Evaluation.run(new Plan("one month", List.of(ONE)), Evaluation.allFour());
+
+    String md = ReportWriter.markdown(run, new ReportWriter.Origin("abc", "21", "pc"), false);
+
+    assertThat(md).contains("| Recall | Recall that counts the hard case too |");
+    assertThat(md).contains("Second recall, not asked");
+    assertThat(md).contains("## The hard case");
+    assertThat(md).contains("Records entered twice are in neither recall");
+    assertThat(md).contains("a correct suggestion does not count as found");
+    assertThat(md).contains("calendar month goes round the year");
+  }
+
+  @Test
+  @Tag("Q1")
+  void countsWrongMatchesForEachReasonOfTheRules() {
+    MonthData data =
+        MonthData.of(MonthGenerator.generate(3, YearMonth.of(2026, 9), 600, Profile.MESSY));
+    Map<Long, Verdict> verdicts = new HashMap<>();
+    for (PurchaseLine r : data.records()) {
+      verdicts.put(
+          r.id(),
+          new Verdict(Result.MATCHED, lk.vatmatch.matching.Reason.MISTYPED_NUMBER, 1, List.of()));
+    }
+
+    Counts counts = Judge.judge(data, verdicts);
+
+    assertThat(counts.wrong).isPositive();
+    assertThat(counts.wrongByReason[lk.vatmatch.matching.Reason.MISTYPED_NUMBER.ordinal()])
+        .isEqualTo(counts.wrong);
+    assertThat(counts.wrongByReason[lk.vatmatch.matching.Reason.SAME_NUMBER.ordinal()]).isZero();
+    String md =
+        ReportWriter.markdown(
+            Evaluation.run(new Plan("one month", List.of(ONE)), Evaluation.allFour()),
+            new ReportWriter.Origin("abc", "21", "pc"),
+            false);
+    assertThat(md).contains("for each reason").contains("| MISTYPED_NUMBER |");
+  }
+
+  @Test
+  @Tag("Q6")
+  void onlyFinalAndFinalTrueAskForTheFinalRun() {
+    assertThat(Plan.asksForFinal(null)).isFalse();
+    assertThat(Plan.asksForFinal("false")).isFalse();
+    assertThat(Plan.asksForFinal("")).isTrue();
+    assertThat(Plan.asksForFinal("true")).isTrue();
+  }
+
+  @Test
+  @Tag("Q6")
+  void writesUnknownAsTheCommitOutsideAGitRepository(@TempDir java.nio.file.Path folder) {
+    var origin = Where.now(folder.toFile());
+
+    assertThat(origin.commit()).isEqualTo("unknown");
   }
 }
