@@ -9,8 +9,9 @@
     "api": "npm ci --prefix tools/api --no-audit --no-fund && node tools/api/node_modules/openapi-typescript/bin/cli.js ../docs/api.yaml -o src/api/schema.d.ts",
     "api:check": "npm ci --prefix tools/api --no-audit --no-fund && node tools/api/node_modules/openapi-typescript/bin/cli.js ../docs/api.yaml -o src/api/schema.d.ts --check",
     "lint": "oxlint",
-    "types": "tsc --noEmit",
-    "test": "vitest run",
+    "types": "tsc --noEmit && tsc --noEmit -p e2e",
+    "test": "vitest run --exclude \"e2e/**\"",
+    "e2e": "playwright test",
     "check": "npm run lint && npm run types && npm run api:check && npm run test && npm run build"
   },
   "dependencies": {
@@ -20,6 +21,8 @@
     "react-router": "^8.5.5"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@playwright/test": "^1.66.1",
     "@tailwindcss/vite": "^4.3.5",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/jest-dom": "^8.0.0",
