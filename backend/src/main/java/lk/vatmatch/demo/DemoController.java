@@ -1,5 +1,8 @@
 package lk.vatmatch.demo;
 
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import java.util.List;
 import lk.vatmatch.common.Problems;
 import org.springframework.http.ContentDisposition;
@@ -32,6 +35,15 @@ class DemoController {
     return samples.list();
   }
 
+  // No produces here: it would turn an Accept header such as application/json into a 406, and
+  // docs/api.yaml names only 200, 401 and 404. The annotation only describes the file.
+  @ApiResponse(
+      responseCode = "200",
+      description = "The file",
+      content =
+          @Content(
+              mediaType = MediaType.APPLICATION_OCTET_STREAM_VALUE,
+              schema = @Schema(type = "string", format = "binary")))
   @GetMapping(path = "/api/demo/samples/{name}")
   ResponseEntity<byte[]> download(@PathVariable String name) {
     byte[] bytes =

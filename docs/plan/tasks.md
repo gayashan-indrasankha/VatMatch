@@ -37,8 +37,10 @@ Sizes are estimates of the agents' time from start to merge, with checks, review
 | [VM-24](#vm-24-show-suppliers-notes-and-late-changes) | Show suppliers, notes and late changes | frontend-engineer | M | 4 | VM-23 | R12, R16, R19, R21 |
 | [VM-25](#vm-25-compare-four-matching-methods) | Compare four matching methods | qa-engineer | L | 4 | VM-07, VM-18 | Q1, Q2, Q6 |
 | [VM-26](#vm-26-add-the-public-demo) | Add the public demo | backend-engineer | M | 5 | VM-13, VM-18, VM-20 | R19, T21 |
-| [VM-27](#vm-27-attack-the-running-application) | Attack the running application | qa-engineer | L | 5 | VM-21, VM-26 | R17, Q7, T12, T13, T14, T18, T19, T22 |
+| [VM-42](#vm-42-describe-the-sample-download-as-a-file) | Describe the sample download as a file | backend-engineer | S | 5 | VM-26 | R19, Q4 |
+| [VM-27](#vm-27-attack-the-running-application) | Attack the running application | qa-engineer | L | 5 | VM-21, VM-26, VM-42 | R17, Q7, T12, T13, T14, T18, T19, T22 |
 | [VM-28](#vm-28-test-the-application-in-a-browser) | Test the application in a browser | qa-engineer | L | 5 | VM-19, VM-21, VM-24, VM-26 | R10, R11, R19, R20, Q5, T11 |
+| [VM-44](#vm-44-ignore-the-made-up-key-in-the-first-browser-tests) | Ignore the made-up key in the first browser tests | lead | S | 5 | VM-01 | - |
 | [VM-29](#vm-29-set-up-staging-on-azure) | Set up staging on Azure | platform-engineer | M | 5 | VM-19 | - |
 | [VM-30](#vm-30-measure-the-speed) | Measure the speed | qa-engineer | S | 5 | VM-20, VM-25 | Q3 |
 | [VM-31](#vm-31-review-the-whole-code-base) | Review the whole code base | reviewer | L | 6 | VM-22, VM-25, VM-27, VM-28, VM-30 | - |
@@ -49,6 +51,7 @@ Sizes are estimates of the agents' time from start to merge, with checks, review
 | [VM-36](#vm-36-write-the-video-script) | Write the video script | lead | S | 7 | VM-34 | - |
 | [VM-37](#vm-37-release-version-100) | Release version 1.0.0 | lead | S | 7 | VM-35, VM-36 | - |
 | [VM-41](#vm-41-use-the-azure-regions-the-subscription-allows) | Use the Azure regions the subscription allows | lead | S | 4 | VM-01 | - |
+| [VM-43](#vm-43-give-the-focus-to-the-dialog-after-an-approval) | Give the focus to the dialog after an approval | frontend-engineer | S | 5 | VM-23 | Q5 |
 | [VM-38](#vm-38-simulate-a-tax-portal) | Simulate a tax portal (optional) | backend-engineer | L | 8 | VM-37 | - |
 
 ## VM-01 Add the development plan
@@ -445,6 +448,18 @@ A sample month, sample files to download, limits, and the reset.
   - The files to download are the same bytes as in docs/samples. After a reset, uploading them removes nothing and gives the twelve results in the design
   - The import itself refuses an upload that would go above the limits, with a plain sentence. Without demo mode there are no limits
 
+## VM-42 Describe the sample download as a file
+
+The server describes GET /api/demo/samples/{name} with the content type that docs/api.yaml names.
+
+- **Who and where:** backend-engineer, on `fix/VM-42-describe-the-sample-download-as-a-file`, in `backend/src/main/java/lk/vatmatch/demo/DemoController.java`, `backend/src/test/java/lk/vatmatch/demo/DemoIT.java`
+- **Read first:** [api.yaml](../api.yaml)
+- **Tests that must exist and pass:** `DemoIT`
+- **Checked with:** `mvnw -B -ntp verify`
+- **Accepted when:**
+  - The OpenAPI document of the server gives application/octet-stream for the 200 answer of GET /api/demo/samples/{name}, as docs/api.yaml does
+  - A test fails without the fix
+
 ## VM-27 Attack the running application
 
 Security tests against the whole application.
@@ -473,6 +488,17 @@ Browser tests that follow the user stories from sign-in to approval, also in CI.
   - Every screen passes the accessibility check and can be used with the keyboard alone
   - A script hidden in a supplier name, a file name or a note is shown as text
   - CI has a job called Browser that runs them against the image, and it has been seen failing
+
+## VM-44 Ignore the made-up key in the first browser tests
+
+The Secrets check passes again, because the fixed idempotency key in commit 41772e9 of the browser tests is known to be made up.
+
+- **Who and where:** lead, on `fix/VM-44-ignore-the-made-up-key-in-the-first-browser-tests`, in `.gitleaksignore`
+- **Read first:** [delivery.md, checks on every pull request](../delivery.md#checks-on-every-pull-request)
+- **Checked with:** `node scripts/check-docs.mjs`
+- **Accepted when:**
+  - Only the fingerprint of that one finding is added, with a comment that says why
+  - The Secrets check of this pull request passes
 
 ## VM-29 Set up staging on Azure
 
@@ -600,6 +626,18 @@ The region row of the delivery plan names southeastasia with Neon in aws-ap-sout
 - **Accepted when:**
   - Frankfurt is gone, and the allowed regions are written as Gayashan read them in the portal on 25 December 2026
   - Nothing is created in Azure or Neon
+
+## VM-43 Give the focus to the dialog after an approval
+
+After an approval, the dialog that says the records are approved has the focus, so Escape closes it.
+
+- **Who and where:** frontend-engineer, on `fix/VM-43-give-the-focus-to-the-dialog-after-an-approval`, in `frontend/src/features/records/ApproveDialog.tsx`, `frontend/src/features/records/ApproveDialog.test.tsx`, `frontend/src/ui/Modal.tsx`
+- **Read first:** [quality.md, kinds of tests](../quality.md#kinds-of-tests)
+- **Tests that must exist and pass:** `ApproveDialog.test.tsx`
+- **Checked with:** `npm ci --no-audit --no-fund && npm run check`
+- **Accepted when:**
+  - After the confirm button is pressed with the keyboard, the focus is inside the dialog that says the records are approved, and Escape closes it and gives the focus back
+  - A test fails without the fix
 
 ## VM-38 Simulate a tax portal
 
