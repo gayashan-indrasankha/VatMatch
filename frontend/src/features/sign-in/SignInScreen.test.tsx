@@ -81,13 +81,13 @@ describe('SignInScreen', () => {
 
   it('offers a retry when the demo accounts cannot be loaded', async () => {
     signedOut(true);
-    let calls = 0;
-    server.use(http.get('/api/info', () => (calls++ === 0 ? unexpected() : HttpResponse.json(info(true)))));
+    let failing = true;
+    server.use(http.get('/api/info', () => (failing ? unexpected() : HttpResponse.json(info(true)))));
     renderApp('/sign-in');
     expect(await screen.findByRole('alert')).toHaveTextContent('The demo accounts could not be loaded');
+    failing = false;
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
-    // The retry renders after the answer, so the screen is read only when the new state is there.
-    expect(await screen.findByRole('button', { name: /^Sign in as Approver/ }, { timeout: 3000 })).toBeVisible();
+    expect(await screen.findByRole('button', { name: /^Sign in as Approver/ })).toBeVisible();
     await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
   });
 });
