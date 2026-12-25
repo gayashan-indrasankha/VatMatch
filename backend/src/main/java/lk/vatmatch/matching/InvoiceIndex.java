@@ -32,6 +32,7 @@ final class InvoiceIndex {
   private final Map<String, List<Known>> byWholeNumber = new HashMap<>();
   private final Map<Key, List<Known>> byOneDeletion = new HashMap<>();
   private final Map<Key, List<Known>> agreeingCache = new HashMap<>();
+  private final Map<Key, List<Known>> numberFitsCache = new HashMap<>();
 
   InvoiceIndex(List<InvoiceLine> invoices) {
     List<InvoiceLine> sorted = new ArrayList<>(invoices);
@@ -57,7 +58,7 @@ final class InvoiceIndex {
     map.computeIfAbsent(key, k -> new ArrayList<>()).add(known);
   }
 
-  private static String wholeNumber(InvoiceNumber number) {
+  static String wholeNumber(InvoiceNumber number) {
     return String.join("|", number.groups());
   }
 
@@ -105,14 +106,33 @@ final class InvoiceIndex {
     if (last == null) {
       return List.of();
     }
-    List<Known> fits = new ArrayList<>();
-    for (Known known : withLastGroup(supplierTin, last)) {
-      InvoiceNumber.Kind kind = number.kindAgainst(known.number());
-      if (kind == InvoiceNumber.Kind.SAME || kind == InvoiceNumber.Kind.SHORT_FORM) {
-        fits.add(known);
-      }
+    // Records with the same tidied number share one list, which is never changed afterwards.
+    return numberFitsCache.computeIfAbsent(
+        new Key(supplierTin, wholeNumber(number)),
+        k -> {
+          List<Known> fits = new ArrayList<>();
+          for (Known known : withLastGroup(supplierTin, last)) {
+            InvoiceNumber.Kind kind = number.kindAgainst(known.number());
+            if (kind == InvoiceNumber.Kind.SAME || kind == InvoiceNumber.Kind.SHORT_FORM) {
+              fits.add(known);
+            }
+          }
+          return fits;
+        });
+  }
+
+  /**
+   * The most invoices of one supplier that {@link #agreeing} could return: the size of the three
+   * VAT buckets it reads. It costs three lookups, so a caller can ask it before building a list.
+   */
+  int agreeingAtMost(String supplierTin, BigDecimal vat) {
+    BigInteger rupees = rupees(vat);
+    int count = 0;
+    for (int step = -1; step <= 1; step++) {
+      Key key = new Key(supplierTin, rupees.add(BigInteger.valueOf(step)).toString());
+      count += byVatRupee.getOrDefault(key, List.of()).size();
     }
-    return fits;
+    return count;
   }
 
   /**

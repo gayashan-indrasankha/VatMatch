@@ -126,7 +126,8 @@ class MatcherSpeedTest {
         assertTimeoutPreemptively(Duration.ofSeconds(5), () -> Matcher.match(records, invoices));
 
     // Check 4 of "Check what is left": the number fits several unused invoices.
-    assertThat(m.outcomes()).allMatch(o -> o.reason() == Reason.SEVERAL_INVOICES_FIT);
+    assertThat(m.outcomes())
+        .allMatch(o -> o.reason() == Reason.SEVERAL_INVOICES_FIT && o.couldBe() == COUNT);
   }
 
   @Test
@@ -144,5 +145,47 @@ class MatcherSpeedTest {
           assertThat(o.reason()).isEqualTo(Reason.SAME_NUMBER);
           assertThat(o.invoiceId()).isEqualTo(3000L);
         });
+  }
+
+  @Test
+  void namesSeveralInvoicesThatFitInPlainCharacterOrderOfTheirNumbers() {
+    // All five tidy to INV|1. Three have the amounts. The order of the ids is not the order of the
+    // numbers: " " comes before "-", and "-" before "/".
+    List<InvoiceLine> invoices =
+        List.of(
+            invoice(10, A, "INV/001", "1500.00", "270.00"),
+            invoice(20, A, "INV-1", "1500.00", "270.00"),
+            invoice(30, A, "INV 01", "1500.00", "270.00"),
+            invoice(40, A, "inv-0001", "1000.00", "180.00"),
+            invoice(50, A, "inv/1", "1000.00", "180.00"));
+    PurchaseLine only = record("PV-1", A, "INV-1", "1500.00", "270.00");
+
+    Matching m = Matcher.match(List.of(only), invoices);
+
+    assertThat(m.outcomes())
+        .singleElement()
+        .satisfies(o -> {
+          assertThat(o.reason()).isEqualTo(Reason.SEVERAL_INVOICES_FIT);
+          assertThat(o.couldBeIds()).containsExactly(30L, 20L, 10L);
+        });
+  }
+
+  @Test
+  void matchesTwentyThousandRecordsWhoseAmountsAllDifferAndWhoseNumbersAreAllDifferent() {
+    // One VAT bucket holds every invoice, but each last group holds one. Building the list of
+    // invoices that agree in amount for every record would cost 20,000 times 20,000.
+    int count = 20000;
+    List<InvoiceLine> invoices = new ArrayList<>();
+    List<PurchaseLine> records = new ArrayList<>();
+    for (int i = 1; i <= count; i++) {
+      String net = (1000 + 3 * i) + ".00";
+      invoices.add(invoice(i, A, "INV-" + i, net, "180.00"));
+      records.add(record("PV-" + i, A, "INV-" + i, net, "180.00"));
+    }
+
+    Matching m =
+        assertTimeoutPreemptively(Duration.ofSeconds(2), () -> Matcher.match(records, invoices));
+
+    assertThat(m.outcomes()).allMatch(o -> o.reason() == Reason.SAME_NUMBER);
   }
 }
