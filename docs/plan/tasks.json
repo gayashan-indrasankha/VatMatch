@@ -422,7 +422,7 @@
     {
       "id": "VM-27", "title": "Attack the running application", "kind": "test", "epic": "Proof", "day": 5,
       "agent": "qa-engineer", "size": "L", "after": ["VM-21", "VM-26"], "covers": ["R17", "Q7", "T12", "T13", "T14", "T18", "T19", "T22"],
-      "files": ["backend/src/test/java/lk/vatmatch/security/**"],
+      "files": ["backend/src/test/java/lk/vatmatch/security/**", "backend/src/test/java/lk/vatmatch/DatabaseTestBase.java", "backend/src/test/java/lk/vatmatch/DatabaseRulesIT.java", "backend/src/test/java/lk/vatmatch/DatabaseSetupIT.java"],
       "read": ["docs/security.md#threats", "docs/security.md#who-may-do-what"],
       "deliver": "Security tests against the whole application",
       "accept": [
