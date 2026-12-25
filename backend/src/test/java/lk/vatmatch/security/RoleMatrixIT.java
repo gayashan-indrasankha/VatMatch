@@ -155,34 +155,120 @@ class RoleMatrixIT extends DatabaseTestBase {
     return text.substring(start, end < 0 ? text.length() : end);
   }
 
-  /** Rows of TABLE under /api whose endpoint the text does not name. */
-  private static List<String> rowsMissingFrom(String document) {
-    List<String> missing = new ArrayList<>();
-    for (Row row : TABLE) {
-      if (!row.path().startsWith("/api/")
-          || row.path().contains("anything-else")
-          || row.path().equals("/api/info")
-          || row.path().equals("/api/login")
-          || (row.nobody() == 401 && row.preparer() == 403 && row.approver() == 403)) {
+  /** One line of the document's table: the endpoints it names and the three answers. */
+  private record DocRow(String endpoints, int nobody, int preparer, int approver) {}
+
+  private static final String CATCH_ALL = "Anything else below";
+
+  /** The lines of the table in the text. "Yes, or 404 ..." counts as Yes. */
+  private static List<DocRow> parse(String document) {
+    List<DocRow> rows = new ArrayList<>();
+    for (String line : document.split("\\R")) {
+      if (!line.startsWith("| ")) {
         continue;
       }
-      String path =
-          row.path()
-              .replace("/2026-10", "/{month}")
-              .replace("/samples/some-file", "/samples/{name}")
-              .replaceAll("/\\d+(?=/|$)", "/{id}");
-      String named = "`" + row.method() + " " + path + "`";
-      String below = path.replaceFirst("^/api/months/\\{month}/", "");
-      boolean found =
-          document.contains(named)
-              // The document writes the paths below a month once: GET overview, suppliers, ...
-              || (path.startsWith("/api/months/{month}/")
-                  && row.method() == HttpMethod.GET
-                  && document.contains("below `/api/months/{month}`")
-                  && (document.contains("`" + below + "`")
-                      || document.contains("`GET " + below + "`")));
-      if (!found) {
-        missing.add(row.method() + " " + path);
+      String[] cells = line.substring(1, line.length() - 1).split("\\|");
+      if (cells.length != 4 || cells[0].trim().equals("Endpoint") || cells[0].startsWith("---")) {
+        continue;
+      }
+      rows.add(new DocRow(cells[0].trim(), answer(cells[1]), answer(cells[2]), answer(cells[3])));
+    }
+    return rows;
+  }
+
+  private static int answer(String cell) {
+    String text = cell.trim();
+    if (text.startsWith("Yes")) {
+      return YES;
+    }
+    return Integer.parseInt(text);
+  }
+
+  /** Whether the endpoints cell of the document names this row, not counting the catch-all. */
+  private static boolean isNamed(String cell, Row row) {
+    String path =
+        row.path()
+            .replace("/2026-10", "/{month}")
+            .replace("/samples/some-file", "/samples/{name}")
+            .replaceAll("/\\d+(?=/|$)", "/{id}");
+    if (!path.startsWith("/api/")) {
+      // The screens, the actuator's health and the library pages are named by a pattern.
+      String key =
+          path.startsWith("/actuator/health")
+              ? "`/actuator/health/**`"
+              : path.equals("/v3/api-docs.yaml")
+                  ? "`/v3/api-docs.yaml`"
+                  : path.startsWith("/v3/api-docs")
+                      ? "`/v3/api-docs/**`"
+                      : path.equals("/swagger-ui.html")
+                          ? "`/swagger-ui.html`"
+                          : path.startsWith("/swagger-ui/")
+                              ? "`/swagger-ui/**`"
+                              : path.equals("/sign-in") || path.startsWith("/months/")
+                                  ? "the screens"
+                                  : null;
+      return key != null && cell.contains(key);
+    }
+    String below = path.replaceFirst("^/api/months/\\{month}/", "");
+    return cell.contains("`" + row.method() + " " + path + "`")
+        // The document writes the paths below a month once: GET overview, suppliers, ...
+        || (path.startsWith("/api/months/{month}/")
+            && row.method() == HttpMethod.GET
+            && cell.contains("below `/api/months/{month}`")
+            && (cell.contains("`" + below + "`") || cell.contains("`GET " + below + "`")));
+  }
+
+  /** The line of the document that rules a row of TABLE, or the catch-all line, or null. */
+  private static DocRow ruling(List<DocRow> doc, Row row) {
+    for (DocRow candidate : doc) {
+      if (!candidate.endpoints().startsWith(CATCH_ALL) && isNamed(candidate.endpoints(), row)) {
+        return candidate;
+      }
+    }
+    boolean closed = row.path().startsWith("/api/") || row.path().startsWith("/actuator");
+    return closed
+        ? doc.stream().filter(d -> d.endpoints().startsWith(CATCH_ALL)).findFirst().orElse(null)
+        : null;
+  }
+
+  /** Rows of TABLE that the text does not rule, or rules with other answers than the table has. */
+  private static List<String> differencesFrom(String document, List<Row> rows) {
+    List<DocRow> doc = parse(document);
+    List<String> differences = new ArrayList<>();
+    for (Row row : rows) {
+      DocRow ruling = ruling(doc, row);
+      String what = row.method() + " " + row.path();
+      if (ruling == null) {
+        differences.add(what + " has no line in the document");
+      } else if (ruling.nobody() != row.nobody()
+          || ruling.preparer() != row.preparer()
+          || ruling.approver() != row.approver()) {
+        differences.add(
+            what
+                + " is "
+                + List.of(row.nobody(), row.preparer(), row.approver())
+                + " in this test and "
+                + List.of(ruling.nobody(), ruling.preparer(), ruling.approver())
+                + " in the document");
+      }
+    }
+    return differences;
+  }
+
+  /**
+   * Rows of TABLE under /api that the text names only through the catch-all line, or not at all.
+   */
+  private static List<String> rowsMissingFrom(String document, List<Row> rows) {
+    List<DocRow> doc = parse(document);
+    List<String> missing = new ArrayList<>();
+    for (Row row : rows) {
+      boolean catchAll = row.nobody() == 401 && row.preparer() == 403 && row.approver() == 403;
+      if (catchAll || row.path().equals("/api/login")) {
+        continue;
+      }
+      if (doc.stream()
+          .noneMatch(d -> !d.endpoints().startsWith(CATCH_ALL) && isNamed(d.endpoints(), row))) {
+        missing.add(row.method() + " " + row.path());
       }
     }
     return missing;
@@ -191,19 +277,88 @@ class RoleMatrixIT extends DatabaseTestBase {
   @Test
   @Tag("T13")
   void everyRowOfTheTableIsNamedInTheDocument() throws IOException {
-    assertThat(rowsMissingFrom(documentTable()))
+    assertThat(rowsMissingFrom(documentTable(), TABLE))
         .as("rows of TABLE that docs/security.md does not name")
         .isEmpty();
   }
 
   @Test
-  @Tag("T13")
-  void theCheckAgainstTheDocumentFindsARowThatTheDocumentLacks() throws IOException {
-    String without =
-        documentTable().replace("`POST /api/approvals`", "").replace("`suppliers`, ", "");
+  @Tag("R17")
+  void everyAnswerOfTheTableIsTheAnswerOfTheDocument() throws IOException {
+    assertThat(differencesFrom(documentTable(), TABLE))
+        .as("answers of TABLE that differ from docs/security.md")
+        .isEmpty();
+  }
 
-    assertThat(rowsMissingFrom(without))
-        .containsExactlyInAnyOrder("POST /api/approvals", "GET /api/months/{month}/suppliers");
+  /** A small table in the shape of the document, so that the checks run on their own copy. */
+  private static final String SAMPLE =
+      """
+      ## Who may do what
+
+      | Endpoint | Nobody signed in | Preparer | Approver |
+      |---|---|---|---|
+      | `GET /api/info`, the screens | Yes | Yes | Yes |
+      | `GET /api/months`, and below `/api/months/{month}`: `GET overview`, `suppliers` | 401 | Yes | Yes |
+      | `POST /api/approvals` | 401 | 403 | Yes |
+      | `GET /api/demo/samples` | 401 | Yes, or 404 without demo mode | Yes, or 404 without demo mode |
+      | Anything else below `/api` or `/actuator` | 401 | 403 | 403 |
+      """;
+
+  private static final List<Row> SAMPLE_ROWS =
+      List.of(
+          new Row(HttpMethod.GET, "/api/info", YES, YES, YES),
+          new Row(HttpMethod.GET, "/sign-in", YES, YES, YES),
+          new Row(HttpMethod.GET, "/api/months", 401, YES, YES),
+          new Row(HttpMethod.GET, "/api/months/2026-10/suppliers", 401, YES, YES),
+          new Row(HttpMethod.POST, "/api/approvals", 401, 403, YES),
+          new Row(HttpMethod.GET, "/api/demo/samples", 401, YES, YES),
+          new Row(HttpMethod.GET, "/api/anything-else", 401, 403, 403),
+          new Row(HttpMethod.DELETE, "/api/me", 401, 403, 403));
+
+  @Test
+  @Tag("T13")
+  void theCheckOfTheAnswersAcceptsATableThatAgreesWithTheDocument() {
+    assertThat(differencesFrom(SAMPLE, SAMPLE_ROWS)).isEmpty();
+    assertThat(rowsMissingFrom(SAMPLE, SAMPLE_ROWS)).isEmpty();
+  }
+
+  @Test
+  @Tag("T13")
+  void theCheckOfTheAnswersFindsARoleWhoseAnswerDiffersFromTheDocument() {
+    // The preparer may approve, the approver may not, and nobody gets a 403 instead of a 401.
+    String changed =
+        SAMPLE
+            .replace(
+                "| `POST /api/approvals` | 401 | 403 | Yes |",
+                "| `POST /api/approvals` | 401 | Yes | 403 |")
+            .replace(
+                "| `GET /api/months`, and below `/api/months/{month}`: `GET overview`, `suppliers` | 401 |",
+                "| `GET /api/months`, and below `/api/months/{month}`: `GET overview`, `suppliers` | 403 |");
+
+    assertThat(differencesFrom(changed, SAMPLE_ROWS))
+        .hasSize(3)
+        .anyMatch(d -> d.startsWith("POST /api/approvals is [401, 403, 0]"))
+        .anyMatch(d -> d.startsWith("GET /api/months is [401, 0, 0]"))
+        .anyMatch(d -> d.startsWith("GET /api/months/2026-10/suppliers is [401, 0, 0]"));
+  }
+
+  @Test
+  @Tag("T13")
+  void theCheckOfTheAnswersFindsTheCatchAllLineChangedAndARowWithoutALine() {
+    String changed =
+        SAMPLE.replace(
+            "| Anything else below `/api` or `/actuator` | 401 | 403 | 403 |",
+            "| Anything else below `/api` or `/actuator` | 401 | 403 | Yes |");
+    assertThat(differencesFrom(changed, SAMPLE_ROWS)).hasSize(2);
+
+    String noCatchAll = SAMPLE.replace("Anything else below", "Something");
+    assertThat(differencesFrom(noCatchAll, SAMPLE_ROWS))
+        .anyMatch(d -> d.contains("has no line in the document"));
+
+    String withoutRow = SAMPLE.replace("`POST /api/approvals`", "");
+    assertThat(rowsMissingFrom(withoutRow, SAMPLE_ROWS)).containsExactly("POST /api/approvals");
+    assertThat(rowsMissingFrom(SAMPLE.replace("`suppliers`", ""), SAMPLE_ROWS))
+        .containsExactly("GET /api/months/2026-10/suppliers");
   }
 
   @Test
