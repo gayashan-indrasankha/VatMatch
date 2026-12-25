@@ -28,6 +28,14 @@ export function formatDate(date: string): string {
   return match && name ? `${Number(match[3])} ${name} ${match[1]}` : date;
 }
 
+/** A moment as "31 Oct 2026, 10:00 UTC". The offset of the text is respected, so the time is right whatever the server wrote. */
+export function formatDateTime(moment: string): string {
+  const date = new Date(moment);
+  if (Number.isNaN(date.getTime())) return moment;
+  const utc = date.toISOString();
+  return `${formatDate(utc)}, ${utc.slice(11, 16)} UTC`;
+}
+
 /** "1 file" or "3 files". */
 export const plural = (n: number, one: string, many: string) => `${formatCount(n)} ${n === 1 ? one : many}`;
 

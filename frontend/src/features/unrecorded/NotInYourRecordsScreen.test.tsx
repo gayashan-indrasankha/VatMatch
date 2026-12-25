@@ -69,13 +69,39 @@ describe('NotInYourRecordsScreen', () => {
   });
 
   it('[R5] goes to the credit notes and puts the focus on their heading when the address ends in #credit-notes', async () => {
+    const original = Element.prototype.scrollIntoView;
     const scroll = vi.fn();
     Element.prototype.scrollIntoView = scroll;
-    serve(() => pageOf([invoice]), () => pageOf([note]));
-    renderApp('/unrecorded#credit-notes');
-    const heading = await screen.findByRole('heading', { name: 'Credit notes that wait for their invoice' });
-    await waitFor(() => expect(heading).toHaveFocus());
-    expect(scroll.mock.contexts).toContain(heading);
+    try {
+      serve(() => pageOf([invoice]), () => pageOf([note]));
+      renderApp('/unrecorded#credit-notes');
+      const heading = await screen.findByRole('heading', { name: 'Credit notes that wait for their invoice' });
+      await waitFor(() => expect(heading).toHaveFocus());
+      expect(scroll.mock.contexts).toContain(heading);
+    } finally {
+      Element.prototype.scrollIntoView = original;
+    }
+  });
+
+  it('[R5] waits for the invoices above before it goes to the credit notes', async () => {
+    const original = Element.prototype.scrollIntoView;
+    const scroll = vi.fn();
+    Element.prototype.scrollIntoView = scroll;
+    try {
+      let release: () => void = () => undefined;
+      const gate = new Promise<void>((resolve) => { release = resolve; });
+      serve(async () => { await gate; return pageOf([invoice]); }, () => pageOf([note]));
+      renderApp('/unrecorded#credit-notes');
+      const heading = await screen.findByRole('heading', { name: 'Credit notes that wait for their invoice' });
+      await screen.findByText('CN-9');
+      expect(scroll).not.toHaveBeenCalled();
+      expect(heading).not.toHaveFocus();
+      release();
+      await waitFor(() => expect(heading).toHaveFocus());
+      expect(scroll.mock.contexts).toContain(heading);
+    } finally {
+      Element.prototype.scrollIntoView = original;
+    }
   });
 
   it('[R7] says that a page past the last one is past the end, and leads to the last page', async () => {
