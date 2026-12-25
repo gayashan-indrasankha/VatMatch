@@ -176,7 +176,7 @@ function RecordsLoaded({ month }: { month: string }) {
   const [selection, setSelection] = useState<Selection | null>(null);
   const [decision, setDecision] = useState<Decision | null>(null);
   const [refusal, setRefusal] = useState<ApprovalProblem | null>(null);
-  const [notice, setNotice] = useState<{ text: string; alert: boolean } | null>(null);
+  const [notice, setNotice] = useState<{ text: string; alert: boolean; firstPage?: boolean } | null>(null);
   const [loadingIds, setLoadingIds] = useState(false);
   const opener = useRef<HTMLButtonElement>(null);
 
@@ -197,18 +197,19 @@ function RecordsLoaded({ month }: { month: string }) {
   const data = records.data;
   const shownRun = records.isPlaceholderData ? undefined : data?.run;
 
-  // One run at a time: a list from another run clears the selection, says so, and starts from the first page.
-  useEffect(() => {
-    if (shownRun === undefined || !selection || selection.run === shownRun) return;
-    setNotice({ text: `The list changed, from run ${selection.run} to run ${shownRun}, so your selection was cleared. Nothing was approved. Select again from the new list.`, alert: false });
+  // One run at a time: a list from another run clears the selection and says so. State is adjusted while rendering, as React advises.
+  if (shownRun !== undefined && selection && selection.run !== shownRun) {
+    setNotice({ text: `The list changed, from run ${selection.run} to run ${shownRun}, so your selection was cleared. Nothing was approved. Select again from the new list.`, alert: false, firstPage: true });
     setSelection(null);
     setDecision(null);
-    if (filters.page > 0) {
-      const next = new URLSearchParams(params);
-      next.delete('page');
-      setParams(next);
-    }
-  }, [shownRun, selection, filters.page, params, setParams]);
+  }
+  const startAgain = notice?.firstPage === true && filters.page > 0;
+  useEffect(() => {
+    if (!startAgain) return;
+    const next = new URLSearchParams(params);
+    next.delete('page');
+    setParams(next);
+  }, [startAgain, params, setParams]);
 
   /** Adds or removes records of the list on screen. A selection of another run is never extended. */
   function pick(rows: RecordRow[], on: boolean) {
