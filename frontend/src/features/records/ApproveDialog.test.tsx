@@ -83,7 +83,7 @@ describe('Approving', () => {
     expect(sent).toHaveLength(0);
   });
 
-  it('[R15] a retry after a lost connection sends the same key, and a new selection gets a new one', async () => {
+  it('[R15] a retry after a lost connection sends the same key', async () => {
     serveApprover(rows());
     const sent = approvals(() => HttpResponse.error(), () => HttpResponse.json(approval(), { status: 200 }));
     const { user, dialog } = await openDialog();
