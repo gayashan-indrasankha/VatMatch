@@ -338,6 +338,56 @@ class ErrorFormatIT extends ImportTestBase {
         .contains(400, 401, 403, 404, 413, 415);
   }
 
+  /** docs/api.yaml: the web server answers exactly 400, with a page of its own, before Spring. */
+  @Test
+  void answersExactly400ToAnEncodedSlashOrBackslashInAnApiPath() throws Exception {
+    Http http = new Http(port);
+    Http.Who preparer = http.signIn("preparer", PREPARER_PASSWORD);
+    List<String> paths =
+        List.of(
+            "/api/demo/samples/..%2fpom.xml",
+            "/api/demo/samples/a%2Fb",
+            "/api/months/2026-10%2foverview",
+            "/api/records/1%2F",
+            "/api/me%5c..",
+            "/api/records/1%5C2",
+            "/api/months/2026-10%5Coverview");
+    for (String path : paths) {
+      assertThat(call(preparer, "GET", path, null, null).statusCode()).as(path).isEqualTo(400);
+      assertThat(call(null, "GET", path, null, null).statusCode())
+          .as("no user " + path)
+          .isEqualTo(400);
+    }
+  }
+
+  /** docs/api.yaml: an Accept header that rules out CSV gets 406 INVALID_REQUEST, as a problem. */
+  @Test
+  void answers406WithInvalidRequestWhenAcceptRulesOutTheCsvDownload() throws Exception {
+    Http http = new Http(port);
+    Http.Who preparer = http.signIn("preparer", PREPARER_PASSWORD);
+    for (String accept : List.of("application/json", "application/xml", "image/png")) {
+      var request =
+          java.net.http.HttpRequest.newBuilder(
+                  java.net.URI.create(
+                      "http://localhost:" + port + "/api/months/2026-10/supplier-list.csv"))
+              .header("Cookie", preparer.cookies())
+              .header("Accept", accept)
+              .GET()
+              .build();
+      var answer =
+          java.net.http.HttpClient.newHttpClient()
+              .send(request, java.net.http.HttpResponse.BodyHandlers.ofString());
+
+      assertThat(answer.statusCode()).as(accept).isEqualTo(406);
+      assertThat(answer.headers().firstValue("Content-Type").orElse(""))
+          .as(accept)
+          .startsWith("application/problem+json");
+      JsonNode body = json.readTree(answer.body());
+      assertThat(body.path("code").asString()).as(accept).isEqualTo("INVALID_REQUEST");
+      assertThat(body.path("status").asInt()).as(accept).isEqualTo(406);
+    }
+  }
+
   @Test
   void theCheckForTheInsideFindsSqlAPathAndAStackTrace() {
     for (String bad :

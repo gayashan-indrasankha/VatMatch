@@ -216,9 +216,9 @@ class DemoIT extends DatabaseTestBase {
       assertThat(answer.status()).as(name).isEqualTo(404);
       assertThat(answer.code()).as(name).isEqualTo("NOT_FOUND");
     }
-    // A path is never built from the name: the firewall or the list refuses these.
+    // A path is never built from the name: the web server refuses an encoded slash with 400.
     for (String name : List.of("..%2Fpom.xml", "%2E%2E%2Fpom.xml")) {
-      assertThat(rawStatus(preparer, "/api/demo/samples/" + name)).as(name).isIn(400, 404);
+      assertThat(rawStatus(preparer, "/api/demo/samples/" + name)).as(name).isEqualTo(400);
     }
   }
 
