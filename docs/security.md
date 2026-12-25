@@ -34,7 +34,7 @@ Everything that crosses into the trusted box is checked there, again, whatever t
 | T6 | A small zip that unpacks to a huge size, or a zip in a zip | High | 5,000 files, 1 MB each and 100 MB in total, counted while reading. An inner zip is not opened | `ZipAttackTest` |
 | T7 | File names in a zip that point outside it | High | Names are only displayed. Nothing is ever written under an uploaded name | `ZipAttackTest`, with `../`, `/` and `C:\` names |
 | T8 | Very large uploads, or many at once | Medium | 20 MB for each upload. At most two uploads are read at the same time, and a third gets 503 | `UploadLimitIT` |
-| T9 | Spreadsheet formulas hidden in the supplier list | High | A cell that starts with `=`, `+`, `-`, `@`, a tab or a line break gets a `'` in front, and every cell is quoted | `SupplierListCsvTest` |
+| T9 | Spreadsheet formulas hidden in the supplier list | High | A cell that starts with `=`, `+`, `-`, `@`, a tab or a line break gets a `'` in front, and every cell is quoted. A `;` needs nothing more: inside quotes it is text, also for a spreadsheet that splits cells on `;` | `SupplierListCsvTest` |
 | T10 | SQL hidden in a search, filter or sort | High | Values are always parameters. Sorting picks from a fixed list and never puts text from the request into SQL | `RecordSearchIT` |
 | T11 | Script hidden in a supplier name, file name or note (XSS) | High | React shows text as text, `dangerouslySetInnerHTML` is banned by the linter, and the page only runs its own scripts (CSP) | `xss.spec.ts` |
 | T12 | A preparer who approves, or an approver who uploads | High | The server checks the role on every request, and the database refuses the wrong role | `RoleMatrixIT`, `DatabaseRulesIT` |
@@ -46,7 +46,7 @@ Everything that crosses into the trusted box is checked there, again, whatever t
 | T18 | Error messages that show SQL, paths or stack traces | Medium | One error format with a code and a plain sentence. Details only go to the log | `ErrorFormatIT` |
 | T19 | Secrets in the repository, the image or the logs | High | Secrets come from the environment. A secret scan runs on every push. The log never has passwords, TINs, amounts or file contents | `gitleaks` in CI, `LogContentIT` |
 | T20 | A dependency or GitHub Action with a known hole, or one that was taken over | Medium | Lock files, Dependabot alerts, a scan on every push, and actions pinned to an exact commit | The scan in CI |
-| T21 | Visitors who fill the public demo or upload real data | Medium | At most 50,000 records and 50,000 supplier documents, at most 20 saved suggestions for each record, a reset button, a warning next to the upload button, and a fresh start when the application wakes up more than 20 hours after the last reset | `DemoLimitIT` |
+| T21 | Visitors who fill the public demo or upload real data | Medium | At most 50,000 records and 50,000 supplier documents, at most 20 saved suggestions for each record, a reset button, a warning next to the upload button, and a fresh start when the application wakes up more than 20 hours after the last reset | `DemoLimitIT`, and `MatcherRulesTest` and `ReviewApiIT` for the 20 suggestions |
 | T22 | The page shown inside another site, or a file read as the wrong type | Low | `frame-ancestors 'none'`, `nosniff` and a strict `Referrer-Policy` | `SecurityHeadersIT` |
 
 ## Reading XML safely
