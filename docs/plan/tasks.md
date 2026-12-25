@@ -58,8 +58,8 @@ Sizes are estimates of the agents' time from start to merge, with checks, review
 | [VM-48](#vm-48-match-the-worst-one-supplier-month-in-under-a-second) | Match the worst one-supplier month in under a second | matching-engineer | M | 5 | VM-30 | Q3, T21 |
 | [VM-49](#vm-49-check-exact-answers-in-the-speed-test-and-measure-again) | Check exact answers in the speed test and measure again | qa-engineer | S | 5 | VM-48 | Q3 |
 | [VM-50](#vm-50-close-the-test-gaps-that-the-reviews-found) | Close the test gaps that the reviews found | qa-engineer | M | 5 | VM-27, VM-28, VM-42, VM-43, VM-47 | R17, T9, T13, T18, T21, Q5 |
-| [VM-51](#vm-51-match-many-invoices-with-one-tidied-number-in-under-a-second) | Match many invoices with one tidied number in under a second | matching-engineer | M | 5 | VM-49 | Q3 |
-| [VM-52](#vm-52-measure-the-speed-after-the-last-matching-fix) | Measure the speed after the last matching fix | qa-engineer | S | 5 | VM-51 | Q3 |
+| [VM-53](#vm-53-match-many-invoices-with-one-tidied-number-in-under-a-second) | Match many invoices with one tidied number in under a second | matching-engineer | M | 5 | VM-49 | Q3 |
+| [VM-54](#vm-54-measure-the-speed-after-the-last-matching-fix) | Measure the speed after the last matching fix | qa-engineer | S | 5 | VM-53 | Q3 |
 | [VM-38](#vm-38-simulate-a-tax-portal) | Simulate a tax portal (optional) | backend-engineer | L | 8 | VM-37 | - |
 
 ## VM-01 Add the development plan
@@ -730,11 +730,11 @@ Tests for the answers and rules that the reviews of VM-27, VM-28, VM-42 and VM-4
   - The browser test of the focus after an approval is added, and the keyboard test no longer tabs to Close to get round it
   - Each new test was seen failing without what it checks
 
-## VM-51 Match many invoices with one tidied number in under a second
+## VM-53 Match many invoices with one tidied number in under a second
 
 5,000 records of one supplier whose raw numbers all tidy to the number of 5,000 invoices with another amount are matched in under a second, and no result changes.
 
-- **Who and where:** matching-engineer, on `fix/VM-51-match-many-invoices-with-one-tidied-number-in-under-a-second`, in `backend/src/main/java/lk/vatmatch/matching/**`, `backend/src/test/java/lk/vatmatch/matching/**`, `docs/learn/matching.md`
+- **Who and where:** matching-engineer, on `fix/VM-53-match-many-invoices-with-one-tidied-number-in-under-a-second`, in `backend/src/main/java/lk/vatmatch/matching/**`, `backend/src/test/java/lk/vatmatch/matching/**`, `docs/learn/matching.md`
 - **Read first:** [quality.md, speed q3](../quality.md#speed-q3), [speed.md](../benchmarks/speed.md), [design.md, matching rules r6 to r9](../design.md#matching-rules-r6-to-r9)
 - **Explain it in:** `docs/learn/matching.md`
 - **Tests that must exist and pass:** `MatcherSpeedTest`, `MatcherRulesTest`, `EvaluationTest`
@@ -745,11 +745,11 @@ Tests for the answers and rules that the reviews of VM-27, VM-28, VM-42 and VM-4
   - PIT still finds at least 85% of its changes
   - The raw-number case of MatcherSpeedTest uses 5,000 different raw numbers, as the database requires
 
-## VM-52 Measure the speed after the last matching fix
+## VM-54 Measure the speed after the last matching fix
 
-docs/benchmarks/speed.md has the numbers of the matcher after VM-51.
+docs/benchmarks/speed.md has the numbers of the matcher after VM-53, and names VM-53 as the task of the matcher fix.
 
-- **Who and where:** qa-engineer, on `test/VM-52-measure-the-speed-after-the-last-matching-fix`, in `backend/src/test/java/lk/vatmatch/speed/**`, `docs/benchmarks/speed.md`
+- **Who and where:** qa-engineer, on `test/VM-54-measure-the-speed-after-the-last-matching-fix`, in `backend/src/test/java/lk/vatmatch/speed/**`, `docs/benchmarks/speed.md`
 - **Read first:** [quality.md, speed q3](../quality.md#speed-q3)
 - **Runs alone**, because other work on the PC would change the result
 - **Checked with:** `mvnw -B -ntp verify`

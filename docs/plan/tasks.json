@@ -704,7 +704,7 @@
       "tests": ["RoleMatrixIT", "ErrorFormatIT", "SupplierListCsvTest", "accessibility.spec.ts"], "verify": ["backend", "browser"]
     },
     {
-      "id": "VM-51", "title": "Match many invoices with one tidied number in under a second", "kind": "fix", "epic": "Matching", "day": 5,
+      "id": "VM-53", "title": "Match many invoices with one tidied number in under a second", "kind": "fix", "epic": "Matching", "day": 5,
       "agent": "matching-engineer", "size": "M", "after": ["VM-49"], "covers": ["Q3"],
       "packages": ["matching"], "files": ["docs/learn/matching.md"],
       "read": ["docs/quality.md#speed-q3", "docs/benchmarks/speed.md", "docs/design.md#matching-rules-r6-to-r9"],
@@ -718,11 +718,11 @@
       "tests": ["MatcherSpeedTest", "MatcherRulesTest", "EvaluationTest"], "verify": ["unit", "mutation", "evaluate"], "learn": "docs/learn/matching.md"
     },
     {
-      "id": "VM-52", "title": "Measure the speed after the last matching fix", "kind": "test", "epic": "Proof", "day": 5, "alone": true,
-      "agent": "qa-engineer", "size": "S", "after": ["VM-51"], "covers": ["Q3"],
+      "id": "VM-54", "title": "Measure the speed after the last matching fix", "kind": "test", "epic": "Proof", "day": 5, "alone": true,
+      "agent": "qa-engineer", "size": "S", "after": ["VM-53"], "covers": ["Q3"],
       "files": ["backend/src/test/java/lk/vatmatch/speed/**", "docs/benchmarks/speed.md"],
       "read": ["docs/quality.md#speed-q3"],
-      "deliver": "docs/benchmarks/speed.md has the numbers of the matcher after VM-51",
+      "deliver": "docs/benchmarks/speed.md has the numbers of the matcher after VM-53, and names VM-53 as the task of the matcher fix",
       "accept": [
         "Nothing else ran on the PC at the time, shown by the load of every process before and during the run",
         "The numbers are medians of five runs after two to warm up, with the raw times on the page",
