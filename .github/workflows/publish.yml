@@ -22,7 +22,10 @@ jobs:
     # Whatever branch somebody picks in the form, only main is stored.
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 25
+    env:
+      TRIVY_VERSION: 0.77.0
+      TRIVY_SHA256: c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6
     permissions:
       contents: read
       packages: write
@@ -35,6 +38,14 @@ jobs:
           node-version: 24
       - name: Build the image and start it once
         run: node deploy/check-image.mjs
+      # The image that was just started is the one that is scanned and then stored. It is not built a second time.
+      - name: Install trivy
+        run: |
+          curl -fsSL -o trivy.tar.gz "https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}/trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz"
+          echo "${TRIVY_SHA256}  trivy.tar.gz" | sha256sum --check
+          tar -xzf trivy.tar.gz trivy
+      - name: Look for known holes in the image
+        run: ./trivy image --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 --no-progress vatmatch:check
       - name: Store it
         env:
           TOKEN: ${{ secrets.GITHUB_TOKEN }}
