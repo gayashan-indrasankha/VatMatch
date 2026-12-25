@@ -704,8 +704,20 @@
       "tests": ["RoleMatrixIT", "ErrorFormatIT", "SupplierListCsvTest", "accessibility.spec.ts"], "verify": ["backend", "browser"]
     },
     {
+      "id": "VM-55", "title": "Name the matcher fix by its new number on the speed page", "kind": "docs", "epic": "Proof", "day": 5,
+      "agent": "qa-engineer", "size": "S", "after": ["VM-49"], "covers": ["Q3"],
+      "files": ["docs/benchmarks/speed.md"],
+      "read": ["docs/benchmarks/speed.md"],
+      "deliver": "docs/benchmarks/speed.md names VM-53 as the task of the matcher fix, because its old number now belongs to a README task",
+      "accept": [
+        "Only the task number of the matcher fix changes on the page",
+        "node scripts/check-docs.mjs passes"
+      ],
+      "tests": [], "verify": ["docs"]
+    },
+    {
       "id": "VM-53", "title": "Match many invoices with one tidied number in under a second", "kind": "fix", "epic": "Matching", "day": 5,
-      "agent": "matching-engineer", "size": "M", "after": ["VM-49"], "covers": ["Q3"],
+      "agent": "matching-engineer", "size": "M", "after": ["VM-49", "VM-55"], "covers": ["Q3"],
       "packages": ["matching"], "files": ["docs/learn/matching.md"],
       "read": ["docs/quality.md#speed-q3", "docs/benchmarks/speed.md", "docs/design.md#matching-rules-r6-to-r9"],
       "deliver": "5,000 records of one supplier whose raw numbers all tidy to the number of 5,000 invoices with another amount are matched in under a second, and no result changes",
