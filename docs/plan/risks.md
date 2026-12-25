@@ -10,7 +10,7 @@ Draft 2, 24 December 2026.
 | Is there enough working time? | **Yes, if the estimates are roughly right.** About 15 hours of running agents in seven days | An estimate for each task. Nothing was measured yet |
 | Is the Pro plan enough? | **Not known.** This is the biggest doubt | Limits are shared by the lead, both engineers and the reviewer |
 | Does Gayashan have the time? | **Only with about two and a half hours a day.** Without them the code may be finished, but not understood | An assumption. The deadlines of TrafficTwin-AI were not known |
-| Can it be public by Day 7? | **Likely**, if the Azure check on Day 0 finds a usable region | The policy of the subscription was not visible |
+| Can it be public by Day 7? | **Likely**. The subscription allows `southeastasia` and `malaysiawest`. Whether Container Apps runs there is not known yet | Gayashan read the policy in the portal on 25 December 2026 |
 
 So the honest answer is: the core is possible in seven days, and nobody can promise it before Day 1 has been measured.
 

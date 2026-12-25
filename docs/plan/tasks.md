@@ -48,6 +48,7 @@ Sizes are estimates of the agents' time from start to merge, with checks, review
 | [VM-35](#vm-35-compare-the-documents-with-the-code) | Compare the documents with the code | lead | S | 7 | VM-33, VM-34 | - |
 | [VM-36](#vm-36-write-the-video-script) | Write the video script | lead | S | 7 | VM-34 | - |
 | [VM-37](#vm-37-release-version-100) | Release version 1.0.0 | lead | S | 7 | VM-35, VM-36 | - |
+| [VM-41](#vm-41-use-the-azure-regions-the-subscription-allows) | Use the Azure regions the subscription allows | lead | S | 4 | VM-01 | - |
 | [VM-38](#vm-38-simulate-a-tax-portal) | Simulate a tax portal (optional) | backend-engineer | L | 8 | VM-37 | - |
 
 ## VM-01 Add the development plan
@@ -588,6 +589,17 @@ The release notes and the final status in the log, ready to be tagged.
 - **Accepted when:**
   - The notes say what version 1.0.0 can do, what it cannot do, and where the measured numbers are
   - Every line of the last gate has its proof, except the ones about the release itself. Those are shown after the merge
+
+## VM-41 Use the Azure regions the subscription allows
+
+The region row of the delivery plan names southeastasia with Neon in aws-ap-southeast-1, and malaysiawest as the fallback.
+
+- **Who and where:** lead, on `docs/VM-41-use-the-azure-regions-the-subscription-allows`, in `docs/delivery.md`, `docs/plan/risks.md`
+- **Read first:** [delivery.md, azure and neon](../delivery.md#azure-and-neon)
+- **Checked with:** `node scripts/check-docs.mjs`
+- **Accepted when:**
+  - Frankfurt is gone, and the allowed regions are written as Gayashan read them in the portal on 25 December 2026
+  - Nothing is created in Azure or Neon
 
 ## VM-38 Simulate a tax portal
 
