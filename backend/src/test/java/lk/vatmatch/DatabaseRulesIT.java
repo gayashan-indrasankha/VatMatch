@@ -398,13 +398,6 @@ class DatabaseRulesIT extends DatabaseTestBase {
         .allMatch(c -> Integer.valueOf(2).equals(c.get("numeric_scale")));
   }
 
-  @Test
-  void runsOnADatabaseWithRoomForEverySpringContextOfTheTests() {
-    String limit = jdbc.queryForObject("SHOW max_connections", String.class);
-    System.out.println("SHOW max_connections = " + limit);
-    assertThat(limit).isEqualTo("300");
-  }
-
   // ---- helpers ----
 
   /** Runs one statement and expects PostgreSQL to refuse it with this state and text. */

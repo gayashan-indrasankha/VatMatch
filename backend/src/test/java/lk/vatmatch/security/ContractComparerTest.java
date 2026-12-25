@@ -130,6 +130,24 @@ class ContractComparerTest {
 
   @Test
   @Tag("R17")
+  void findsAnOperationOfTheContractThatTheServerLacks() {
+    String server = SAME.replace("\n    post:", "\n    put:");
+
+    assertThat(compare(server))
+        .contains("The contract has POST /api/things/{id}, the server does not");
+  }
+
+  @Test
+  @Tag("R17")
+  void findsAPathOfTheContractThatTheServerLacks() {
+    assertThat(compare("paths: {}\ncomponents: {}"))
+        .contains(
+            "The contract has GET /api/things/{id}, the server does not",
+            "The contract has POST /api/things/{id}, the server does not");
+  }
+
+  @Test
+  @Tag("R17")
   void readsAnyOfWithNullAsTheOtherAlternative() {
     Map<String, Object> document = yaml(CONTRACT);
     Map<String, Object> nullable =

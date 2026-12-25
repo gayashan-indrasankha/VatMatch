@@ -466,7 +466,7 @@ The server describes GET /api/demo/samples/{name} with the content type that doc
 
 Security tests against the whole application.
 
-- **Who and where:** qa-engineer, on `test/VM-27-attack-the-running-application`, in `backend/src/test/java/lk/vatmatch/security/**`
+- **Who and where:** qa-engineer, on `test/VM-27-attack-the-running-application`, in `backend/src/test/java/lk/vatmatch/security/**`, `backend/src/test/java/lk/vatmatch/DatabaseTestBase.java`, `backend/src/test/java/lk/vatmatch/DatabaseRulesIT.java`, `backend/src/test/java/lk/vatmatch/DatabaseSetupIT.java`
 - **Read first:** [security.md, threats](../security.md#threats), [security.md, who may do what](../security.md#who-may-do-what)
 - **Tests that must exist and pass:** `RoleMatrixIT`, `ContractIT`, `CsrfIT`, `ErrorFormatIT`, `LogContentIT`, `SecurityHeadersIT`
 - **Checked with:** `mvnw -B -ntp verify`

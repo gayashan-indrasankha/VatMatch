@@ -44,7 +44,7 @@ describe('Approving', () => {
     expect(dialog).toHaveTextContent('after credit notes');
     expect(dialog).toHaveTextContent('run 17');
     await user.click(within(dialog).getByRole('button', { name: 'Approve 3 records' }));
-    expect(await within(dialog).findByRole('status')).toHaveTextContent('Approved 3 records of October 2026. VAT to claim: Rs 3,000.30.');
+    expect(await within(await screen.findByRole('dialog', { name: 'Records approved' })).findByRole('status')).toHaveTextContent('Approved 3 records of October 2026. VAT to claim: Rs 3,000.30.');
     expect(sent).toHaveLength(1);
     expect(sent[0]?.body).toEqual({ viewedRun: 17, recordIds: [1, 2, 3] });
   });
@@ -81,6 +81,21 @@ describe('Approving', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(screen.getByRole('button', { name: 'Approve 3 records' })).toHaveFocus();
     expect(sent).toHaveLength(0);
+  });
+
+  it('[R13] after an approval the focus is in the dialog that says so, and Escape closes it', async () => {
+    serveApprover(rows());
+    approvals(() => HttpResponse.json(approval(), { status: 201 }));
+    const { user, dialog } = await openDialog();
+    const confirm = within(dialog).getByRole('button', { name: 'Approve 3 records' });
+    confirm.focus();
+    await user.keyboard('{Enter}');
+    const done = await screen.findByRole('dialog', { name: 'Records approved' });
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Records approved' })).toHaveFocus());
+    expect(done).toContainElement(document.activeElement as HTMLElement);
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByText('The approval was saved: 3 records, VAT to claim Rs 3,000.30.')).toHaveFocus();
   });
 
   it('[R15] a retry after a lost connection sends the same key', async () => {
@@ -238,6 +253,6 @@ describe('Approving', () => {
     await screen.findByText(/from run 17 to run 18/);
     expect(screen.getByRole('dialog')).toBeVisible();
     release();
-    expect(await within(screen.getByRole('dialog')).findByText(/Approved 3 records of October 2026/)).toBeVisible();
+    expect(await within(await screen.findByRole('dialog', { name: 'Records approved' })).findByText(/Approved 3 records of October 2026/)).toBeVisible();
   });
 });
