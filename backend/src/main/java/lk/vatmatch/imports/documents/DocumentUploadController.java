@@ -71,6 +71,13 @@ class DocumentUploadController {
       }
       try {
         return importer.save(name, read);
+      } catch (FileRefusedException refused) {
+        // The demo's limits are checked after the lock, so this comes from the import itself.
+        refuse(name, "FILE_REFUSED");
+        throw new ErrorResponseException(
+            HttpStatus.BAD_REQUEST,
+            Problems.of(HttpStatus.BAD_REQUEST, "FILE_REFUSED", refused.getMessage()),
+            null);
       } catch (BusyException busy) {
         // Waiting for the lock is not a refused file, so it is not history.
         throw busy;

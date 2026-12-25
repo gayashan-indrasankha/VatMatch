@@ -89,6 +89,10 @@ class PurchaseUploadController {
         body.setProperty("removals", question.removals());
         body.setProperty("examples", question.examples());
         throw new ErrorResponseException(HttpStatus.CONFLICT, body, null);
+      } catch (FileRefusedException refused) {
+        // The demo's limits are checked after the lock, so this comes from the import itself.
+        refuse(month, name, "FILE_REFUSED");
+        throw problem(HttpStatus.BAD_REQUEST, "FILE_REFUSED", refused.getMessage());
       } catch (BusyException busy) {
         // Waiting for the lock is not a refused file, so it is not history.
         throw busy;

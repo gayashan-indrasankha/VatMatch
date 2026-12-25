@@ -8,6 +8,7 @@ import lk.vatmatch.history.Action;
 import lk.vatmatch.history.History;
 import lk.vatmatch.history.HistoryDetails;
 import lk.vatmatch.imports.ImportKind;
+import lk.vatmatch.imports.UploadLimits;
 import lk.vatmatch.imports.purchases.ImportSummary;
 import lk.vatmatch.runs.Rematch;
 import lk.vatmatch.runs.Runs;
@@ -33,6 +34,7 @@ public class DocumentImporter {
   private final History history;
   private final SignedIn signedIn;
   private final DocumentWriter writer;
+  private final UploadLimits limits;
 
   DocumentImporter(
       JdbcTemplate jdbc,
@@ -40,13 +42,15 @@ public class DocumentImporter {
       Rematch rematch,
       History history,
       SignedIn signedIn,
-      DocumentWriter writer) {
+      DocumentWriter writer,
+      UploadLimits limits) {
     this.jdbc = jdbc;
     this.runs = runs;
     this.rematch = rematch;
     this.history = history;
     this.signedIn = signedIn;
     this.writer = writer;
+    this.limits = limits;
   }
 
   @Transactional
@@ -56,6 +60,7 @@ public class DocumentImporter {
     int current = runs.lockCompany();
 
     DocumentPlan plan = DocumentPlan.of(upload, writer.existing(upload.documents()));
+    limits.checkDocuments(plan.added().size());
     writer.saveSupplierNames(plan.supplierNames());
 
     // Only a new document can change a result. Without one, no run starts and an approver's open

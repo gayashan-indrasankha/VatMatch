@@ -17,10 +17,11 @@ class InfoController {
   InfoController(
       BuildProperties build,
       @Value("${vatmatch.commit:unknown}") String commit,
-      @Value("${vatmatch.demo:false}") boolean demo) {
+      @Value("${vatmatch.demo:false}") String demo) {
     this.build = build;
     this.commit = commit;
-    this.demo = demo;
+    // Read as ConditionalOnDemo does: only "true" (any case) is demo mode, not "on" or "1".
+    this.demo = "true".equalsIgnoreCase(demo);
   }
 
   @GetMapping(path = "/api/info", produces = MediaType.APPLICATION_JSON_VALUE)

@@ -43,8 +43,9 @@ class SecurityConfiguration {
           + " form-action 'self'";
 
   @Bean
-  Mode mode(@Value("${vatmatch.demo:false}") boolean demo) {
-    return new Mode(demo);
+  Mode mode(@Value("${vatmatch.demo:false}") String demo) {
+    // Read as ConditionalOnDemo does: only "true" (any case) is demo mode, not "on" or "1".
+    return new Mode("true".equalsIgnoreCase(demo));
   }
 
   @Bean
