@@ -59,6 +59,9 @@ Sizes are estimates of the agents' time from start to merge, with checks, review
 | [VM-49](#vm-49-check-exact-answers-in-the-speed-test-and-measure-again) | Check exact answers in the speed test and measure again | qa-engineer | S | 5 | VM-48 | Q3 |
 | [VM-50](#vm-50-close-the-test-gaps-that-the-reviews-found) | Close the test gaps that the reviews found | qa-engineer | M | 5 | VM-27, VM-28, VM-42, VM-43, VM-47 | R17, T9, T13, T18, T21, Q5 |
 | [VM-51](#vm-51-bring-the-readme-up-to-date-with-the-application) | Bring the README up to date with the application | lead | S | 6 | VM-25 | - |
+| [VM-55](#vm-55-name-the-matcher-fix-by-its-new-number-on-the-speed-page) | Name the matcher fix by its new number on the speed page | qa-engineer | S | 5 | VM-49 | Q3 |
+| [VM-53](#vm-53-match-many-invoices-with-one-tidied-number-in-under-a-second) | Match many invoices with one tidied number in under a second | matching-engineer | M | 5 | VM-49, VM-55 | Q3 |
+| [VM-54](#vm-54-measure-the-speed-after-the-last-matching-fix) | Measure the speed after the last matching fix | qa-engineer | S | 5 | VM-53 | Q3 |
 | [VM-38](#vm-38-simulate-a-tax-portal) | Simulate a tax portal (optional) | backend-engineer | L | 8 | VM-37 | - |
 
 ## VM-01 Add the development plan
@@ -741,6 +744,45 @@ A README that says what the application does today, how well the matching works 
   - Every number comes from docs/benchmarks and names its commit
   - It says that AI coding agents wrote most of the code
   - The planning documents describe kinds of jobs and not single adverts, and no longer say that the application does not exist
+
+## VM-55 Name the matcher fix by its new number on the speed page
+
+docs/benchmarks/speed.md names VM-53 as the task of the matcher fix, because its old number now belongs to a README task.
+
+- **Who and where:** qa-engineer, on `docs/VM-55-name-the-matcher-fix-by-its-new-number-on-the-speed-page`, in `docs/benchmarks/speed.md`
+- **Read first:** [speed.md](../benchmarks/speed.md)
+- **Checked with:** `node scripts/check-docs.mjs`
+- **Accepted when:**
+  - Only the task number of the matcher fix changes on the page
+  - node scripts/check-docs.mjs passes
+
+## VM-53 Match many invoices with one tidied number in under a second
+
+5,000 records of one supplier whose raw numbers all tidy to the number of 5,000 invoices with another amount are matched in under a second, and no result changes.
+
+- **Who and where:** matching-engineer, on `fix/VM-53-match-many-invoices-with-one-tidied-number-in-under-a-second`, in `backend/src/main/java/lk/vatmatch/matching/**`, `backend/src/test/java/lk/vatmatch/matching/**`, `docs/learn/matching.md`
+- **Read first:** [quality.md, speed q3](../quality.md#speed-q3), [speed.md](../benchmarks/speed.md), [design.md, matching rules r6 to r9](../design.md#matching-rules-r6-to-r9)
+- **Explain it in:** `docs/learn/matching.md`
+- **Tests that must exist and pass:** `MatcherSpeedTest`, `MatcherRulesTest`, `EvaluationTest`
+- **Checked with:** `mvnw -B -ntp test`, `mvnw -B -ntp test-compile org.pitest:pitest-maven:mutationCoverage`, `mvnw -B -ntp verify -Pevaluate`
+- **Accepted when:**
+  - SpeedIT's row of 5,000 records INV-1 against 5,000 different raw numbers that tidy to INV|1 has a median under 1 second with -Pspeed, run only when the lead says that nothing else runs
+  - No result changes: the evaluation gives the same numbers as docs/benchmarks/matching.md, and every matcher test passes without a change to what it checks, apart from the data of the raw-number case below
+  - PIT still finds at least 85% of its changes
+  - The raw-number case of MatcherSpeedTest uses 5,000 different raw numbers, as the database requires
+
+## VM-54 Measure the speed after the last matching fix
+
+docs/benchmarks/speed.md has the numbers of the matcher after VM-53, and names VM-53 as the task of the matcher fix.
+
+- **Who and where:** qa-engineer, on `test/VM-54-measure-the-speed-after-the-last-matching-fix`, in `backend/src/test/java/lk/vatmatch/speed/**`, `docs/benchmarks/speed.md`
+- **Read first:** [quality.md, speed q3](../quality.md#speed-q3)
+- **Runs alone**, because other work on the PC would change the result
+- **Checked with:** `mvnw -B -ntp verify`
+- **Accepted when:**
+  - Nothing else ran on the PC at the time, shown by the load of every process before and during the run
+  - The numbers are medians of five runs after two to warm up, with the raw times on the page
+  - A missed target is reported as missed
 
 ## VM-38 Simulate a tax portal
 
