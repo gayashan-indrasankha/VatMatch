@@ -190,14 +190,21 @@ class ChangedLaterIT extends ReviewTestBase {
   @Test
   void ordersByTheTimeOfTheApprovalNewestFirst() throws Exception {
     data.october();
-    // PV-80 has the newest approval, but PV-2 has the lower id, so the id cannot give the order.
+    // The approval of PV-2 is from now. PV-80 is newer and PV-81 is older, and PV-81 has the
+    // highest
+    // id, so neither the id nor its reverse can give the order.
     data.invoice(80, ReviewData.SUPPLIER_A, "X-80", "100.00", "18.00", 2);
     data.purchase(80, "PV-80", "2026-10", ReviewData.SUPPLIER_A, "X-80", "100.00", "18.00");
     data.result(80, "MATCHED", "SAME_NUMBER", null, 80, "100.00", "18.00", 1);
     data.approve(80, 80, 80, "100.00", "18.00", "2099-01-01T00:00:00Z");
     data.creditNote(80, ReviewData.SUPPLIER_A, "CN-80", "X-80", "1.00", "0.18");
+    data.invoice(81, ReviewData.SUPPLIER_A, "X-81", "100.00", "18.00", 2);
+    data.purchase(81, "PV-81", "2026-10", ReviewData.SUPPLIER_A, "X-81", "100.00", "18.00");
+    data.result(81, "MATCHED", "SAME_NUMBER", null, 81, "100.00", "18.00", 1);
+    data.approve(81, 81, 81, "100.00", "18.00", "2000-01-01T00:00:00Z");
+    data.creditNote(81, ReviewData.SUPPLIER_A, "CN-81", "X-81", "1.00", "0.18");
 
-    assertThat(refs(read(asApprover(PATH)))).containsExactly("PV-80", "PV-2");
+    assertThat(refs(read(asApprover(PATH)))).containsExactly("PV-80", "PV-2", "PV-81");
   }
 
   @Test
