@@ -73,6 +73,26 @@ test.describe('The table of records [R11]', () => {
     await context.close();
   });
 
+  test('[R11] the kind of difference can be chosen, and the overview and the list agree on how many there are', async ({ browser, baseURL }) => {
+    const { page, context } = await visitor(browser, baseURL, 'Approver');
+    await page.goto('/months/2026-09');
+    const line = await page.getByText(/Kind of difference/).innerText();
+    const [, net, vat, both] = /net (\d+), VAT (\d+), both (\d+)/.exec(line) ?? [];
+    for (const [kind, shown, words] of [['net', net, 'net'], ['VAT', vat, 'VAT'], ['both', both, 'net and VAT']] as const) {
+      await page.goto('/months/2026-09');
+      await page.getByRole('link', { name: new RegExp(`^${kind} \\d+$`) }).click();
+      await expect(page.getByText(`Only records that differ in ${words}.`)).toBeVisible();
+      await expect(page.getByText(new RegExp(`^${shown} records?\\. Your own VAT`))).toBeVisible();
+      const first = page.getByRole('table').getByRole('row').nth(1);
+      await expect(first).toContainText(`you say`);
+      await expect(first).toContainText('Amount differs');
+    }
+    // Leaving the filter shows every amount difference again.
+    await page.getByRole('button', { name: 'Show all differences' }).click();
+    await expect(page.getByText(new RegExp(`^${Number(net) + Number(vat) + Number(both)} records?\\. Your own VAT`))).toBeVisible();
+    await context.close();
+  });
+
   test('[R11] a month with many records is read page by page', async ({ browser, baseURL }) => {
     const { page, context } = await visitor(browser, baseURL, 'Approver');
     await openRecords(page, '2026-09');

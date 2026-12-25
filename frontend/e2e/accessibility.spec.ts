@@ -205,15 +205,38 @@ test.describe('Everything works with the keyboard alone [Q5]', () => {
     await page.keyboard.press('Enter');
     const dialog = page.getByRole('dialog');
     await expect(dialog).toBeVisible();
+    // Cancelling with Escape gives the focus back to the button, and the dialog opens again.
     await page.keyboard.press('Escape');
     await expect(dialog).toHaveCount(0);
     await expect(open).toBeFocused();
-
-    await page.goto('/months/2026-10/records');
-    const link = page.getByRole('table').getByRole('link', { name: 'PV-1007' });
-    await tabTo(page, link, 'the link of PV-1007', 80);
     await page.keyboard.press('Enter');
-    await expect(page.getByRole('heading', { level: 1, name: 'Record PV-1007' })).toBeVisible();
+    await expect(dialog).toBeVisible();
+
+    await tabTo(page, dialog.getByLabel(/^Month of these records/), 'the month field', 10);
+    await page.keyboard.type('2026-12');
+    // The file field opens the file chooser of the browser with the keyboard. The test then names the file, as a person would in the chooser.
+    await tabTo(page, dialog.locator('input[type=file]'), 'the file field', 10);
+    const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.keyboard.press('Space')]);
+    const csv = [
+      'record_ref,supplier_tin,supplier_name,invoice_number,invoice_date,net_amount,vat_amount',
+      'PV-D1,999100001,Sample Paper Supplies (Pvt) Ltd,26DEC_COL_00001,2026-12-05,10000.00,1800.00',
+      '',
+    ].join('\n');
+    await chooser.setFiles({ name: 'december.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) });
+    const send = dialog.getByRole('button', { name: 'Upload', exact: true });
+    await tabTo(page, send, 'the Upload button', 10);
+    await page.keyboard.press('Enter');
+    await expect(dialog.getByRole('status').filter({ hasText: /^Saved december\.csv for December 2026/ })).toBeVisible();
+    await expect(dialog.getByText('1 added')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0);
+
+    // The new month is on the screen of its records, and a note is written for one of its records.
+    await page.goto('/months/2026-12/records');
+    const link = page.getByRole('table').getByRole('link', { name: 'PV-D1' });
+    await tabTo(page, link, 'the link of PV-D1', 80);
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('heading', { level: 1, name: 'Record PV-D1' })).toBeVisible();
 
     const form = page.getByRole('form', { name: 'Write a note' });
     await tabTo(page, form.getByRole('radio', { name: 'Asked the supplier' }), 'the choice Asked the supplier', 80);
@@ -226,14 +249,59 @@ test.describe('Everything works with the keyboard alone [Q5]', () => {
     await expect(page.getByText('Called the supplier on Monday.')).toBeVisible();
   });
 
-  test('[Q5] the focus can be seen on every button and link that it visits', async ({ page }) => {
-    await page.goto('/sign-in');
-    await tabTo(page, page.getByRole('button', { name: /^Sign in as Preparer / }), 'the demo button');
-    const outline = await page.evaluate(() => {
-      const style = getComputedStyle(document.activeElement as Element);
-      return { style: style.outlineStyle, width: parseFloat(style.outlineWidth), shadow: style.boxShadow };
-    });
-    expect(outline.style !== 'none' && outline.width > 0 || outline.shadow !== 'none').toBe(true);
+  test('[Q5] the supplier list, the changed-later list and Not in your records work with the keyboard', async ({ browser, baseURL }) => {
+    const { page, context } = await visitor(browser, baseURL, 'Preparer');
+    await page.goto('/months/2026-10/suppliers');
+    await expect(page.getByRole('heading', { level: 1, name: 'Suppliers, October 2026' })).toBeVisible();
+    const choice = page.getByLabel('Supplier');
+    await expect(page.getByRole('link', { name: 'Download all suppliers as CSV' })).toBeVisible();
+    await tabTo(page, choice, 'the supplier choice', 40);
+    await page.keyboard.press('ArrowDown');
+    await expect(page).toHaveURL(/supplier=\d{9}/);
+    const download = page.getByRole('link', { name: 'Download this supplier as CSV' });
+    await tabTo(page, download, 'the download link', 5);
+    const [file] = await Promise.all([page.waitForEvent('download'), page.keyboard.press('Enter')]);
+    expect(file.suggestedFilename()).toMatch(/\.csv$/);
+
+    await page.goto('/months/2026-10/changed-later');
+    await expect(page.getByRole('heading', { level: 1, name: 'Approved, changed later, October 2026' })).toBeVisible();
+    await tabTo(page, page.getByRole('link', { name: /^Back to the month/ }), 'the link back to the month', 40);
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('heading', { level: 1, name: 'Month, October 2026' })).toBeVisible();
+
+    await page.goto('/unrecorded');
+    await expect(page.getByRole('heading', { level: 1, name: 'Not in your records' })).toBeVisible();
+    await tabTo(page, page.getByLabel('Invoice number'), 'the field Invoice number', 40);
+    await page.keyboard.type('26OCT_COL_00190');
+    await expect(page.getByRole('cell', { name: '26OCT_COL_00190' })).toBeVisible();
+    await context.close();
+  });
+
+  test('[Q5] the focus can be seen on every button, link and field that Tab visits', async ({ browser, baseURL }) => {
+    const { page, context } = await visitor(browser, baseURL, 'Approver');
+    const lacking: string[] = [];
+    let visited = 0;
+    for (const address of ['/months/2026-10', '/months/2026-10/records', '/months/2026-10/suppliers', '/unrecorded', '/imports', '/history']) {
+      await page.goto(address);
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+      await page.locator('body').click({ position: { x: 1, y: 1 } });
+      for (let i = 0; i < 60; i++) {
+        await page.keyboard.press('Tab');
+        const stop = await page.evaluate(() => {
+          const element = document.activeElement as HTMLElement;
+          if (!element || element === document.body) return null;
+          const style = getComputedStyle(element);
+          const seen = (style.outlineStyle !== 'none' && parseFloat(style.outlineWidth) > 0) || style.boxShadow !== 'none';
+          return { name: `${element.tagName} ${(element.getAttribute('aria-label') ?? element.textContent ?? '').trim().slice(0, 40)}`, seen };
+        });
+        if (!stop) break;
+        visited += 1;
+        if (!stop.seen) lacking.push(`${address}: ${stop.name}`);
+      }
+    }
+    expect(visited, 'stops visited').toBeGreaterThan(60);
+    expect(lacking, 'elements that show no focus').toEqual([]);
+    await context.close();
   });
 });
 

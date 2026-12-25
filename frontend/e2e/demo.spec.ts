@@ -122,7 +122,7 @@ test.describe('The main story, from the reset to the approval', () => {
     const preparer = await visitor(browser, baseURL, 'Preparer');
     await resetDemo(preparer.page);
     const approving = await preparer.page.request.post('/api/approvals', {
-      headers: { ...(await csrfHeader(preparer.context)), 'Idempotency-Key': '8f1c1d0e-7b5a-4c53-9f0e-2f3a4b5c6d7e' },
+      headers: { ...(await csrfHeader(preparer.context)), 'Idempotency-Key': crypto.randomUUID() },
       data: { viewedRun: 1, recordIds: [1] },
     });
     expect(approving.status()).toBe(403);

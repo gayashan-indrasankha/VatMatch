@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
 import { resetDemo, upload, visitor } from './helpers';
 
@@ -5,6 +7,9 @@ import { resetDemo, upload, visitor } from './helpers';
 const IN_SUPPLIER = '<img src=x onerror=window.__xss=1>';
 const IN_INVOICE = '<svg onload=window.__xss=2>';
 const IN_FILE_NAME = '<img src=x onerror=window.__xss=3>.csv';
+const IN_DOC_SUPPLIER = '<img src=x onerror=window.__xss=8>';
+const IN_DOC_INVOICE = '<svg onload=window.__xss=9>';
+const IN_UPLOAD_NAME = '<img src=x onerror=window.__xss=10>.csv';
 const IN_NOTE = '<img src=x onerror=window.__xss=4><script>window.__xss=5</script>';
 
 declare global {
@@ -41,6 +46,17 @@ test.beforeEach(async ({ browser, baseURL }) => {
   await resetDemo(page);
   await context.close();
 });
+
+/** The sample invoice with a supplier name and an invoice number from a stranger. Only these two values and the TIN differ. */
+function hostileInvoice() {
+  const original = readFileSync(fileURLToPath(new URL('../../docs/samples/invoice.xml', import.meta.url)), 'utf8');
+  const escape = (text: string) => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+  const xml = original
+    .replaceAll('Sample Paper Supplies (Pvt) Ltd', escape(IN_DOC_SUPPLIER))
+    .replaceAll('26OCT_COL_00140', escape(IN_DOC_INVOICE))
+    .replaceAll('999100001', '999100077');
+  return { name: 'hostile-invoice.xml', mimeType: 'application/xml', buffer: Buffer.from(xml) };
+}
 
 test.describe('A script in a name, a file name or a note is shown as text [T11]', () => {
   test('[T11] a script in the supplier name, the invoice number and the file name is text on every screen', async ({ browser, baseURL }) => {
@@ -102,6 +118,59 @@ test.describe('A script in a name, a file name or a note is shown as text [T11]'
 
     await page.goto('/history');
     await expectNothingRan(page, seen, 'history');
+    await context.close();
+  });
+
+  test('[T11] a script in the supplier name and invoice number of a supplier invoice is text in Not in your records and on the record', async ({ browser, baseURL }) => {
+    const { page, context } = await visitor(browser, baseURL, 'Preparer');
+    const seen = watch(page);
+    const answer = await upload(page, 'suppliers', hostileInvoice());
+    expect(answer).toContain('1 added');
+
+    // Nothing names the invoice yet, so it is listed under Not in your records.
+    await page.goto('/unrecorded');
+    await page.getByLabel('Supplier TIN (9 digits)').fill('999100077');
+    await expect(page.getByRole('cell', { name: IN_DOC_INVOICE })).toBeVisible();
+    await expect(page.getByText(IN_DOC_SUPPLIER).first()).toBeVisible();
+    await expectNothingRan(page, seen, 'not in your records');
+
+    // A record of the company that names the invoice shows the supplier's side of it.
+    const csvOfRecord = [
+      'record_ref,supplier_tin,supplier_name,invoice_number,invoice_date,net_amount,vat_amount',
+      `PV-X2,999100077,Made Up Traders,${IN_DOC_INVOICE},2026-10-12,40000.00,7200.00`,
+      '',
+    ].join('\n');
+    await upload(page, 'purchases', { name: 'record-of-the-invoice.csv', mimeType: 'text/csv', buffer: Buffer.from(csvOfRecord) }, '2026-10');
+    await page.goto('/months/2026-10/records');
+    await page.getByRole('link', { name: 'PV-X2' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Record PV-X2' })).toBeVisible();
+    await expect(page.getByText('Matched', { exact: true }).first()).toBeVisible();
+    await expect(page.getByText(IN_DOC_INVOICE).first()).toBeVisible();
+    await expectNothingRan(page, seen, 'the supplier side of a record');
+    await context.close();
+  });
+
+  test('[T11] a script in the file name of an upload is text in the earlier versions of a record and in the search of the history', async ({ browser, baseURL }) => {
+    const { page, context } = await visitor(browser, baseURL, 'Preparer');
+    const seen = watch(page);
+    const header = 'record_ref,supplier_tin,supplier_name,invoice_number,invoice_date,net_amount,vat_amount';
+    const file = (name: string, vat: string) => ({ name, mimeType: 'text/csv', buffer: Buffer.from([header, `PV-X3,999100001,Made Up Traders,INV-X3,2026-11-05,1000.00,${vat}`, ''].join('\n')) });
+    await upload(page, 'purchases', file('first.csv', '180.00'), '2026-11');
+    // The second upload changes the record, so the first version becomes an earlier version that names this file.
+    await upload(page, 'purchases', file(IN_UPLOAD_NAME, '170.00'), '2026-11');
+
+    await page.goto('/months/2026-11/records');
+    await page.getByRole('link', { name: 'PV-X3' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Record PV-X3' })).toBeVisible();
+    const earlier = page.getByRole('region', { name: 'Earlier versions' });
+    await expect(earlier.getByText(IN_UPLOAD_NAME, { exact: false })).toBeVisible();
+    await expectNothingRan(page, seen, 'earlier versions on the record');
+
+    await page.goto('/history');
+    await page.getByLabel('Record reference').fill('PV-X3');
+    await page.getByRole('button', { name: 'Search the record' }).click();
+    await expect(page.getByText(IN_UPLOAD_NAME, { exact: false }).first()).toBeVisible();
+    await expectNothingRan(page, seen, 'the history of a record');
     await context.close();
   });
 
