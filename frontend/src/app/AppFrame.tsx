@@ -2,6 +2,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { Link, NavLink, Navigate, Outlet, useLocation, useMatch, useNavigate } from 'react-router';
 import { ApiError, logout } from '../api/client';
+import { DemoReset } from '../features/demo/DemoReset';
 import { HonestyLine } from '../ui/HonestyLine';
 import { Screen } from '../ui/Screen';
 import { ErrorWithRetry, Loading } from '../ui/states';
@@ -66,6 +67,7 @@ function Frame({ name, role }: { name: string; role: string }) {
             {info.data?.demo && !name.endsWith('(demo)') ? <span> (demo)</span> : null}
           </p>
           <div className="flex gap-2">
+            {info.data?.demo ? <DemoReset /> : null}
             <button type="button" onClick={() => void signOut()} className="rounded border border-slate-500 px-3 py-1 text-sm hover:bg-slate-100">
               Sign out
             </button>

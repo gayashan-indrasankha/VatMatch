@@ -138,8 +138,7 @@ function MonthNumbers({ month, data }: { month: string; data: Overview }) {
             <Link to="/unrecorded#credit-notes" className={link}>Credit notes waiting: {count(data.waitingCreditNotes)}</Link>
           </li>
           <li>
-            <Link to={recordsOf([['approved', 'true']])} className={link}>Approved, changed later: {count(data.changedLater)}</Link>
-            <span className="text-slate-700"> (the list shows all approved records of this month)</span>
+            <Link to={`/months/${month}/changed-later`} className={link}>Approved, changed later: {count(data.changedLater)}</Link>
           </li>
         </ul>
       </section>

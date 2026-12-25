@@ -1,5 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
+import { Pager } from './Pager';
 import { ResultLabel, type Outcome } from './ResultLabel';
 import { formatCents, formatMoney, formatMonth, toCents } from './money';
 
@@ -30,5 +31,12 @@ describe('ResultLabel', () => {
     const { container } = render(<ResultLabel outcome={outcome} />);
     expect(screen.getByText(word)).toHaveClass(text, background);
     expect(container.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
+  });
+});
+
+describe('Pager', () => {
+  it.each([[1, 'Page 1 of 1, 1 record'], [2, 'Page 1 of 1, 2 records'], [0, 'Page 1 of 1, 0 records']])('counts %i in the right number', (total, words) => {
+    render(<Pager page={0} size={50} total={total} what="records" onPage={() => undefined} />);
+    expect(screen.getByText(words)).toBeVisible();
   });
 });

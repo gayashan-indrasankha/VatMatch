@@ -19,6 +19,13 @@ describe('Selecting records', () => {
     expect(screen.queryByRole('button', { name: /Approve/ })).toBeNull();
   });
 
+  it('[R11] says 1 record in the singular in the summary and the pager', async () => {
+    serveApprover([matched(1)]);
+    await open();
+    expect(screen.getByText(/^1 record\. Your own VAT/)).toBeVisible();
+    expect(screen.getByText('Page 1 of 1, 1 record')).toBeVisible();
+  });
+
   it('[R13] adds the VAT to claim in whole cents, and not the VAT of the company', async () => {
     // 1000.10 + 2000.20 is 3000.3000000000004 in floating point, and the company's own VAT is 1,800.00 each.
     serveApprover([matched(1), matched(2, { vatToClaim: '2000.20' }), matched(3, { vatToClaim: '0.10' })]);

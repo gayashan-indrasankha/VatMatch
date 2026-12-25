@@ -127,7 +127,7 @@ describe('RecordsScreen', () => {
     expect(router.state.location.search).toBe('?sort=recordRef&result=AMOUNT_DIFFERS&result=POSSIBLE_DUPLICATE&result=NOT_REPORTED&result=UNCLEAR');
     await router.navigate(-1);
     await waitFor(() => expect(router.state.location.search).toBe('?result=UNCLEAR&sort=recordRef'));
-    expect(screen.getByRole('button', { name: /^Unclear/ })).toHaveAttribute('aria-pressed', 'true');
+    await waitFor(() => expect(screen.getByRole('button', { name: /^Unclear/ })).toHaveAttribute('aria-pressed', 'true'));
   });
 
   it('[R11] search and supplier go in the address', async () => {

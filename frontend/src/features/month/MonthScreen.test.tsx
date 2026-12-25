@@ -77,7 +77,7 @@ describe('MonthScreen', () => {
     expect(kind(/^net 14$/)).toBe(base + 'result=AMOUNT_DIFFERS&approved=false&difference=NET');
     expect(kind(/^VAT 9$/)).toBe(base + 'result=AMOUNT_DIFFERS&approved=false&difference=VAT');
     expect(kind(/^both 97$/)).toBe(base + 'result=AMOUNT_DIFFERS&approved=false&difference=BOTH');
-    expect(kind(/Approved, changed later: 0/)).toBe(base + 'approved=true');
+    expect(kind(/Approved, changed later: 0/)).toBe('/months/2026-10/changed-later');
     expect(kind(/Not in your records: 38 invoices/)).toBe('/unrecorded');
     expect(kind(/Credit notes waiting: 2/)).toBe('/unrecorded#credit-notes');
     expect(kind(/october.csv/)).toBe('/imports');

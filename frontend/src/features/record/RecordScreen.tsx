@@ -6,6 +6,8 @@ import { formatCents, formatDate, formatDateTime, formatMoney, formatMonth, isMo
 import { ResultLabel } from '../../ui/ResultLabel';
 import { Screen } from '../../ui/Screen';
 import { Empty, Loading, NotAMonth, QueryError } from '../../ui/states';
+import { useMe } from '../../app/session';
+import { NoteForm } from './NoteForm';
 import { ChangesList, NotesList } from '../../ui/Versions';
 
 const link = 'text-blue-900 underline hover:bg-blue-50';
@@ -59,6 +61,7 @@ function Sides({ detail, invoice }: { detail: RecordDetail; invoice: Invoice | n
 
 function Loaded({ detail }: { detail: RecordDetail }) {
   const { record, invoice, approval } = detail;
+  const preparer = useMe().data?.role === 'PREPARER';
   return (
     <>
       <div className="flex flex-wrap items-center gap-2">
@@ -136,6 +139,7 @@ function Loaded({ detail }: { detail: RecordDetail }) {
       <section aria-labelledby="notes-heading" className="space-y-1">
         <h2 id="notes-heading" className="text-base font-semibold">Notes</h2>
         {detail.notes.length === 0 ? <Empty>No note was written about this record.</Empty> : <NotesList notes={detail.notes} />}
+        {preparer && record.result !== 'MATCHED' ? <NoteForm recordId={record.id} /> : null}
       </section>
 
       <section aria-labelledby="earlier-heading" className="space-y-1">
