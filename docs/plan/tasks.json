@@ -621,6 +621,32 @@
       "tests": ["ApproveDialog.test.tsx"], "verify": ["frontend"]
     },
     {
+      "id": "VM-45", "title": "Keep values of a failed request out of the log", "kind": "fix", "epic": "Proof", "day": 5,
+      "agent": "backend-engineer", "size": "S", "after": ["VM-27"], "covers": ["T19"],
+      "files": ["backend/src/main/java/lk/vatmatch/common/ApiExceptionHandler.java", "backend/src/test/java/lk/vatmatch/security/UnexpectedErrorIT.java"],
+      "read": ["docs/security.md#threats"],
+      "deliver": "An unexpected error is logged so that it can still be found, but without the message of the exception or of its causes, so no value from the database reaches the log",
+      "accept": [
+        "After a database error whose message names a made-up TIN, the log has the line that an unexpected error ended a request, and not the TIN",
+        "The log still says which kind of error it was and where it happened",
+        "A test fails without the fix"
+      ],
+      "tests": ["UnexpectedErrorIT"], "verify": ["backend"]
+    },
+    {
+      "id": "VM-46", "title": "Make the sign-in retry test wait for the answer", "kind": "fix", "epic": "Proof", "day": 5,
+      "agent": "frontend-engineer", "size": "S", "after": ["VM-03"], "covers": ["R19"],
+      "files": ["frontend/src/features/sign-in/SignInScreen.test.tsx"],
+      "read": ["docs/quality.md#kinds-of-tests"],
+      "deliver": "The test 'offers a retry when the demo accounts cannot be loaded' no longer fails on a slow machine",
+      "accept": [
+        "The cause of the slow alert is found and written in the report, and the test waits for the answer, not for a fixed time",
+        "The other waits in the sign-in tests are checked for the same problem",
+        "What the test checks does not change"
+      ],
+      "tests": ["SignInScreen.test.tsx"], "verify": ["frontend"]
+    },
+    {
       "id": "VM-38", "title": "Simulate a tax portal", "kind": "feature", "epic": "Later", "day": 8, "optional": true,
       "agent": "backend-engineer", "size": "L", "after": ["VM-37"], "covers": [],
       "files": ["portal/**"],

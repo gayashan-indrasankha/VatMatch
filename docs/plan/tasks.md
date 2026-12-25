@@ -52,6 +52,8 @@ Sizes are estimates of the agents' time from start to merge, with checks, review
 | [VM-37](#vm-37-release-version-100) | Release version 1.0.0 | lead | S | 7 | VM-35, VM-36 | - |
 | [VM-41](#vm-41-use-the-azure-regions-the-subscription-allows) | Use the Azure regions the subscription allows | lead | S | 4 | VM-01 | - |
 | [VM-43](#vm-43-give-the-focus-to-the-dialog-after-an-approval) | Give the focus to the dialog after an approval | frontend-engineer | S | 5 | VM-23 | Q5 |
+| [VM-45](#vm-45-keep-values-of-a-failed-request-out-of-the-log) | Keep values of a failed request out of the log | backend-engineer | S | 5 | VM-27 | T19 |
+| [VM-46](#vm-46-make-the-sign-in-retry-test-wait-for-the-answer) | Make the sign-in retry test wait for the answer | frontend-engineer | S | 5 | VM-03 | R19 |
 | [VM-38](#vm-38-simulate-a-tax-portal) | Simulate a tax portal (optional) | backend-engineer | L | 8 | VM-37 | - |
 
 ## VM-01 Add the development plan
@@ -638,6 +640,32 @@ After an approval, the dialog that says the records are approved has the focus, 
 - **Accepted when:**
   - After the confirm button is pressed with the keyboard, the focus is inside the dialog that says the records are approved, and Escape closes it and gives the focus back
   - A test fails without the fix
+
+## VM-45 Keep values of a failed request out of the log
+
+An unexpected error is logged so that it can still be found, but without the message of the exception or of its causes, so no value from the database reaches the log.
+
+- **Who and where:** backend-engineer, on `fix/VM-45-keep-values-of-a-failed-request-out-of-the-log`, in `backend/src/main/java/lk/vatmatch/common/ApiExceptionHandler.java`, `backend/src/test/java/lk/vatmatch/security/UnexpectedErrorIT.java`
+- **Read first:** [security.md, threats](../security.md#threats)
+- **Tests that must exist and pass:** `UnexpectedErrorIT`
+- **Checked with:** `mvnw -B -ntp verify`
+- **Accepted when:**
+  - After a database error whose message names a made-up TIN, the log has the line that an unexpected error ended a request, and not the TIN
+  - The log still says which kind of error it was and where it happened
+  - A test fails without the fix
+
+## VM-46 Make the sign-in retry test wait for the answer
+
+The test 'offers a retry when the demo accounts cannot be loaded' no longer fails on a slow machine.
+
+- **Who and where:** frontend-engineer, on `fix/VM-46-make-the-sign-in-retry-test-wait-for-the-answer`, in `frontend/src/features/sign-in/SignInScreen.test.tsx`
+- **Read first:** [quality.md, kinds of tests](../quality.md#kinds-of-tests)
+- **Tests that must exist and pass:** `SignInScreen.test.tsx`
+- **Checked with:** `npm ci --no-audit --no-fund && npm run check`
+- **Accepted when:**
+  - The cause of the slow alert is found and written in the report, and the test waits for the answer, not for a fixed time
+  - The other waits in the sign-in tests are checked for the same problem
+  - What the test checks does not change
 
 ## VM-38 Simulate a tax portal
 
