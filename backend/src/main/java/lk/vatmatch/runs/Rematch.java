@@ -71,13 +71,12 @@ public class Rematch {
                   money(rs.getBigDecimal(14)));
           ResultRow row = null;
           if (result != null) {
-            long invoice = rs.getLong(11);
             row =
                 new ResultRow(
                     result,
                     rs.getString(9),
                     rs.getString(10),
-                    rs.wasNull() ? null : invoice,
+                    rs.getObject(11, Long.class),
                     money(rs.getBigDecimal(13)),
                     money(rs.getBigDecimal(14)),
                     rs.getInt(15),
