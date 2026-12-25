@@ -51,10 +51,11 @@ import tools.jackson.databind.json.JsonMapper;
  * Q3, the speed on the development PC (docs/quality.md#speed-q3). It runs only with {@code mvnw
  * verify -Pspeed}, by hand, with nothing else running. Each measurement runs twice to warm up and
  * then five times. After the timed runs, the answers are checked, so a fast wrong answer fails and
- * the checks add no time: the generated months are compared with the right answers of the
- * generator, the one-supplier cases with the reasons that MatcherSpeedTest expects, and the import
- * with exact counts for the seed. The test never checks a target: a miss is a number in the report
- * and not a failure.
+ * the checks add no time: the generated months are compared exactly (seed 31001, counted as in the
+ * evaluation's Judge) with the right answers of the generator exactly (the numbers of seed 31001
+ * are fixed, and a match is wrong in the same cases as in the evaluation's Judge), the one-supplier
+ * cases with the reasons that MatcherSpeedTest expects, and the import with exact counts for the
+ * seed. The test never checks a target: a miss is a number in the report and not a failure.
  */
 @Tag("Q3")
 @EnabledIfSystemProperty(named = "vatmatch.speed", matches = "true")
@@ -106,7 +107,9 @@ class SpeedIT extends DatabaseTestBase {
       List<InvoiceLine> invoices = invoices(month);
       var timed = measure(() -> Matcher.match(records, invoices));
       var runs = timed.runs();
-      assertRightAnswers(month, records, invoices, timed.last());
+      // Exact for seed 31001. The generator and the matcher have no randomness, so a different
+      // number means that one of them changed.
+      assertThat(tally(month, invoices, timed.last())).isEqualTo(EXPECTED_TALLY.get(size));
       RESULTS.add(
           new Measured(
               "Matching alone",
@@ -192,10 +195,75 @@ class SpeedIT extends DatabaseTestBase {
     }
   }
 
+  @Test
+  @org.junit.jupiter.api.Order(3)
+  void measuresMatchingAloneWhenThousandsOfRawNumbersTidyToTheSameNumber() {
+    // "INV-1", "inv/01", "Inv 001" ... 5,000 different raw numbers that all tidy to INV|1. The
+    // database refuses a repeated raw number, so each one is unique: the zeros and the case and
+    // separator change with i % 100, and the spaces at the start with i / 100.
+    int count = 5000;
+    String tin = "999100001";
+    String[] separators = {"-", "/", " "};
+    List<InvoiceLine> invoices = new ArrayList<>();
+    for (int i = 0; i < count; i++) {
+      String raw =
+          " ".repeat(i / 100)
+              + (i % 2 == 0 ? "INV" : "inv")
+              + separators[i % 3]
+              + "0".repeat(i % 100)
+              + "1";
+      invoices.add(
+          new InvoiceLine(
+              i + 1L,
+              tin,
+              raw,
+              new java.math.BigDecimal("1000.00"),
+              new java.math.BigDecimal("180.00"),
+              new java.math.BigDecimal("1000.00"),
+              new java.math.BigDecimal("180.00"),
+              false));
+    }
+    assertThat(invoices.stream().map(InvoiceLine::number).distinct().count()).isEqualTo(count);
+    // The rules of docs/design.md: INV-2 is one slip from INV|1 but fits no number, so no check
+    // finds it (not reported). INV-1 is the same number as all 5,000 invoices, so several unused
+    // invoices fit the number (check 4 of "Check what is left", unclear). No amount fits in both.
+    record Shape(String number, String detail, Reason reason) {}
+    for (Shape c :
+        List.of(
+            new Shape(
+                "INV-2",
+                "5000 records numbered INV-2, 5000 raw numbers that all tidy to INV|1, no amount"
+                    + " fits (round 3)",
+                Reason.NOTHING_FOUND),
+            new Shape(
+                "INV-1",
+                "5000 records numbered INV-1, 5000 raw numbers that all tidy to INV|1, no amount"
+                    + " fits (rounds 1 and 2)",
+                Reason.SEVERAL_INVOICES_FIT))) {
+      List<PurchaseLine> records = new ArrayList<>();
+      for (int i = 1; i <= count; i++) {
+        records.add(
+            new PurchaseLine(
+                i,
+                "PV-" + i,
+                tin,
+                c.number(),
+                java.time.LocalDate.parse("2027-01-05"),
+                new java.math.BigDecimal("1500.00"),
+                new java.math.BigDecimal("270.00")));
+      }
+      var timed = measure(() -> Matcher.match(records, invoices));
+      Matching m = timed.last();
+      assertThat(m.outcomes()).hasSize(count);
+      assertThat(m.outcomes()).allMatch(o -> o.reason() == c.reason());
+      RESULTS.add(new Measured("Matching alone (extra)", c.detail(), timed.runs(), "none"));
+    }
+  }
+
   // ---- through the API ----
 
   @Test
-  @org.junit.jupiter.api.Order(3)
+  @org.junit.jupiter.api.Order(4)
   void measuresTheSupplierZipOf5000AndTheApprovalThroughTheApi() throws Exception {
     ApiClient api = new ApiClient(port, json);
     var preparer = api.signIn("preparer", PREPARER_PASSWORD);
@@ -290,6 +358,14 @@ class SpeedIT extends DatabaseTestBase {
 
   // ---- helpers ----
 
+  /** The right answers of seed 31001 by size: records, should match, matched right, wrong. */
+  private static final Map<Integer, Tally> EXPECTED_TALLY =
+      Map.of(
+          1000, new Tally(1000, 873, 860, 0),
+          5000, new Tally(5000, 4367, 4330, 1),
+          10000, new Tally(10000, 8729, 8633, 0),
+          20000, new Tally(20000, 17349, 17092, 0));
+
   /** What the import of seed 31001 with 5,200 records must leave in the tables. */
   private static final Map<String, Long> EXPECTED_RESULTS =
       Map.of(
@@ -340,15 +416,18 @@ class SpeedIT extends DatabaseTestBase {
     }
   }
 
+  /** What the matcher got right and wrong, counted as in the evaluation's Judge. */
+  record Tally(int records, int shouldMatch, int matchedRight, int matchedWrong) {}
+
   /**
-   * Compares the matcher with the right answers of the generator. A matcher that said "nothing
-   * found" for everything has no recall, and one that matched wildly has wrong matches.
+   * Compares the matcher with the right answers of the generator, with the rule of the evaluation's
+   * Judge: a match is right only if it names the invoice of the answer and the answer allows a
+   * match. A match for a record whose right answer is "amount differs", "not reported", "no match"
+   * or "possible duplicate" is wrong, and so is a match of a duplicate that names another invoice.
    */
-  private static void assertRightAnswers(
-      GeneratedMonth month, List<PurchaseLine> records, List<InvoiceLine> invoices, Matching m) {
+  static Tally tally(GeneratedMonth month, List<InvoiceLine> invoices, Matching m) {
     Map<Long, InvoiceLine> invoiceById = new HashMap<>();
     invoices.forEach(i -> invoiceById.put(i.id(), i));
-    assertThat(m.outcomes()).hasSize(records.size());
     int shouldMatch = 0;
     int matchedRight = 0;
     int matchedWrong = 0;
@@ -360,22 +439,24 @@ class SpeedIT extends DatabaseTestBase {
           invoice != null
               && invoice.supplierTin().equals(answer.supplierTin())
               && invoice.number().equals(answer.invoiceNumber());
+      boolean rightMatch = matched && named && mayBeMatched(answer.answer());
       if (answer.answer() == RightAnswer.MATCH) {
         shouldMatch++;
-        if (matched && named) {
+        if (rightMatch) {
           matchedRight++;
         }
       }
-      if (matched && !named && answer.answer() != RightAnswer.ONE_MATCH_ONE_DUPLICATE) {
+      if (matched && !rightMatch) {
         matchedWrong++;
       }
     }
-    // The evaluation of docs/benchmarks/matching.md has 98% recall and 0.006% wrong matches.
-    assertThat(shouldMatch).isGreaterThan(records.size() / 3);
-    assertThat(matchedRight)
-        .as("right matches of %d".formatted(shouldMatch))
-        .isGreaterThanOrEqualTo((int) (shouldMatch * 0.95));
-    assertThat(matchedWrong).as("wrong matches").isLessThanOrEqualTo(records.size() / 200);
+    return new Tally(m.outcomes().size(), shouldMatch, matchedRight, matchedWrong);
+  }
+
+  private static boolean mayBeMatched(RightAnswer answer) {
+    return answer == RightAnswer.MATCH
+        || answer == RightAnswer.PERSON_DECIDES
+        || answer == RightAnswer.ONE_MATCH_ONE_DUPLICATE;
   }
 
   /** Records in file order with the ids 1, 2, 3 and so on. */
@@ -395,11 +476,32 @@ class SpeedIT extends DatabaseTestBase {
     return lines;
   }
 
-  /** Invoices only. Credit notes are left out, because they change no timing that matters here. */
-  private static List<InvoiceLine> invoices(GeneratedMonth month) {
+  /**
+   * The invoices with the amounts left after their credit notes, as the evaluation builds them.
+   * Without this, a record that forgot a credit note would look right and be matched.
+   */
+  static List<InvoiceLine> invoices(GeneratedMonth month) {
+    Map<String, java.math.BigDecimal[]> credit = new HashMap<>();
+    for (GeneratedDocument d : month.documents()) {
+      if (d.creditNote()) {
+        java.math.BigDecimal[] sum =
+            credit.computeIfAbsent(
+                d.supplierTin() + "|" + d.creditedNumber(),
+                k ->
+                    new java.math.BigDecimal[] {
+                      java.math.BigDecimal.ZERO, java.math.BigDecimal.ZERO
+                    });
+        sum[0] = sum[0].add(d.net());
+        sum[1] = sum[1].add(d.vat());
+      }
+    }
     List<InvoiceLine> lines = new ArrayList<>();
     for (GeneratedDocument d : month.documents()) {
       if (!d.creditNote()) {
+        java.math.BigDecimal[] off =
+            credit.getOrDefault(
+                d.supplierTin() + "|" + d.number(),
+                new java.math.BigDecimal[] {java.math.BigDecimal.ZERO, java.math.BigDecimal.ZERO});
         lines.add(
             new InvoiceLine(
                 lines.size() + 1L,
@@ -407,8 +509,8 @@ class SpeedIT extends DatabaseTestBase {
                 d.number(),
                 d.net(),
                 d.vat(),
-                d.net(),
-                d.vat(),
+                d.net().subtract(off[0]),
+                d.vat().subtract(off[1]),
                 false));
       }
     }
@@ -465,6 +567,6 @@ class SpeedIT extends DatabaseTestBase {
       double limit = Double.parseDouble(m.target().replaceAll("[^0-9]", ""));
       return m.median() < limit ? "yes" : "NO";
     }
-    return "see text";
+    return m.target().equals("none") ? "not applicable" : "see text";
   }
 }
