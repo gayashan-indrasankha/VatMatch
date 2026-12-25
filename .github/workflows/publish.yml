@@ -1,0 +1,51 @@
+# Stores the tested image of main on GHCR. It only starts by hand, and nobody starts it before Gayashan's yes for VM-29.
+# See docs/delivery.md#the-image. The token of the run is the only sign-in, so no password is stored anywhere.
+name: Publish
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  publish:
+    name: Publish
+    # Whatever branch somebody picks in the form, only main is stored.
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - name: Build the image and start it once
+        run: node deploy/check-image.mjs
+      - name: Store it
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ACTOR: ${{ github.actor }}
+          REPOSITORY: ${{ github.repository }}
+          COMMIT: ${{ github.sha }}
+        run: |
+          name="ghcr.io/${REPOSITORY,,}"
+          echo "$TOKEN" | docker login ghcr.io -u "$ACTOR" --password-stdin
+          docker tag vatmatch:check "$name:$COMMIT"
+          docker tag vatmatch:check "$name:main"
+          docker push "$name:$COMMIT"
+          docker push "$name:main"
+          docker inspect --format '{{index .RepoDigests 0}}' "$name:$COMMIT"
