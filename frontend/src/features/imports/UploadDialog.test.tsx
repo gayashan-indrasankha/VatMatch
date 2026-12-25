@@ -178,7 +178,7 @@ describe('UploadDialog', () => {
 
   it.each([
     ['[R2] says that nothing was saved when the file is too large', () => problem(413, 'TOO_LARGE', 'Too large'), /larger than 20 MB. Nothing was saved/],
-    ['[R2] says how long to wait when two uploads are running', () => problem(503, 'BUSY', 'Busy', {}, { 'Retry-After': '10' }), /The server is busy with another upload, approval or reset.*Nothing was saved. Try again in 10 seconds/],
+    ['[R2] says how long to wait when another upload, approval or reset is running', () => problem(503, 'BUSY', 'Busy', {}, { 'Retry-After': '10' }), /The server is busy with another upload, approval or reset.*Nothing was saved. Try again in 10 seconds/],
     ['[R1] shows the reason when the whole file is refused', () => problem(400, 'FILE_REFUSED', 'Refused', { detail: 'The header is missing the column vat.' }), /The header is missing the column vat. Nothing was saved/],
   ])('%s', async (_name, answer, words) => {
     server.use(http.post('/api/months/:month/purchases', answer));

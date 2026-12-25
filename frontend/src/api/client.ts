@@ -1,6 +1,7 @@
 import type {
   CreditNotePage,
   DemoAccount,
+  HistoryPage,
   Import,
   ImportPage,
   ImportProblemPage,
@@ -9,6 +10,8 @@ import type {
   MonthSummary,
   Overview,
   Problem,
+  RecordDetail,
+  RecordHistory,
   RecordPage,
   RemovalsProblem,
   Sample,
@@ -69,6 +72,9 @@ export const listSuppliers = (month: string) => send<SupplierSummary[]>('GET', `
 export const listRecords = (month: string, query: string) =>
   send<RecordPage>('GET', `/api/months/${month}/records${query ? `?${query}` : ''}`);
 
+export const getRecord = (id: number) => send<RecordDetail>('GET', `/api/records/${id}`);
+export const getRecordHistory = (recordRef: string) => send<RecordHistory>('GET', `/api/record-history?recordRef=${encodeURIComponent(recordRef)}`);
+export const listHistory = (page: number, size: number) => send<HistoryPage>('GET', `/api/history?page=${page}&size=${size}`);
 
 const fileBody = (file: File) => {
   const form = new FormData();
