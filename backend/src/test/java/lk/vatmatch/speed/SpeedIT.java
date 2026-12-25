@@ -10,7 +10,9 @@ import java.nio.file.Path;
 import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.zip.ZipEntry;
@@ -21,9 +23,15 @@ import lk.vatmatch.demo.generator.GeneratedMonth;
 import lk.vatmatch.demo.generator.GeneratedRecord;
 import lk.vatmatch.demo.generator.MonthGenerator;
 import lk.vatmatch.demo.generator.Profile;
+import lk.vatmatch.demo.generator.RecordAnswer;
+import lk.vatmatch.demo.generator.RightAnswer;
 import lk.vatmatch.matching.InvoiceLine;
+import lk.vatmatch.matching.MatchOutcome;
 import lk.vatmatch.matching.Matcher;
+import lk.vatmatch.matching.Matching;
 import lk.vatmatch.matching.PurchaseLine;
+import lk.vatmatch.matching.Reason;
+import lk.vatmatch.matching.Result;
 import lk.vatmatch.support.ApiClient;
 import lk.vatmatch.support.MatchedMonth;
 import org.junit.jupiter.api.AfterAll;
@@ -42,8 +50,11 @@ import tools.jackson.databind.json.JsonMapper;
 /**
  * Q3, the speed on the development PC (docs/quality.md#speed-q3). It runs only with {@code mvnw
  * verify -Pspeed}, by hand, with nothing else running. Each measurement runs twice to warm up and
- * then five times. The test checks that the answers are right, so a fast wrong answer fails, but it
- * never checks a target: a miss is a number in the report and not a failure.
+ * then five times. After the timed runs, the answers are checked, so a fast wrong answer fails and
+ * the checks add no time: the generated months are compared with the right answers of the
+ * generator, the one-supplier cases with the reasons that MatcherSpeedTest expects, and the import
+ * with exact counts for the seed. The test never checks a target: a miss is a number in the report
+ * and not a failure.
  */
 @Tag("Q3")
 @EnabledIfSystemProperty(named = "vatmatch.speed", matches = "true")
@@ -56,6 +67,8 @@ class SpeedIT extends DatabaseTestBase {
   private static final int WARM_UP = 2;
   private static final int RUNS = 5;
   private static final long SEED = 31001;
+  // About 5,200 records give more than 5,000 supplier files, and the zip takes the first 5,000.
+  private static final int IMPORT_RECORDS = 5200;
   private static final YearMonth MONTH = YearMonth.of(2027, 1);
 
   /** One finished measurement, in milliseconds. */
@@ -91,12 +104,9 @@ class SpeedIT extends DatabaseTestBase {
       GeneratedMonth month = MonthGenerator.generate(SEED, MONTH, size, Profile.TYPICAL);
       List<PurchaseLine> records = records(month);
       List<InvoiceLine> invoices = invoices(month);
-      var runs =
-          measure(() -> {
-            int outcomes = Matcher.match(records, invoices).outcomes().size();
-            assertThat(outcomes).isEqualTo(records.size());
-            return null;
-          });
+      var timed = measure(() -> Matcher.match(records, invoices));
+      var runs = timed.runs();
+      assertRightAnswers(month, records, invoices, timed.last());
       RESULTS.add(
           new Measured(
               "Matching alone",
@@ -125,8 +135,32 @@ class SpeedIT extends DatabaseTestBase {
               new java.math.BigDecimal("180.00"),
               false));
     }
-    // Same numbers: the easy end. Numbers that fit nothing: every record could be every invoice.
-    for (String prefix : new String[] {"INV-", "ZZZ "}) {
+    // The cases of MatcherSpeedTest: equal numbers, and three ways in which every record could be
+    // every invoice. "ZZZ " fits no number, "INW-" is one changed letter from every number, and
+    // "INV-" with wrong amounts names exactly one invoice but no amount fits.
+    record Case(String prefix, String net, String vat, String detail, Reason reason) {}
+    for (Case c :
+        List.of(
+            new Case(
+                "INV-", "1000.00", "180.00", "numbers equal to the invoices", Reason.SAME_NUMBER),
+            new Case(
+                "ZZZ ",
+                "1000.00",
+                "180.00",
+                "numbers that fit no invoice",
+                Reason.ONLY_AMOUNT_FITS),
+            new Case(
+                "INW-",
+                "1000.00",
+                "180.00",
+                "numbers one changed letter from every invoice",
+                Reason.SEVERAL_INVOICES_FIT),
+            new Case(
+                "INV-",
+                "1500.00",
+                "270.00",
+                "equal numbers, no amount fits",
+                Reason.AMOUNTS_DIFFER))) {
       List<PurchaseLine> records = new ArrayList<>();
       for (int i = 1; i <= count; i++) {
         records.add(
@@ -134,24 +168,26 @@ class SpeedIT extends DatabaseTestBase {
                 i,
                 "PV-" + i,
                 tin,
-                prefix + i,
+                c.prefix() + i,
                 java.time.LocalDate.parse("2027-01-05"),
-                new java.math.BigDecimal("1000.00"),
-                new java.math.BigDecimal("180.00")));
+                new java.math.BigDecimal(c.net()),
+                new java.math.BigDecimal(c.vat())));
       }
-      var runs =
-          measure(() -> {
-            assertThat(Matcher.match(records, invoices).outcomes()).hasSize(count);
-            return null;
-          });
+      var timed = measure(() -> Matcher.match(records, invoices));
+      Matching m = timed.last();
+      assertThat(m.outcomes()).hasSize(count);
+      assertThat(m.outcomes()).allMatch(o -> o.reason() == c.reason());
+      if (c.reason() == Reason.ONLY_AMOUNT_FITS) {
+        assertThat(m.outcomes()).allMatch(o -> o.couldBe() == count && o.couldBeIds().size() == 20);
+      }
+      if (c.reason() == Reason.SAME_NUMBER) {
+        assertThat(m.unrecordedInvoiceIds()).isEmpty();
+      }
       RESULTS.add(
           new Measured(
               "Matching alone",
-              "5000 records of one supplier, one amount, "
-                  + (prefix.equals("INV-")
-                      ? "numbers equal to the invoices"
-                      : "numbers that fit no invoice (worst case)"),
-              runs,
+              "5000 records of one supplier, one amount, " + c.detail(),
+              timed.runs(),
               "under 1000 ms"));
     }
   }
@@ -165,13 +201,13 @@ class SpeedIT extends DatabaseTestBase {
     var preparer = api.signIn("preparer", PREPARER_PASSWORD);
     var approver = api.signIn("approver", APPROVER_PASSWORD);
 
-    GeneratedMonth month = MonthGenerator.generate(SEED, MONTH, 5000, Profile.TYPICAL);
+    GeneratedMonth month = MonthGenerator.generate(SEED, MONTH, IMPORT_RECORDS, Profile.TYPICAL);
     byte[] csv = month.purchasesCsv();
-    List<GeneratedDocument> first =
-        month.documents().subList(0, Math.min(5000, month.documents().size()));
+    assertThat(month.documents().size()).as("files of the generated month").isGreaterThan(5000);
+    List<GeneratedDocument> first = month.documents().subList(0, 5000);
     byte[] zip = zipOf(month, first);
     NOTES.add(
-        "The zip holds %d of the %d files of the generated month (a zip may hold 5,000 at most), %d KB."
+        "The zip holds the first %d of the %d files of the generated month, %d KB."
             .formatted(first.size(), month.documents().size(), zip.length / 1024));
 
     List<Double> importRuns = new ArrayList<>();
@@ -188,11 +224,12 @@ class SpeedIT extends DatabaseTestBase {
       var documents = api.upload(preparer, "/api/supplier-documents", "documents.zip", zip);
       double ms = (System.nanoTime() - t0) / 1e6;
       assertThat(documents.status()).as(documents.body().toString()).isEqualTo(201);
-      long matched =
-          jdbc.queryForObject(
-              "SELECT count(*) FROM match_result WHERE result = 'MATCHED'", Long.class);
-      assertThat(matched).as("records matched by the import").isGreaterThan(2000);
-      assertThat(count("supplier_invoice")).isGreaterThan(3000);
+      // Exact for seed 31001 and 5,200 records. The generator and the matcher have no randomness,
+      // so a different count means that one of them changed or that the import lost something.
+      assertThat(resultCounts()).isEqualTo(EXPECTED_RESULTS);
+      assertThat(count("supplier_invoice")).isEqualTo(EXPECTED_INVOICES);
+      assertThat(count("credit_note")).isEqualTo(EXPECTED_CREDIT_NOTES);
+      assertThat(count("purchase")).isEqualTo(IMPORT_RECORDS);
 
       JsonNode list = api.get(approver, "/api/months/2027-01/record-ids").body();
       List<Long> ids = new ArrayList<>();
@@ -213,7 +250,8 @@ class SpeedIT extends DatabaseTestBase {
     RESULTS.add(
         new Measured(
             "Import and match supplier files through the API",
-            "one zip of %d files, 5000 purchase records already uploaded".formatted(first.size()),
+            "one zip of %d files, %d purchase records already uploaded"
+                .formatted(first.size(), IMPORT_RECORDS),
             importRuns,
             "under 15000 ms"));
     RESULTS.add(
@@ -252,28 +290,92 @@ class SpeedIT extends DatabaseTestBase {
 
   // ---- helpers ----
 
+  /** What the import of seed 31001 with 5,200 records must leave in the tables. */
+  private static final Map<String, Long> EXPECTED_RESULTS =
+      Map.of(
+          "AMOUNT_DIFFERS", 213L,
+          "MATCHED", 4420L,
+          "NOT_REPORTED", 337L,
+          "POSSIBLE_DUPLICATE", 21L,
+          "UNCLEAR", 209L);
+
+  private static final long EXPECTED_INVOICES = 4952;
+  private static final long EXPECTED_CREDIT_NOTES = 48;
+
+  private Map<String, Long> resultCounts() {
+    Map<String, Long> counts = new java.util.TreeMap<>();
+    jdbc.query(
+        "SELECT result, count(*) AS n FROM match_result GROUP BY result",
+        rs -> {
+          counts.put(rs.getString("result"), rs.getLong("n"));
+        });
+    return counts;
+  }
+
   private long count(String table) {
     return jdbc.queryForObject("SELECT count(*) FROM " + table, Long.class);
   }
 
-  /** Two runs to warm up, then five measured runs. Returns the five, in milliseconds. */
-  private static List<Double> measure(Callable<?> work) {
+  /** The five measured times in milliseconds, and the answer of the last run. */
+  record Timed<T>(List<Double> runs, T last) {}
+
+  /** Two runs to warm up, then five measured runs. The answer is not looked at while timing. */
+  private static <T> Timed<T> measure(Callable<T> work) {
     try {
+      T last = null;
       for (int i = 0; i < WARM_UP; i++) {
-        work.call();
+        last = work.call();
       }
       List<Double> runs = new ArrayList<>();
       for (int i = 0; i < RUNS; i++) {
         long t0 = System.nanoTime();
-        work.call();
+        last = work.call();
         runs.add((System.nanoTime() - t0) / 1e6);
       }
-      return runs;
+      return new Timed<>(runs, last);
     } catch (RuntimeException | Error e) {
       throw e;
     } catch (Exception e) {
       throw new IllegalStateException(e);
     }
+  }
+
+  /**
+   * Compares the matcher with the right answers of the generator. A matcher that said "nothing
+   * found" for everything has no recall, and one that matched wildly has wrong matches.
+   */
+  private static void assertRightAnswers(
+      GeneratedMonth month, List<PurchaseLine> records, List<InvoiceLine> invoices, Matching m) {
+    Map<Long, InvoiceLine> invoiceById = new HashMap<>();
+    invoices.forEach(i -> invoiceById.put(i.id(), i));
+    assertThat(m.outcomes()).hasSize(records.size());
+    int shouldMatch = 0;
+    int matchedRight = 0;
+    int matchedWrong = 0;
+    for (MatchOutcome o : m.outcomes()) {
+      RecordAnswer answer = month.answers().get((int) o.purchaseId() - 1);
+      boolean matched = o.result() == Result.MATCHED;
+      InvoiceLine invoice = matched ? invoiceById.get(o.invoiceId()) : null;
+      boolean named =
+          invoice != null
+              && invoice.supplierTin().equals(answer.supplierTin())
+              && invoice.number().equals(answer.invoiceNumber());
+      if (answer.answer() == RightAnswer.MATCH) {
+        shouldMatch++;
+        if (matched && named) {
+          matchedRight++;
+        }
+      }
+      if (matched && !named && answer.answer() != RightAnswer.ONE_MATCH_ONE_DUPLICATE) {
+        matchedWrong++;
+      }
+    }
+    // The evaluation of docs/benchmarks/matching.md has 98% recall and 0.006% wrong matches.
+    assertThat(shouldMatch).isGreaterThan(records.size() / 3);
+    assertThat(matchedRight)
+        .as("right matches of %d".formatted(shouldMatch))
+        .isGreaterThanOrEqualTo((int) (shouldMatch * 0.95));
+    assertThat(matchedWrong).as("wrong matches").isLessThanOrEqualTo(records.size() / 200);
   }
 
   /** Records in file order with the ids 1, 2, 3 and so on. */
