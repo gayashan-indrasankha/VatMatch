@@ -21,6 +21,28 @@ const ink: SupplierToAsk = {
   records: [{ recordRef: 'PV-1012', invoiceNumber: 'INK-1', invoiceDate: '2026-10-15', net: '500.00', vat: '90.00', result: 'NOT_REPORTED', message: 'We could not find your invoice INK-1.', supplierInvoiceNumber: null, supplierNet: null, supplierVat: null }],
 };
 
+const CSV_HEADER = ['Supplier TIN', 'Supplier', 'Record', 'Our invoice number', 'Invoice date', 'Our net', 'Our VAT', 'What to check', 'Your invoice number', 'Your net', 'Your VAT', 'Message'];
+const quoted = (cells: (string | null)[]) => cells.map((cell) => `"${(cell ?? '').replaceAll('"', '""')}"`).join(',') + '\r\n';
+
+/** The file as the server writes it (SupplierCsv): twelve quoted columns, the record in the third, and CRLF at the end of each line. */
+function csvOf(list: SupplierToAsk[]) {
+  return quoted(CSV_HEADER) + list.flatMap((entry) => entry.records.map((row) => quoted([
+    entry.supplierTin, entry.supplierName, row.recordRef, row.invoiceNumber, row.invoiceDate, row.net, row.vat, row.result, row.supplierInvoiceNumber, row.supplierNet, row.supplierVat, row.message,
+  ]))).join('');
+}
+
+/** The Record column of a CSV text, read with the quotes and the line ends of the file. */
+function recordsOfCsv(text: string): string[] {
+  const lines = text.split('\r\n');
+  expect(lines.pop()).toBe('');
+  expect(lines[0]).toMatch(/^"Supplier TIN","Supplier","Record",/);
+  return lines.slice(1).map((line) => {
+    const cells = line.match(/"(?:[^"]|"")*"/g) ?? [];
+    expect(cells).toHaveLength(12);
+    return (cells[2] ?? '').slice(1, -1).replaceAll('""', '"');
+  });
+}
+
 /** The server of the contract: the list and the CSV come from the same rows, and both obey the supplier filter. */
 function serve(all: SupplierToAsk[] = [paper, ink]) {
   const pick = (request: Request) => {
@@ -30,8 +52,7 @@ function serve(all: SupplierToAsk[] = [paper, ink]) {
   server.use(
     http.get('/api/months/2026-10/suppliers', () => HttpResponse.json(all.map((entry) => ({ supplierTin: entry.supplierTin, supplierName: entry.supplierName, records: entry.records.length })))),
     http.get('/api/months/2026-10/supplier-list', ({ request }) => HttpResponse.json(pick(request))),
-    http.get('/api/months/2026-10/supplier-list.csv', ({ request }) =>
-      new HttpResponse(['recordRef', ...pick(request).flatMap((entry) => entry.records.map((row) => row.recordRef))].join('\n'), { headers: { 'Content-Type': 'text/csv' } })),
+    http.get('/api/months/2026-10/supplier-list.csv', ({ request }) => new HttpResponse(csvOf(pick(request)), { headers: { 'Content-Type': 'text/csv' } })),
     ...signedInHandlers(),
   );
 }
@@ -67,7 +88,7 @@ describe('SuppliersScreen', () => {
     await screen.findByRole('table', { name: 'What Sample Ink has to check' });
     const all = screen.getByRole('link', { name: 'Download all suppliers as CSV' });
     const shown = () => screen.getAllByRole('rowheader').map((cell) => cell.textContent).filter((text) => text?.startsWith('PV-'));
-    const downloaded = async (href: string | null) => (await (await fetch(href ?? '')).text()).split('\n').slice(1);
+    const downloaded = async (href: string | null) => recordsOfCsv(await (await fetch(href ?? '')).text());
     expect(await downloaded(all.getAttribute('href'))).toEqual(shown());
     expect(shown()).toEqual(['PV-1006', 'PV-1009', 'PV-1012']);
 
