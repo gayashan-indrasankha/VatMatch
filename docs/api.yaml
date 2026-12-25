@@ -12,6 +12,11 @@ info:
     A path, query or body value that does not fit its schema is answered with 400 and the code INVALID_REQUEST,
     also where an endpoint does not list that answer. Any request can also be answered with 500 and the code
     UNEXPECTED_ERROR. The body never says more than that.
+
+    A path that has an encoded slash (`%2F`) or backslash (`%5C`) is refused by the web server before the
+    application sees it, with 400 and a page of its own instead of a problem. Nothing is read for such a path.
+    `GET /api/months/{month}/supplier-list.csv` answers 406 with the code INVALID_REQUEST when the Accept header
+    rules out CSV.
 servers:
   - url: /
 security:
@@ -847,7 +852,7 @@ components:
       required: [decision]
       properties:
         decision: { $ref: '#/components/schemas/Decision' }
-        note: { type: string, minLength: 1, maxLength: 500, description: Needed when the decision is OTHER }
+        note: { type: string, minLength: 1, maxLength: 500, pattern: '\S', description: Needed when the decision is OTHER. A note of only spaces is refused }
     Note:
       type: object
       required: [decision, note, writtenBy, writtenAt, resultChangedSince]
@@ -996,7 +1001,7 @@ components:
         recordRef: { type: string }
         month: { type: string }
         supplierName: { type: string }
-        invoiceNumber: { type: string }
+        invoiceNumber: { type: string, description: The invoice number in the company's record, as in Row. Only the supplier list shows the supplier's number }
         approvedNet: { $ref: '#/components/schemas/Money' }
         approvedVat: { $ref: '#/components/schemas/Money' }
         netLeft: { $ref: '#/components/schemas/Money' }
