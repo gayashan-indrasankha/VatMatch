@@ -1,0 +1,93 @@
+# VatMatch: runbook
+
+Draft 1, 26 December 2026, written for VM-29 (staging). VM-33 completes it and VM-34 adds production. Everything marked "not tried yet" was written without a cloud to try it on, and says so.
+
+## What exists
+
+| Part | Name | Where it is described |
+|---|---|---|
+| Image | `ghcr.io/gayashan-indrasankha/vatmatch`, stored by `.github/workflows/publish.yml` | [delivery.md](delivery.md#the-image) |
+| Staging | Container App `vatmatch-staging` in resource group `vatmatch-staging-rg`, region `southeastasia` | [delivery.md](delivery.md#azure-and-neon) |
+| Database | Neon project in `aws-ap-southeast-1`, branch `staging` | the same |
+| Names and settings | `deploy/environments.json`. Nothing in it is secret | |
+| Scripts | `deploy/azure.sh` (create), `deploy/release.sh` (release and go back), `deploy/try-bad-release.sh` (the trial of a bad release), `deploy/smoke.mjs` (check from outside) | |
+
+## Free limits, read on 26 December 2026
+
+None of this is created yet. The pages below were read on 26 December 2026. Pages without a date of their own are marked. Gayashan reads the same limits again in the portal (step 16) before the cost alert is accepted.
+
+| Resource | Limit that applies | Source and its date | With 0 to 1 copies, 0.5 core and 1 GB | What would cost money |
+|---|---|---|---|---|
+| Container Apps, consumption plan | Free each calendar month and subscription: 180,000 vCPU-seconds, 360,000 GiB-seconds, 2 million requests. Scaled to zero, nothing is charged. Health probes are not requests | learn.microsoft.com, Billing in Azure Container Apps, updated 25 March 2026. The Azure pricing page shows the same three numbers and has no date | 0.5 core uses 180,000 / 0.5 = 360,000 s = 100 hours a month. 1 GiB uses 360,000 s = 100 hours. So about 100 hours awake are free | More than 100 hours awake in a month. A dedicated workload profile (not added). Our own virtual network (not used). The price per second is not readable on the pricing page, so the cost after the free part is not stated here |
+| Container Apps environment | No charge of its own on the consumption plan | The same billing page | Free | A dedicated workload profile bills every hour. `azure.sh foundation` adds none |
+| Log Analytics | First 5 GB each month and billing account are free. 31 days of retention are included | azure.microsoft.com, Azure Monitor pricing, no date on the page. learn.microsoft.com, cost calculations, updated 21 September 2026 | A daily cap of 0.15 GB (about 4.5 GB a month) is set by `azure.sh foundation`, so ingestion stops before the free part ends | More than 5 GB in a month (impossible with the cap), retention beyond 31 days, any dedicated cluster or Sentinel |
+| Managed identity (user-assigned) | No charge for the identity or its federated credential | Not found as a sentence on a page that was read. It is Microsoft's long-standing position, but it was not confirmed today | Free, not confirmed today | Nothing known |
+| Role assignments, resource group | No charge | Same: not confirmed today | Free, not confirmed today | Nothing known |
+| Azure registry | Not used. The image is on GHCR | [delivery.md](delivery.md#the-image) | Zero | Creating one by mistake |
+| Azure for Students | 100 US dollars of credit for 12 months, no credit card. When it runs out, Azure asks to move to pay-as-you-go, and otherwise disables the subscription | azure.microsoft.com, Azure for Students, no date on the page | The credit is not used while everything above stays free. If a limit is passed, the credit pays, and a disabled subscription stops the application instead of billing a card | A move to pay-as-you-go, which Gayashan has to choose |
+| Neon Free plan | 100 compute hours a project and month, up to 2 compute units. 1 GB of storage in a branch, 10 branches, suspends after 5 minutes idle. 6 hours of restore history. 5 GB of transfer a month. No card is mentioned for the plan | neon.com, Plans, updated 23 December 2026 | 0.25 compute units for 400 hours, and it sleeps when idle | Nothing without a plan change: when a limit is reached, compute is suspended and requests answer 402 until the next period or an upgrade |
+| Neon region | `aws-ap-southeast-1` (AWS Asia Pacific, Singapore) is listed | neon.com, Regions, updated 21 November 2026. The page does not say which Postgres versions exist, so the console is checked for version 18 when the project is made | The same | The same |
+| GitHub: container registry | Public packages are free. A private package counts against 500 MB on GitHub Free | [delivery.md](delivery.md#the-image) | Free once public | A private image over 500 MB |
+| GitHub: Actions | See [delivery.md, what it costs](delivery.md#what-it-costs). Every merge that changes the image now also builds it and starts staging, which uses minutes while the repository is private | | A merge that changes backend, frontend or the Dockerfile costs about one image build | Running out of the 2,000 monthly minutes |
+
+**Stop rule.** If the portal shows a price for anything on this list, or the Azure CLI asks for a payment method, nothing more is created and Gayashan is told. `bash deploy/azure.sh cleanup` deletes the resource group with everything in it.
+
+**A point to decide before the first release.** The identity for GitHub gets the built-in role Container Apps Contributor on the one application and on its environment. `az containerapp update` reads the application's secrets to write them back, so the identity can read the database password of staging. It cannot reach anything outside those two resources, and it can delete the staging application. A role with fewer rights could be made, but then each missing right would have to be found by failed releases. Staging holds made-up data only.
+
+## Staging: the steps in order
+
+Who does each step: **Gayashan** (a sign-in, the browser, a password) or **agent** (a command from this list, after Gayashan's yes of 26 December 2026). Every command can be read before it runs: the Azure commands are all in `deploy/azure.sh`.
+
+| # | Who | What | Command or action | Creates or costs |
+|---|---|---|---|---|
+| 1 | Gayashan | Install the Azure CLI | `winget install --exact --id Microsoft.AzureCLI`, then open a new terminal and run `az --version` | A program on this PC |
+| 2 | Gayashan | Sign in to Azure in the browser | `az login`, then `az account show` and tell the agent that the subscription is the Azure for Students one | Nothing |
+| 3 | agent | Look at the account and the providers | `bash deploy/azure.sh check` | Nothing |
+| 4 | Gayashan | Neon: sign in at console.neon.com, make a project in region AWS Asia Pacific (Singapore), Postgres 18 if offered, a database called `vatmatch` and a role called `vatmatch_app`. Rename the first branch to `staging`. Check that the plan says Free. Open Connect, switch off connection pooling, and tell the agent the host name, database and role (the password is not told to anyone) | Browser | The Neon project, free |
+| 5 | agent | Write the host name, database and role into `deploy/environments.json`, as `SPRING_DATASOURCE_URL` (`jdbc:postgresql://<host>/vatmatch?sslmode=require`) and `SPRING_DATASOURCE_USERNAME`, and commit | Edit and commit | Nothing |
+| 6 | lead | Merge VM-29. The workflow cannot start from a branch, because it only stores the image of `main`. Nothing starts on this merge: the variable `DELIVERY` is not set yet | `node scripts/task.mjs merge VM-29` | Nothing |
+| 7 | agent | Store the image once | `gh workflow run publish.yml --ref main`, then `gh run watch`. The digest is the last line of the step "Store it" | A private package on GHCR, free |
+| 8 | Gayashan | Make the package public. **This cannot be undone**, and shows the compiled application. GitHub, your profile, Packages, `vatmatch`, Package settings, Danger Zone, Change visibility, Public | Browser | Free |
+| 9 | agent | Show that the image loads without signing in | `docker logout ghcr.io`, then `docker pull ghcr.io/gayashan-indrasankha/vatmatch@sha256:<digest>` | Nothing |
+| 10 | agent | The resource group, the environment and the log workspace with its cap | `bash deploy/azure.sh foundation` | Free, see the table |
+| 11 | agent | The application, from the pinned digest, at zero to one copies | `bash deploy/azure.sh app ghcr.io/gayashan-indrasankha/vatmatch@sha256:<digest>`. Then write the printed address as `url` in `deploy/environments.json` and commit | Free, see the table |
+| 12 | Gayashan | Type the database password. Azure portal, the container app `vatmatch-staging`, Security, Secrets, `db-password`, replace the placeholder text, Save. The password comes from Neon, Connect, and goes nowhere else | Browser | Nothing |
+| 13 | agent | Restart so the secret is read, then check staging from outside | `bash deploy/azure.sh restart`, then `node deploy/smoke.mjs staging --commit <commit of the image>` | Nothing |
+| 14 | agent | The identity for GitHub: federated credential for `main`, two role assignments, and the repository variables `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID` (identifiers, not secrets) | `bash deploy/azure.sh identity` | Free, see the table |
+| 15 | agent | Switch the delivery on. From now on every merge that changes the image reaches staging | `gh variable set DELIVERY --body on` | GitHub minutes |
+| 16 | Gayashan | Cost alert and the second reading of the limits. Azure portal, Cost Management, Budgets, Add: scope the subscription, amount 5 US dollars, monthly, alerts at 80% and 100% of the actual cost, your e-mail. Then, in the same portal, open the container app environment and the pricing calculator for Container Apps and read the free grant again | Browser | Nothing. An alert tells, it does not stop anything |
+| 17 | agent | The trial of a bad release, then back to the good one, timed | `bash deploy/try-bad-release.sh`, then `bash deploy/release.sh staging <image>` | Free, see the table |
+| 18 | lead | The first merge after step 15 shows whether the sign-in name for GitHub is right. Look at the job "Staging" of that run, and at `/api/info` | `gh run list --workflow publish.yml` | GitHub minutes |
+
+If step 18 fails with "AADSTS70021" or a subject that does not match, read the subject in the message and compare it with `oidcSubject` in `deploy/environments.json`. The federated credential is changed with `az identity federated-credential update`.
+
+## Releasing and going back
+
+A release starts one image, given by its digest, and waits until `/api/info` shows the commit of that image:
+
+```text
+bash deploy/release.sh staging ghcr.io/gayashan-indrasankha/vatmatch@sha256:<digest> [commit]
+```
+
+Going back is the same command with the digest that was running before. `release.sh` prints that digest first, and prints the full command to go back when it ends. Azure Container Apps runs one revision at a time and moves traffic to a new revision only when its probes pass, so a revision that does not start leaves the old one answering. This is **not tried yet**: step 17 shows it, and the time going back took is written here afterwards.
+
+| Measured | Result |
+|---|---|
+| A bad release leaves the old version answering | Not tried yet |
+| Time to go back to the version before | Not tried yet |
+
+Production is not created. `.github/workflows/release.yml` is written for it and waits for VM-34: it needs the GitHub environment `production`, a second federated credential (`...:environment:production`), and a `production` entry in `deploy/environments.json`. The copy of the production database with `pg_dump` before a release (delivery.md, releasing) is not written yet either.
+
+## Checks on a running copy
+
+`node deploy/smoke.mjs staging` signs in with both demo accounts, checks that each is refused what the other role may do, looks at the security headers, and shows the commit. It writes two refusals into the history of the demo, as every refusal is. Its own tests (`node --test deploy/smoke.test.mjs`) run against a fake of the application, and each check has been shown a bad example.
+
+## When something goes wrong
+
+| What you see | What to do |
+|---|---|
+| The first visit takes 30 seconds or more | Normal after a pause. Both the application and the database wake up |
+| `smoke.mjs` says the old version still answers | The new revision did not become healthy. `az containerapp logs show -n vatmatch-staging -g vatmatch-staging-rg --type system` and `--type console` show why. Nothing needs to be undone |
+| HSTS is reported missing on the https address | Azure's front end ends TLS, so the application only sees HTTP unless it trusts `X-Forwarded-Proto`. `SERVER_FORWARD_HEADERS_STRATEGY=native` is set for that. If the header is still missing, tell the backend engineer |
+| Neon answers 402 | The free hours or transfer are used up. See [delivery.md](delivery.md#when-something-breaks) |
+| Anything costs money | `bash deploy/azure.sh cleanup` |
