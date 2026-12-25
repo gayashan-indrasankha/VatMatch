@@ -113,7 +113,7 @@ test.describe('The main story, from the reset to the approval', () => {
     await expect(page.getByRole('row', { name: /^Approved/ })).toContainText('Rs 18,540.00');
 
     await page.goto('/history');
-    await expect(page.getByRole('row', { name: /demo-approver.*approved/i }).first()).toContainText('4');
+    await expect(page.getByRole('row', { name: /demo-approver Approved\. demo-approver approved 4 records\./ })).toBeVisible();
     await approver.context.close();
     await preparer.context.close();
   });
@@ -177,6 +177,8 @@ test.describe('The main story, from the reset to the approval', () => {
     await page.getByRole('button', { name: 'Approve 4 records' }).click();
     await page.getByRole('dialog').getByRole('button', { name: 'Approve 4 records' }).click();
     await expect(page.getByRole('dialog', { name: 'Records approved' })).toContainText('Approved 4 records');
+    await page.goto('/history');
+    await expect(page.getByRole('row', { name: /demo-approver Approval refused\./ })).toBeVisible();
     await approver.context.close();
     await preparer.context.close();
   });

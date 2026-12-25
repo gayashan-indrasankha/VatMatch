@@ -61,7 +61,7 @@ export async function upload(page: Page, kind: 'purchases' | 'suppliers', file: 
 
 /** The number in a name such as "Matched, 1,735 waiting". */
 export function countIn(text: string | null): number {
-  const found = /([\d,]+)/.exec(text ?? '');
+  const found = /(\d[\d,]*)/.exec(text ?? '');
   if (!found?.[1]) throw new Error(`No number in "${text}"`);
   return Number(found[1].replaceAll(',', ''));
 }
