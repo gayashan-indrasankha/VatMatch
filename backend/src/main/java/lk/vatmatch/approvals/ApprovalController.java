@@ -1,5 +1,9 @@
 package lk.vatmatch.approvals;
 
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import java.util.HashSet;
 import java.util.List;
 import java.util.UUID;
@@ -42,8 +46,18 @@ class ApprovalController {
     this.signedIn = signedIn;
   }
 
+  @ApiResponses({
+    @ApiResponse(
+        responseCode = "201",
+        description = "Approved",
+        content = @Content(schema = @Schema(implementation = SavedApproval.class))),
+    @ApiResponse(
+        responseCode = "200",
+        description = "Already approved with the same key",
+        content = @Content(schema = @Schema(implementation = SavedApproval.class)))
+  })
   @PostMapping(path = "/api/approvals", produces = MediaType.APPLICATION_JSON_VALUE)
-  ResponseEntity<Approval> approve(
+  ResponseEntity<SavedApproval> approve(
       @RequestHeader("Idempotency-Key") String keyText, @RequestBody ApprovalRequest request) {
     Integer viewedRun = request.viewedRun();
     List<Long> ids = request.recordIds();

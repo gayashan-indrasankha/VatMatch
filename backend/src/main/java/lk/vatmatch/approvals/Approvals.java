@@ -34,7 +34,7 @@ class Approvals {
   private static final int RETRY_AFTER_SECONDS = 10;
 
   /** The answer, and whether this call saved it (201) or found it from an earlier call (200). */
-  record Outcome(Approval approval, boolean created) {}
+  record Outcome(SavedApproval approval, boolean created) {}
 
   private final JdbcTemplate jdbc;
   private final History history;
@@ -90,7 +90,7 @@ class Approvals {
           refused);
     }
 
-    Approval approval = save(key, hash, userId, username, viewedRun, ids);
+    SavedApproval approval = save(key, hash, userId, username, viewedRun, ids);
     history.record(
         Action.APPROVED,
         new HistoryDetails(
@@ -135,7 +135,7 @@ class Approvals {
     }
   }
 
-  private record Saved(String hash, Approval approval) {}
+  private record Saved(String hash, SavedApproval approval) {}
 
   private Saved find(UUID key) {
     List<Saved> found =
@@ -153,7 +153,7 @@ class Approvals {
             (rs, row) ->
                 new Saved(
                     rs.getString("request_hash"),
-                    new Approval(
+                    new SavedApproval(
                         rs.getLong("id"),
                         rs.getInt("records"),
                         money(rs.getBigDecimal("net")),
@@ -194,7 +194,7 @@ class Approvals {
                 Problem.valueOf(rs.getString("problem"))));
   }
 
-  private Approval save(
+  private SavedApproval save(
       UUID key, String hash, long userId, String username, int viewedRun, List<Long> ids) {
     record Header(long id, OffsetDateTime at) {}
     Header header =
@@ -236,7 +236,7 @@ class Approvals {
       throw new IllegalStateException(
           "Saved " + totals.records() + " of " + ids.size() + " selected records");
     }
-    return new Approval(
+    return new SavedApproval(
         header.id(),
         totals.records(),
         money(totals.net()),
