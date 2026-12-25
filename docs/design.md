@@ -231,7 +231,9 @@ An invoice is **Not in your records** if it has VAT left to claim, no approved r
 | Matched | `SAME_NUMBER` | The number and amounts are the same. | Approver |
 | Matched | `SHORT_NUMBER` | Your number is a short form of 26OCT_KAN_00126, and the amounts agree. | Approver |
 | Matched | `MISTYPED_NUMBER` | Your number is one slip away from 26OCT_COL_00131, the only invoice with this amount. | Approver |
-| Amount differs | `AMOUNTS_DIFFER` | The number fits, but the supplier says Rs 15,000.00 and you say Rs 16,500.00. | Preparer, then supplier |
+| Amount differs | `AMOUNTS_DIFFER`, net | The number fits, but the supplier says Rs 15,000.00 and you say Rs 16,500.00. | Preparer, then supplier |
+| Amount differs | `AMOUNTS_DIFFER`, VAT | The number fits, but the supplier says Rs 2,700.00 VAT and you say Rs 2,970.00 VAT. | Preparer, then supplier |
+| Amount differs | `AMOUNTS_DIFFER`, both | The number fits, but the supplier says Rs 15,000.00 net and Rs 2,700.00 VAT, and you say Rs 16,500.00 net and Rs 2,970.00 VAT. | Preparer, then supplier |
 | Amount differs | `CREDIT_NOTE_NOT_DEDUCTED` | A credit note took Rs 5,000.00 off this invoice. Your record has the full amount. | Preparer |
 | Possible duplicate | `INVOICE_ALREADY_USED` | PV-1001 already uses this invoice. | Preparer |
 | Unclear | `SEVERAL_INVOICES_FIT` | More than one invoice fits this record. | Preparer |
@@ -241,7 +243,7 @@ An invoice is **Not in your records** if it has VAT left to claim, no approved r
 | Unclear | `ONLY_AMOUNT_FITS` | An invoice has this amount, but its number is different. | Preparer |
 | Not reported by supplier | `NOTHING_FOUND` | No invoice fits. Check your record first, then ask the supplier. | Preparer, then supplier |
 
-`CREDIT_NOTE_NOT_DEDUCTED` applies when the invoice has a credit note and the record agrees with the full amounts from before it. For `AMOUNTS_DIFFER` the text names the net amount, the VAT or both, whichever differ. The server writes these sentences, so every screen says the same thing.
+`CREDIT_NOTE_NOT_DEDUCTED` applies when the invoice has a credit note and the record agrees with the full amounts from before it. For `AMOUNTS_DIFFER` the text names the net amount, the VAT or both, whichever differ. A credit note's sentence names the net amount it took off. The server writes these sentences, so every screen says the same thing.
 
 The list for the supplier (R12) has its own sentences, because its reader is the supplier:
 
@@ -396,11 +398,12 @@ Every result remembers the last run that changed it, and the screen remembers wh
 | 10:06 | The approver clicks Approve, and the request says the list was from run 17 | 18 |
 | 10:06 | PV-1006 changed in run 18, so nothing is approved and the screen points to PV-1006 | 18 |
 
-The server first checks the request itself: 1 to 5,000 different ids, and a run that exists. Then it does this in one transaction, at PostgreSQL's normal isolation level (`READ COMMITTED`):
+The server first checks the request itself: 1 to 5,000 different ids, and a run number of 1 or more. Then it does this in one transaction, at PostgreSQL's normal isolation level (`READ COMMITTED`):
 
 1. Lock the `company` row, waiting at most 10 seconds.
 2. Look for the request key. If this approval was already saved, return the same answer. If the key belongs to a different request or another user, refuse.
-3. Find the selected records that cannot be approved. If there are any, refuse and list them.
+3. Refuse a run that does not exist yet, with 400 INVALID_REQUEST. This comes after the lock, because only then is the current run number certain.
+4. Find the selected records that cannot be approved. If there are any, refuse and list them.
 
 ```sql
 SELECT s.id AS purchase_id, p.record_ref,
@@ -417,7 +420,7 @@ WHERE a.purchase_id IS NOT NULL
    OR m.changed_in_run > :viewedRun;
 ```
 
-4. Save the approval and its records. If the number saved is not the number selected, undo everything.
+5. Save the approval and its records. If the number saved is not the number selected, undo everything.
 
 ```sql
 INSERT INTO approval_item (purchase_id, invoice_id, approval_id, net, vat)
@@ -426,7 +429,7 @@ FROM match_result
 WHERE purchase_id = ANY(:ids) AND result = 'MATCHED' AND changed_in_run <= :viewedRun;
 ```
 
-5. Save a history event and commit.
+6. Save a history event and commit.
 
 Details that are easy to get wrong:
 
