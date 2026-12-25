@@ -19,7 +19,7 @@ None of this is created yet. The pages below were read on 26 December 2026. Page
 | Resource | Limit that applies | Source and its date | With 0 to 1 copies, 0.5 core and 1 GB | What would cost money |
 |---|---|---|---|---|
 | Container Apps, consumption plan | Free each calendar month and subscription: 180,000 vCPU-seconds, 360,000 GiB-seconds, 2 million requests. Scaled to zero, nothing is charged. Health probes are not requests | learn.microsoft.com, Billing in Azure Container Apps, updated 25 March 2026. The Azure pricing page shows the same three numbers and has no date | 0.5 core uses 180,000 / 0.5 = 360,000 s = 100 hours a month. 1 GiB uses 360,000 s = 100 hours. So about 100 hours awake are free | More than 100 hours awake in a month. A dedicated workload profile (not added). Our own virtual network (not used). The price per second is not readable on the pricing page, so the cost after the free part is not stated here |
-| Container Apps environment | No charge of its own on the consumption plan | The same billing page | Free | A dedicated workload profile bills every hour. `azure.sh foundation` adds none |
+| Container Apps environment | No charge of its own for the Consumption profile of a WorkloadProfiles environment. Express mode was refused, see below | The same billing page | Free | A dedicated workload profile bills every hour. `azure.sh foundation` adds none, and fails if one exists |
 | Log Analytics | First 5 GB each month and billing account are free. 31 days of retention are included | azure.microsoft.com, Azure Monitor pricing, no date on the page. learn.microsoft.com, cost calculations, updated 21 September 2026 | A daily cap of 0.15 GB (about 4.5 GB a month) is set by `azure.sh foundation`, so ingestion stops before the free part ends | More than 5 GB in a month (impossible with the cap), retention beyond 31 days, any dedicated cluster or Sentinel |
 | Managed identity (user-assigned) | No charge for the identity or its federated credential | Not found as a sentence on a page that was read. It is Microsoft's long-standing position, but it was not confirmed today | Free, not confirmed today | Nothing known |
 | Role assignments, resource group | No charge | Same: not confirmed today | Free, not confirmed today | Nothing known |
@@ -49,7 +49,7 @@ Who does each step: **Gayashan** (a sign-in, the browser, a password) or **agent
 | 7 | agent | Store the image once | `gh workflow run publish.yml --ref main`, then `gh run watch`. The digest is the last line of the step "Store it" | A private package on GHCR, free |
 | 8 | Gayashan | Make the package public. **This cannot be undone**, and shows the compiled application. GitHub, your profile, Packages, `vatmatch`, Package settings, Danger Zone, Change visibility, Public | Browser | Free |
 | 9 | agent | Show that the image loads without signing in | `docker logout ghcr.io`, then `docker pull ghcr.io/gayashan-indrasankha/vatmatch@sha256:<digest>` | Nothing |
-| 10 | agent | The resource group, the environment and the log workspace with its cap | `bash deploy/azure.sh foundation` | Free, see the table |
+| 10 | agent | The resource group, the log workspace with its cap (an existing one is reused and the cap is read back), the Container Apps environment in WorkloadProfiles mode with the Consumption profile only, and a diagnostic setting that sends the logs to the workspace. The script prints `environmentMode` and the profiles, and stops with FAIL unless the mode is WorkloadProfiles and every profile is Consumption | `bash deploy/azure.sh foundation` | Free, see the table |
 | 11 | agent | The application, from the pinned digest, at zero to one copies | `bash deploy/azure.sh app ghcr.io/gayashan-indrasankha/vatmatch@sha256:<digest>`. Then write the printed address as `url` in `deploy/environments.json` and commit | Free, see the table |
 | 12 | Gayashan | Type the database password. Azure portal, the container app `vatmatch-staging`, Security, Secrets, `db-password`, replace the placeholder text, Save. The password comes from Neon, Connect, and goes nowhere else | Browser | Nothing |
 | 13 | agent | Restart so the secret is read, then check staging from outside | `bash deploy/azure.sh restart`, then `node deploy/smoke.mjs staging --commit <commit of the image>` | Nothing |
@@ -60,6 +60,22 @@ Who does each step: **Gayashan** (a sign-in, the browser, a password) or **agent
 | 18 | lead | The first merge after step 15 shows whether the sign-in name for GitHub is right. Look at the job "Staging" of that run, and at `/api/info` | `gh run list --workflow publish.yml` | GitHub minutes |
 
 If step 18 fails with "AADSTS70021" or a subject that does not match, read the subject in the message and compare it with `oidcSubject` in `deploy/environments.json`. The federated credential is changed with `az identity federated-credential update`.
+
+## Why the environment is made in WorkloadProfiles mode
+
+On 26 December 2026 the first `az containerapp env create` (containerapp extension 1.3.0b6, with no mode given) made an environment whose `properties.environmentMode` was `Express`. Express was refused for three reasons: `az containerapp revision restart` does not work in it, it has no multiple revisions, and its free grant is not documented, so the zero-cost claim of the cost table would not hold. Gayashan agreed to delete that environment and the application in it. The resource group and the log workspace were kept.
+
+Now `azure.sh foundation` always passes `--environment-mode WorkloadProfiles` (the option is in preview in the extension). That mode comes with the Consumption profile. No other profile is added, because a dedicated profile is billed for every hour. The script reads the result back and fails unless the mode is `WorkloadProfiles` and every profile has type `Consumption`. The same facts can be seen later with:
+
+```text
+az containerapp env show -n vatmatch-staging-env -g vatmatch-staging-rg --query "{mode:properties.environmentMode, profiles:properties.workloadProfiles}"
+```
+
+The application names the profile in `deploy/app.template.yaml` (`workloadProfileName: Consumption`).
+
+**Logs without a shared key.** The environment is made with `--logs-destination azure-monitor`, and `az monitor diagnostic-settings create` sends all logs (not the metrics) to the workspace named in `deploy/environments.json`. The other way, `--logs-destination log-analytics`, needs the shared key of the workspace on the command line, which is not allowed here. The workspace `workspace-vatmatchstagingrgk3AR` already exists, with 31 days and a daily cap of 0.15 GB. The script reuses it, sets the same values again, and prints the cap after every run. Source: Learn, "Log storage and monitoring options in Azure Container Apps", updated 21 August 2026. In this mode the Logs query page of the portal is off, but the workspace can still be queried.
+
+**Git Bash.** `azure.sh` sets `MSYS_NO_PATHCONV=1` and `MSYS2_ENV_CONV_EXCL='*'`. Without them Git Bash turned `/subscriptions/...` into `C:/Program Files/Git/subscriptions/...`, and the first creation of the application failed.
 
 ## Releasing and going back
 

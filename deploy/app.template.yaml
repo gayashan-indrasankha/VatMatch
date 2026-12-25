@@ -4,6 +4,7 @@
 location: {{LOCATION}}
 properties:
   managedEnvironmentId: {{ENVIRONMENT_ID}}
+  workloadProfileName: Consumption
   configuration:
     activeRevisionsMode: Single
     ingress:

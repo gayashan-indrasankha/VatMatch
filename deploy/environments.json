@@ -5,6 +5,7 @@
     "location": "southeastasia",
     "resourceGroup": "vatmatch-staging-rg",
     "environment": "vatmatch-staging-env",
+    "logWorkspace": "workspace-vatmatchstagingrgk3AR",
     "app": "vatmatch-staging",
     "identity": "vatmatch-staging-deployer",
     "oidcSubject": "repo:gayashan-indrasankha@171343211/VatMatch@1508925925:ref:refs/heads/main",

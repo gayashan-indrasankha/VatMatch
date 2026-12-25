@@ -2,14 +2,20 @@
 # Creates the hosted copy of one environment, one phase at a time, so that each phase can be read first and repeated.
 # Use:  bash deploy/azure.sh <phase> [argument]      The environment is staging unless ENVIRONMENT is set.
 #   check        What az is signed in to, and which providers are registered. Creates nothing.
-#   foundation   Providers, the resource group, the Container Apps environment, and a cap on the log workspace.
+#   foundation   Providers, the resource group, the log workspace with its cap, and a Container Apps environment in WorkloadProfiles mode
+#                with the Consumption profile only. It checks the result and stops with FAIL if the mode or a profile is wrong.
 #   app <image>  The application, from deploy/app.template.yaml, with the image given as ghcr.io/...@sha256:...
 #   restart      Restarts the newest revision, after the database password was typed into the portal.
+#                Works in WorkloadProfiles mode. The Express mode of the extension refused it, which is why Express is not used.
 #   identity     The identity for GitHub with its federated credential, the two role assignments, and GitHub's variables.
 #   cleanup      Deletes the resource group and everything in it. Asks for the name of the group first.
 # No password is read, written or printed anywhere here. The database password is typed by Gayashan into the portal.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+# Git Bash on Windows rewrites a word that starts with "/" (such as /subscriptions/...) into a path of Git's own folder.
+# These two settings stop that. They do nothing on Linux, where the script also runs in the workflows.
+export MSYS_NO_PATHCONV=1
+export MSYS2_ENV_CONV_EXCL='*'
 
 phase="${1:?Use: azure.sh <check|foundation|app|restart|identity|cleanup>}"
 environment="${ENVIRONMENT:-staging}"
@@ -17,11 +23,12 @@ cfg() { node deploy/config.mjs get "$environment" "$1"; }
 group="$(cfg resourceGroup)"; location="$(cfg location)"; env_name="$(cfg environment)"; app="$(cfg app)"
 subscription="$(az account show --query id -o tsv)"
 repository="gayashan-indrasankha/VatMatch"
+workspace="$(cfg logWorkspace)"
 workspace_cap_gb="0.15" # about 4.5 GB a month, under the 5 GB that is free
 
 case "$phase" in
   check)
-    az account show --query "{name:name, id:id, state:state, user:user.name}" -o table
+    az account show --query "{name:name, id:id, state:state}" -o table
     for p in Microsoft.App Microsoft.OperationalInsights Microsoft.ManagedIdentity; do
       echo "$p: $(az provider show --namespace "$p" --query registrationState -o tsv)"
     done
@@ -30,16 +37,52 @@ case "$phase" in
     ;;
   foundation)
     az extension add --name containerapp --upgrade --yes --only-show-errors
-    az provider register --namespace Microsoft.App --wait
-    az provider register --namespace Microsoft.OperationalInsights --wait
+    for p in Microsoft.App Microsoft.OperationalInsights Microsoft.Insights; do az provider register --namespace "$p" --wait; done
     az group create -n "$group" -l "$location" -o none
-    # The consumption plan only: no workload profile is added, because a dedicated profile is billed for every hour.
-    az containerapp env create -n "$env_name" -g "$group" -l "$location" --logs-destination log-analytics -o none
-    ws_id="$(az containerapp env show -n "$env_name" -g "$group" --query properties.appLogsConfiguration.logAnalyticsConfiguration.customerId -o tsv)"
-    ws_name="$(az monitor log-analytics workspace list -g "$group" --query "[?customerId=='$ws_id'].name | [0]" -o tsv)"
+
+    # The log workspace comes first, because the environment only sends to it by a diagnostic setting.
+    # That way no shared key of the workspace is ever read, put on a command line or kept in a variable.
+    if ! az monitor log-analytics workspace show -g "$group" -n "$workspace" -o none 2>/dev/null; then
+      az monitor log-analytics workspace create -g "$group" -n "$workspace" -l "$location" --sku PerGB2018 -o none
+    fi
     # 31 days is what the free retention covers, and the cap stops ingestion for the day before it could cost money.
-    az monitor log-analytics workspace update -g "$group" -n "$ws_name" --retention-time 31 --quota "$workspace_cap_gb" -o none
-    az monitor log-analytics workspace show -g "$group" -n "$ws_name" --query "{name:name, sku:sku.name, retentionInDays:retentionInDays, dailyCapGb:workspaceCapping.dailyQuotaGb}" -o table
+    az monitor log-analytics workspace update -g "$group" -n "$workspace" --retention-time 31 --quota "$workspace_cap_gb" -o none
+    workspace_id="$(az monitor log-analytics workspace show -g "$group" -n "$workspace" --query id -o tsv)"
+
+    # WorkloadProfiles mode comes with the Consumption profile and nothing else. No profile is added here, because a dedicated
+    # one is billed for every hour. The default mode of the extension (1.3.0b6) was Express, which is refused below.
+    if ! az containerapp env show -n "$env_name" -g "$group" -o none 2>/dev/null; then
+      az containerapp env create -n "$env_name" -g "$group" -l "$location" --environment-mode WorkloadProfiles \
+        --logs-destination azure-monitor -o none
+    fi
+    env_id="$(az containerapp env show -n "$env_name" -g "$group" --query id -o tsv)"
+    if ! az monitor diagnostic-settings show --name "logs-to-workspace" --resource "$env_id" -o none 2>/dev/null; then
+      # Logs only. Metrics would add ingestion for nothing the demo needs.
+      az monitor diagnostic-settings create --name "logs-to-workspace" --resource "$env_id" \
+        --logs '[{"categoryGroup":"allLogs","enabled":true}]' --workspace "$workspace_id" -o none
+    fi
+
+    # Proof, printed for Gayashan. Any other result stops here before an application is made.
+    mode="$(az containerapp env show -n "$env_name" -g "$group" --query properties.environmentMode -o tsv)"
+    profiles="$(az containerapp env show -n "$env_name" -g "$group" --query properties.workloadProfiles -o json)"
+    echo "environmentMode: $mode"
+    echo "workloadProfiles: $profiles"
+    PROFILES="$profiles" MODE="$mode" node -e '
+      const mode = process.env.MODE;
+      const profiles = JSON.parse(process.env.PROFILES || "null") ?? [];
+      const type = (p) => p.workloadProfileType ?? p.properties?.workloadProfileType;
+      const bad = profiles.filter((p) => type(p) !== "Consumption");
+      const problems = [];
+      if (mode !== "WorkloadProfiles") problems.push("environmentMode is \"" + mode + "\", not WorkloadProfiles");
+      if (profiles.length === 0) problems.push("the environment shows no Consumption profile");
+      if (bad.length) problems.push("a profile that is not Consumption: " + JSON.stringify(bad));
+      if (problems.length) { console.error("FAIL " + problems.join("; ")); process.exit(1); }
+      console.log("ok environmentMode WorkloadProfiles, and every profile is Consumption (" + profiles.length + ")");
+    '
+    az monitor log-analytics workspace show -g "$group" -n "$workspace" \
+      --query "{name:name, sku:sku.name, retentionInDays:retentionInDays, dailyCapGb:workspaceCapping.dailyQuotaGb, capStatus:workspaceCapping.dataIngestionStatus}" -o table
+    cap="$(az monitor log-analytics workspace show -g "$group" -n "$workspace" --query workspaceCapping.dailyQuotaGb -o tsv)"
+    [[ "$cap" == "$workspace_cap_gb" ]] || { echo "FAIL The daily cap is $cap GB, not $workspace_cap_gb GB"; exit 1; }
     ;;
   app)
     image="${2:?Give the image as ghcr.io/<owner>/<name>@sha256:<digest>}"
