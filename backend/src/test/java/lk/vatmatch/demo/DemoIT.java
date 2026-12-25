@@ -134,6 +134,9 @@ class DemoIT extends DatabaseTestBase {
     List<String> types = new ArrayList<>();
     content.propertyNames().forEach(types::add);
     assertThat(types).containsExactly("application/octet-stream");
+    JsonNode schema = content.path("application/octet-stream").path("schema");
+    assertThat(schema.path("type").asString()).isEqualTo("string");
+    assertThat(schema.path("format").asString()).isEqualTo("binary");
   }
 
   // A client that accepts anything, or sends no Accept header, must still get the file.
@@ -156,6 +159,29 @@ class DemoIT extends DatabaseTestBase {
       assertThat(response.headers().firstValue("Content-Type"))
           .contains("application/octet-stream");
     }
+  }
+
+  @Test
+  @Tag("R19")
+  void doesNotLetTheAcceptHeaderChangeWhatTheDownloadAnswers() throws Exception {
+    var unknown = getWithAccept("/api/demo/samples/unknown.csv", "application/json");
+    assertThat(unknown.statusCode()).isEqualTo(404);
+
+    var known = getWithAccept("/api/demo/samples/purchases.csv", "application/json");
+    assertThat(known.statusCode()).isEqualTo(200);
+    assertThat(known.body()).isEqualTo(Files.readAllBytes(SAMPLES.resolve("purchases.csv")));
+  }
+
+  private java.net.http.HttpResponse<byte[]> getWithAccept(String path, String accept)
+      throws Exception {
+    var request =
+        java.net.http.HttpRequest.newBuilder(java.net.URI.create("http://localhost:" + port + path))
+            .header("Cookie", preparer.cookies())
+            .header("Accept", accept)
+            .GET()
+            .build();
+    return java.net.http.HttpClient.newHttpClient()
+        .send(request, java.net.http.HttpResponse.BodyHandlers.ofByteArray());
   }
 
   /** The container may refuse an encoded slash before Spring, with a page and not a problem. */
