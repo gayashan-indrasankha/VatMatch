@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
-import { useSearchParams } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import { useMe } from '../../app/session';
 import { ApiError, getRecordHistory, listHistory } from '../../api/client';
 import type { HistoryEvent } from '../../api/types';
@@ -107,6 +107,11 @@ function Events() {
                     <td className="px-2">
                       <span className="font-medium">{ACTION_WORD[event.action]}.</span> {event.summary}
                       <ImportCounts event={event} />
+                      {event.action === 'NOTE_WRITTEN' && event.details.recordRef ? (
+                        <span className="mt-0.5 block">
+                          <Link to={`/history?${new URLSearchParams({ ref: event.details.recordRef })}`} className="text-blue-900 underline hover:bg-blue-50">Search for record {event.details.recordRef}</Link>
+                        </span>
+                      ) : null}
                     </td>
                   </tr>
                 ))}

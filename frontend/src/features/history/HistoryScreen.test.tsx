@@ -167,4 +167,17 @@ describe('HistoryScreen', () => {
     expect(router.state.location.search).toBe('');
     expect(screen.queryByRole('heading', { name: 'Record PV-1006' })).toBeNull();
   });
+
+  it('[R22] a written note links to the search for its record reference', async () => {
+    const note = event(3, { action: 'NOTE_WRITTEN', actor: 'nimal', summary: 'nimal wrote a note about PV-1006.', details: { recordRef: 'PV-1006', decision: 'ASKED_SUPPLIER' } });
+    serve(() => pageOf([note, event(1)]));
+    const user = userEvent.setup();
+    const router = renderApp('/history');
+    const link = await screen.findByRole('link', { name: 'Search for record PV-1006' });
+    expect(link).toHaveAttribute('href', '/history?ref=PV-1006');
+    expect(screen.getAllByRole('link', { name: /^Search for record/ })).toHaveLength(1);
+    await user.click(link);
+    expect(router.state.location.search).toBe('?ref=PV-1006');
+    expect(await screen.findByRole('heading', { name: 'Record PV-1006' })).toBeVisible();
+  });
 });

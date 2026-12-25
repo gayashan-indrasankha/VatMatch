@@ -1,0 +1,97 @@
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { HttpResponse, http } from 'msw';
+import { describe, expect, it } from 'vitest';
+import type { Note, RecordDetail, RecordRow } from '../../api/types';
+import { kamala, problemJson } from '../../test/approving';
+import { renderApp } from '../../test/render';
+import { server, signedInHandlers } from '../../test/server';
+
+const row: RecordRow = {
+  id: 2, recordRef: 'PV-1006', supplierTin: '999100001', supplierName: 'Sample Paper', invoiceNumber: '26OCT_COL_00140', invoiceDate: '2026-10-12',
+  net: '40000.00', vat: '7200.00', vatToClaim: null, result: 'AMOUNT_DIFFERS', reason: 'CREDIT_NOTE_NOT_DEDUCTED', difference: 'BOTH',
+  message: 'A credit note took Rs 5,000.00 off this invoice.', matchedNumber: '26OCT_COL_00140', approved: false, changedInRun: 18, latestDecision: null,
+};
+const detail = (notes: Note[], record: RecordRow = row): RecordDetail => ({ run: 18, record, invoice: null, couldBe: [], couldBeCount: 0, usedBy: null, approval: null, notes, changes: [] });
+const written: Note = { decision: 'FIXING_OUR_BOOKS', note: 'Voucher will be corrected', writtenBy: 'nimal', writtenAt: '2026-10-31T10:30:00Z', resultChangedSince: false };
+
+/** A server that keeps the notes it is sent, as the real one does. */
+function serve(record: RecordRow = row) {
+  const notes: Note[] = [];
+  const bodies: unknown[] = [];
+  server.use(
+    http.get('/api/records/2', () => HttpResponse.json(detail(notes, record))),
+    http.post('/api/records/2/notes', async ({ request }) => {
+      const body = (await request.json()) as { decision: Note['decision']; note?: string };
+      bodies.push(body);
+      const note: Note = { decision: body.decision, note: body.note ?? null, writtenBy: 'nimal', writtenAt: '2026-10-31T10:30:00Z', resultChangedSince: false };
+      notes.unshift(note);
+      return HttpResponse.json(note, { status: 201 });
+    }),
+    ...signedInHandlers(),
+  );
+  return bodies;
+}
+
+describe('Notes on the Record screen', () => {
+  it('[R21] a preparer chooses a decision, saves it and sees the note with its writer', async () => {
+    const bodies = serve();
+    const user = userEvent.setup();
+    renderApp('/months/2026-10/records/2');
+    const form = await screen.findByRole('form', { name: 'Write a note' });
+    await user.click(within(form).getByRole('radio', { name: 'Asked the supplier' }));
+    await user.click(within(form).getByRole('button', { name: 'Save the note' }));
+    expect(await screen.findByRole('status')).toHaveTextContent('The note was saved.');
+    expect(bodies).toEqual([{ decision: 'ASKED_SUPPLIER' }]);
+    expect(await screen.findByText(/Written by nimal, 31 Oct 2026, 10:30 UTC/)).toBeVisible();
+    expect(within(screen.getByRole('form', { name: 'Write a note' })).getByRole('radio', { name: 'Asked the supplier' })).not.toBeChecked();
+  });
+
+  it('[R21] Other needs a comment, and nothing is sent without one', async () => {
+    const bodies = serve();
+    const user = userEvent.setup();
+    renderApp('/months/2026-10/records/2');
+    const form = await screen.findByRole('form', { name: 'Write a note' });
+    await user.click(within(form).getByRole('button', { name: 'Save the note' }));
+    expect(await within(form).findByRole('alert')).toHaveTextContent('Choose what you decided before you save.');
+    await user.click(within(form).getByRole('radio', { name: 'Other' }));
+    await user.click(within(form).getByRole('button', { name: 'Save the note' }));
+    expect(await within(form).findByRole('alert')).toHaveTextContent('Write a comment, because you chose Other.');
+    expect(bodies).toEqual([]);
+    await user.type(within(form).getByLabelText(/Comment/), 'Waiting for the supplier to call back');
+    await user.click(within(form).getByRole('button', { name: 'Save the note' }));
+    expect(await screen.findByText(/Other: Waiting for the supplier to call back/)).toBeVisible();
+    expect(bodies).toEqual([{ decision: 'OTHER', note: 'Waiting for the supplier to call back' }]);
+  });
+
+  it('[R21] an approver does not get the form, but reads the notes', async () => {
+    server.use(http.get('/api/me', () => HttpResponse.json(kamala)), http.get('/api/records/2', () => HttpResponse.json(detail([written]))), ...signedInHandlers());
+    renderApp('/months/2026-10/records/2');
+    expect(await screen.findByText(/Fixing our books: Voucher will be corrected/)).toBeVisible();
+    expect(screen.queryByRole('form', { name: 'Write a note' })).toBeNull();
+    expect(screen.queryByRole('radio')).toBeNull();
+  });
+
+  it('[R21] a Matched record has nothing to decide, so there is no form', async () => {
+    serve({ ...row, result: 'MATCHED', reason: 'SAME_NUMBER', difference: null, vatToClaim: '7200.00', message: 'Matched: same number' });
+    renderApp('/months/2026-10/records/2');
+    expect(await screen.findByRole('heading', { name: 'Notes' })).toBeVisible();
+    expect(screen.queryByRole('form', { name: 'Write a note' })).toBeNull();
+  });
+
+  it('[R21] says why a note was refused and keeps what the preparer wrote', async () => {
+    server.use(
+      http.get('/api/records/2', () => HttpResponse.json(detail([]))),
+      http.post('/api/records/2/notes', () => problemJson({ title: 'Nothing to decide', status: 409, code: 'NOT_A_MISMATCH' }, 409)),
+      ...signedInHandlers(),
+    );
+    const user = userEvent.setup();
+    renderApp('/months/2026-10/records/2');
+    const form = await screen.findByRole('form', { name: 'Write a note' });
+    await user.click(within(form).getByRole('radio', { name: 'No action' }));
+    await user.click(within(form).getByRole('button', { name: 'Save the note' }));
+    expect(await within(form).findByRole('alert')).toHaveTextContent('This record is Matched now, so there is nothing to decide.');
+    expect(within(form).getByRole('radio', { name: 'No action' })).toBeChecked();
+    await waitFor(() => expect(within(form).getByRole('button', { name: 'Save the note' })).toBeEnabled());
+  });
+});
