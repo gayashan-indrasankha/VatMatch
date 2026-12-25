@@ -32,7 +32,9 @@ class DemoController {
     return samples.list();
   }
 
-  @GetMapping(path = "/api/demo/samples/{name}")
+  @GetMapping(
+      path = "/api/demo/samples/{name}",
+      produces = MediaType.APPLICATION_OCTET_STREAM_VALUE)
   ResponseEntity<byte[]> download(@PathVariable String name) {
     byte[] bytes =
         samples

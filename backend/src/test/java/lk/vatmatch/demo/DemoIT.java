@@ -3,6 +3,7 @@ package lk.vatmatch.demo;
 import static lk.vatmatch.support.CompanyLock.async;
 import static lk.vatmatch.support.CompanyLock.waitUntilWaiting;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -33,6 +34,7 @@ import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.web.servlet.MockMvc;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -77,6 +79,7 @@ class DemoIT extends DatabaseTestBase {
   @Autowired JsonMapper json;
   @Autowired DataSource dataSource;
   @Autowired DemoReset reset;
+  @Autowired MockMvc mvc;
 
   private ApiClient api;
   private Session preparer;
@@ -111,6 +114,48 @@ class DemoIT extends DatabaseTestBase {
       assertThat(download(preparer, name)).as(name).isEqualTo(expected);
     }
     assertThat(names).containsExactly("purchases.csv", "supplier-documents.zip");
+  }
+
+  @Test
+  @Tag("R19")
+  @Tag("Q4")
+  void describesTheSampleDownloadAsAFileInTheOpenApiDocument() throws Exception {
+    String document =
+        mvc.perform(get("/v3/api-docs")).andReturn().getResponse().getContentAsString();
+
+    JsonNode content =
+        json.readTree(document)
+            .path("paths")
+            .path("/api/demo/samples/{name}")
+            .path("get")
+            .path("responses")
+            .path("200")
+            .path("content");
+    List<String> types = new ArrayList<>();
+    content.propertyNames().forEach(types::add);
+    assertThat(types).containsExactly("application/octet-stream");
+  }
+
+  // A client that accepts anything, or sends no Accept header, must still get the file.
+  @Test
+  @Tag("R19")
+  void stillAnswersTheDownloadWhenAcceptIsAnythingOrMissing() throws Exception {
+    for (String accept : new String[] {"*/*", null}) {
+      var builder =
+          java.net.http.HttpRequest.newBuilder(
+                  java.net.URI.create(
+                      "http://localhost:" + port + "/api/demo/samples/purchases.csv"))
+              .header("Cookie", preparer.cookies());
+      if (accept != null) {
+        builder.header("Accept", accept);
+      }
+      var response =
+          java.net.http.HttpClient.newHttpClient()
+              .send(builder.GET().build(), java.net.http.HttpResponse.BodyHandlers.discarding());
+      assertThat(response.statusCode()).as("Accept " + accept).isEqualTo(200);
+      assertThat(response.headers().firstValue("Content-Type"))
+          .contains("application/octet-stream");
+    }
   }
 
   /** The container may refuse an encoded slash before Spring, with a page and not a problem. */
