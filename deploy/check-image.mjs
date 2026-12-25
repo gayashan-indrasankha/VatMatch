@@ -67,15 +67,18 @@ async function main() {
   }
   say(`Ready after ${seconds} seconds`);
 
+  // The running user must not be able to change the application (a file it could replace would run as itself).
+  // Every path under /app is looked at. One that belongs to the user or its group, or that anybody can write, is a problem.
+  // A command that cannot run is a problem too, because then nothing was looked at.
+  const writable = tryDocker('exec', app, 'find', '/app', '(', '-user', '10001', '-o', '-group', '10001', '-o', '-perm', '-0002', ')', '-print');
+  if (writable.status !== 0) problems.push(`Could not look at the files of /app: ${(writable.stderr || 'docker exec failed').trim()}`);
+  else if (writable.stdout.trim()) problems.push(`The running user could change the application. For example: ${writable.stdout.trim().split('\n').slice(0, 3).join(', ')}`);
+  else say('The running user owns nothing in /app and nobody can write there');
+
   const user = docker('inspect', '--format', '{{.Config.User}}', image);
   const uid = docker('exec', app, 'id', '-u');
   if (!user || user === 'root' || user === '0' || uid === '0') problems.push(`The image runs as root (user "${user}", uid ${uid})`);
   else say(`Runs as user ${user}, uid ${uid}`);
-
-  // The running user must not be able to change the application (a file it could replace would run as itself).
-  const write = tryDocker('exec', app, 'sh', '-c', 'touch /app/vatmatch-1.0.0-SNAPSHOT.jar /app/lib/.probe 2>/dev/null || touch /app/.probe 2>/dev/null');
-  if (write.status === 0) problems.push('The running user can write in /app, so it could change the application');
-  else say('The running user cannot change the application files');
 
   const info = await (await fetch(`${base}/api/info`)).json();
   if (info.commit !== commit) problems.push(`/api/info says commit "${info.commit}", not ${commit}`);
