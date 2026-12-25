@@ -75,7 +75,7 @@ export function ApproveDialog({ decision, onRefused, onApproved, onSending, onCl
   if (done) {
     const same = toCents(done.vat) === decision.vatCents;
     return (
-      <Modal title="Records approved" onClose={onClose}>
+      <Modal key="approved" title="Records approved" onClose={onClose}>
         <p role="status">
           Approved {plural(done.records, 'record', 'records')} of {formatMonth(decision.month)}. VAT to claim: {formatCents(toCents(done.vat))}.
           {' '}Approved by {done.approvedBy}, {formatDateTime(done.approvedAt)}, from the list of run {done.viewedRun}.
@@ -90,7 +90,7 @@ export function ApproveDialog({ decision, onRefused, onApproved, onSending, onCl
   }
 
   return (
-    <Modal title={`Approve ${plural(count, 'record', 'records')}?`} busy={busy} onClose={onClose}>
+    <Modal key="ask" title={`Approve ${plural(count, 'record', 'records')}?`} busy={busy} onClose={onClose}>
       <p>
         You are about to approve <strong>{formatCount(count)}</strong> matched {count === 1 ? 'record' : 'records'} of {formatMonth(decision.month)}.
         The VAT to claim is <strong>{formatCents(decision.vatCents)}</strong>.
