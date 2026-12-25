@@ -662,6 +662,48 @@
       "tests": [], "verify": ["docs"]
     },
     {
+      "id": "VM-48", "title": "Match the worst one-supplier month in under a second", "kind": "fix", "epic": "Matching", "day": 5,
+      "agent": "matching-engineer", "size": "M", "after": ["VM-30"], "covers": ["Q3", "T21"],
+      "packages": ["matching"], "files": ["docs/learn/matching.md"],
+      "read": ["docs/quality.md#speed-q3", "docs/benchmarks/speed.md", "docs/design.md#matching-rules-r6-to-r9"],
+      "deliver": "Matching 5,000 records of one supplier with one amount, whose numbers fit no invoice, is fast enough for Q3, and no result changes",
+      "accept": [
+        "With nothing else running, SpeedIT's case of numbers that fit no invoice has a median under 1 second when run with -Pspeed. The engineer asks the lead before that run, so that nothing else runs",
+        "No result changes: the evaluation gives the same numbers as docs/benchmarks/matching.md, and every matcher test passes without a change to what it checks",
+        "PIT still finds at least 85% of its changes",
+        "The test of the 20 saved suggestions in MatcherRulesTest also has the tag T21"
+      ],
+      "tests": ["MatcherSpeedTest", "MatcherRulesTest", "EvaluationTest"], "verify": ["unit", "mutation", "evaluate"], "learn": "docs/learn/matching.md"
+    },
+    {
+      "id": "VM-49", "title": "Check exact answers in the speed test and measure again", "kind": "test", "epic": "Proof", "day": 5,
+      "agent": "qa-engineer", "size": "S", "after": ["VM-48"], "covers": ["Q3"],
+      "files": ["backend/src/test/java/lk/vatmatch/speed/**", "docs/benchmarks/speed.md"],
+      "read": ["docs/quality.md#speed-q3"],
+      "deliver": "SpeedIT checks the exact answers, and docs/benchmarks/speed.md has new numbers from the faster matcher",
+      "accept": [
+        "The generated months are compared with the generator's answers exactly, and a match is wrong in the same cases as in the evaluation's Judge, also for a record whose right answer is not a match",
+        "Nothing else ran on the PC at the time, and the numbers are medians of five runs after two to warm up, with the raw times on the page",
+        "A missed target is reported as missed"
+      ],
+      "tests": [], "verify": ["docs"]
+    },
+    {
+      "id": "VM-50", "title": "Close the test gaps that the reviews found", "kind": "test", "epic": "Proof", "day": 5,
+      "agent": "qa-engineer", "size": "M", "after": ["VM-27", "VM-28", "VM-43", "VM-47"], "covers": ["R13", "R17", "T9", "T18", "T21", "Q5"],
+      "files": ["backend/src/test/java/lk/vatmatch/security/**", "backend/src/test/java/lk/vatmatch/demo/DemoIT.java", "backend/src/test/java/lk/vatmatch/review/SupplierListCsvTest.java", "backend/src/test/java/lk/vatmatch/review/ReviewApiIT.java", "frontend/e2e/**"],
+      "read": ["docs/security.md#who-may-do-what", "docs/security.md#threats", "docs/api.yaml"],
+      "deliver": "Tests for the answers and rules that the reviews of VM-27, VM-28, VM-42 and VM-47 found untested",
+      "accept": [
+        "RoleMatrixIT fails when the answer of a role differs from the table in docs/security.md, not only when an endpoint is missing there",
+        "A path below /api with an encoded slash or backslash gets exactly 400, and GET supplier-list.csv with an Accept header that rules out CSV gets 406 INVALID_REQUEST",
+        "SupplierListCsvTest has a cell with a semicolon, and the suggestions test in ReviewApiIT also has the tag T21",
+        "The browser test of the focus after an approval is added, and the keyboard test no longer tabs to Close to get round it",
+        "Each new test was seen failing without what it checks"
+      ],
+      "tests": ["RoleMatrixIT", "ErrorFormatIT", "SupplierListCsvTest", "accessibility.spec.ts"], "verify": ["backend", "browser"]
+    },
+    {
       "id": "VM-38", "title": "Simulate a tax portal", "kind": "feature", "epic": "Later", "day": 8, "optional": true,
       "agent": "backend-engineer", "size": "L", "after": ["VM-37"], "covers": [],
       "files": ["portal/**"],
