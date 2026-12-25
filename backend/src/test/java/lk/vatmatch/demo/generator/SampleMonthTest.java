@@ -75,6 +75,15 @@ class SampleMonthTest {
 
       assertThat(b.purchasesCsv()).isEqualTo(csv);
       assertThat(b.documentZips().get(0)).isEqualTo(zip);
+
+      // These locales write other digits when a number is formatted with the default locale.
+      for (String tag : List.of("th-TH-u-nu-thai", "ar-EG", "fa-IR", "hi-IN-u-nu-deva")) {
+        Locale.setDefault(Locale.forLanguageTag(tag));
+        GeneratedMonth c = MonthGenerator.generate(3, SEPTEMBER, 300, Profile.MESSY);
+        assertThat(c.purchasesCsv()).as(tag).isEqualTo(csv);
+        assertThat(c.documentZips().get(0)).as(tag).isEqualTo(zip);
+        assertThat(new String(csv, StandardCharsets.UTF_8)).matches("(?s)\\A[\\x00-\\x7F]*\\z");
+      }
     } finally {
       TimeZone.setDefault(zone);
       Locale.setDefault(locale);
@@ -107,9 +116,9 @@ class SampleMonthTest {
       Set<String> tins = new HashSet<>();
       for (GeneratedSupplier s : month.suppliers()) {
         assertThat(s.tin()).matches("[0-9]{9}").isNotIn(inSamples);
-        // The samples live in 999..., and the generator stays out of that whole range, so that no
-        // seed can ever hit one of them by chance.
-        assertThat(s.tin()).as("TIN of %s", s.name()).doesNotStartWith("999");
+        // The generator has its own block inside the made-up 999 range, and the samples are
+        // outside that block, so no seed can ever hit one of them.
+        assertThat(s.tin()).as("TIN of %s", s.name()).startsWith("9992");
         assertThat(tins.add(s.tin())).as("TIN %s is used twice", s.tin()).isTrue();
         assertThat(s.name()).isNotBlank().doesNotContain("Sample");
       }
@@ -149,27 +158,80 @@ class SampleMonthTest {
 
   // --- the rates ------------------------------------------------------------------------------
 
+  /**
+   * 16 months of 5,000 records for each column, like the final evaluation, on the building seeds.
+   */
   @Test
   void everyCaseAppearsAtItsRateWithinWhatChanceAllows() {
-    int records = 20_000;
+    int months = 16;
+    int perMonth = 5_000;
+    int records = months * perMonth;
     for (Profile profile : Profile.values()) {
-      GeneratedMonth month = MonthGenerator.generate(21, SEPTEMBER, records, profile);
-      assertThat(month.records()).hasSize(records);
       Map<CaseKind, Integer> seen = new HashMap<>();
-      for (RecordAnswer a : month.answers()) {
-        seen.merge(a.kind(), 1, Integer::sum);
+      for (int seed = 1; seed <= months; seed++) {
+        GeneratedMonth month = MonthGenerator.generate(seed, SEPTEMBER, perMonth, profile);
+        assertThat(month.records()).hasSize(perMonth);
+        for (RecordAnswer a : month.answers()) {
+          seen.merge(a.kind(), 1, Integer::sum);
+        }
       }
       for (CaseKind kind : CaseKind.values()) {
         double p = profile.percent(kind) / 100;
         double expected = records * p;
-        // Five standard deviations of a coin that falls p of the time. A pair that was entered
-        // twice counts as two, so its spread is about twice as wide.
+        // Four standard deviations of a coin that falls p of the time. A pair that was entered
+        // twice counts as two, so its spread is about twice as wide. At 0.5% this is about plus
+        // or minus 20%, so a rate that is 40% wrong is seen.
         double sigma = Math.sqrt(records * p * (1 - p)) * (kind == CaseKind.ENTERED_TWICE ? 2 : 1);
         assertThat((double) seen.getOrDefault(kind, 0))
             .as("%s in a %s month", kind, profile)
-            .isBetween(expected - 5 * sigma - 1, expected + 5 * sigma + 1);
+            .isBetween(expected - 4 * sigma, expected + 4 * sigma);
       }
     }
+  }
+
+  @Test
+  void differentInputsStartDifferentSequences() {
+    // The first two did start the same sequence when each input was only XORed into the state.
+    assertThat(
+            supplierTins(MonthGenerator.generate(1, YearMonth.of(2025, 9), 1_000, Profile.TYPICAL)))
+        .doesNotContainAnyElementsOf(
+            supplierTins(
+                MonthGenerator.generate(2, YearMonth.of(2025, 4), 1_000, Profile.TYPICAL)));
+    assertThat(supplierTins(MonthGenerator.generate(9010, SEPTEMBER, 5_000, Profile.CLEAN)))
+        .doesNotContainAnyElementsOf(
+            supplierTins(MonthGenerator.generate(9021, SEPTEMBER, 5_000, Profile.TYPICAL)));
+  }
+
+  @Test
+  void aWideSetOfInputsGivesDistinctStartingStates() {
+    Set<Long> starts = new HashSet<>();
+    int inputs = 0;
+    List<Long> seeds = new ArrayList<>();
+    for (long s = 1; s <= 100; s++) {
+      seeds.add(s);
+    }
+    for (long s = 9001; s <= 9064; s++) {
+      seeds.add(s);
+    }
+    for (long seed : seeds) {
+      for (int year = 2025; year <= 2027; year++) {
+        for (int m = 1; m <= 12; m++) {
+          for (int records : new int[] {1_000, 5_000}) {
+            for (Profile profile : Profile.values()) {
+              starts.add(
+                  MonthGenerator.startFor(seed, YearMonth.of(year, m), records, profile).next());
+              inputs++;
+            }
+          }
+        }
+      }
+    }
+    assertThat(inputs).isEqualTo(164 * 36 * 2 * 4);
+    assertThat(starts).hasSize(inputs);
+  }
+
+  private static List<String> supplierTins(GeneratedMonth month) {
+    return month.suppliers().stream().map(GeneratedSupplier::tin).toList();
   }
 
   @Test
@@ -280,80 +342,152 @@ class SampleMonthTest {
 
   // --- the right answers are what the records say ---------------------------------------------
 
+  /** The table of docs/quality.md, written out here so that the generator is not its own judge. */
+  private static final Map<CaseKind, RightAnswer> TABLE =
+      Map.of(
+          CaseKind.SAME_NUMBER, RightAnswer.MATCH,
+          CaseKind.WRITTEN_DIFFERENTLY, RightAnswer.MATCH,
+          CaseKind.SHORTENED, RightAnswer.MATCH,
+          CaseKind.ONE_SLIP, RightAnswer.MATCH,
+          CaseKind.TWO_SLIPS_OR_UNRELATED, RightAnswer.PERSON_DECIDES,
+          CaseKind.WRONG_AMOUNT, RightAnswer.AMOUNT_DIFFERS,
+          CaseKind.CREDIT_NOTE_NOT_DEDUCTED, RightAnswer.AMOUNT_DIFFERS,
+          CaseKind.ENTERED_TWICE, RightAnswer.ONE_MATCH_ONE_DUPLICATE,
+          CaseKind.WRONG_SUPPLIER, RightAnswer.NO_MATCH,
+          CaseKind.NOT_REPORTED, RightAnswer.NOT_REPORTED);
+
   @Test
-  void everyRecordHasOneAnswerThatMatchesHowItWasMade() {
+  void everyRecordIsMadeAsItsCaseSaysAndHasTheAnswerOfTheTable() {
     for (Profile profile : Profile.values()) {
       GeneratedMonth month = MonthGenerator.generate(71, SEPTEMBER, 3_000, profile);
       Map<String, GeneratedDocument> invoices = invoicesByKey(month);
       Map<String, GeneratedDocument> credits = new HashMap<>();
+      Map<String, Set<List<String>>> numbersOfSupplier = new HashMap<>();
       for (GeneratedDocument d : month.documents()) {
         if (d.creditNote()) {
           credits.put(d.supplierTin() + "|" + d.creditedNumber(), d);
+        } else {
+          numbersOfSupplier
+              .computeIfAbsent(d.supplierTin(), k -> new HashSet<>())
+              .add(tidy(d.number()));
         }
       }
+      Map<String, String> nameOfTin = new HashMap<>();
+      month.suppliers().forEach(s -> nameOfTin.put(s.tin(), s.name()));
       Map<String, RecordAnswer> byRef = new HashMap<>();
       month.answers().forEach(a -> byRef.put(a.recordRef(), a));
       assertThat(byRef).hasSameSizeAs(month.records());
+      Set<CaseKind> seen = new HashSet<>();
 
       for (int i = 0; i < month.records().size(); i++) {
         GeneratedRecord r = month.records().get(i);
         RecordAnswer a = month.answers().get(i);
+        String what = profile + " " + a.kind() + " " + r;
+        seen.add(a.kind());
         assertThat(a.recordRef()).isEqualTo(r.recordRef());
-        assertThat(a.answer()).isEqualTo(a.kind().answer());
+        assertThat(a.answer()).as(what).isEqualTo(TABLE.get(a.kind()));
+        assertThat(r.supplierName()).as(what).isEqualTo(nameOfTin.get(r.supplierTin()));
+        Set<List<String>> numbersOfRecordSupplier =
+            numbersOfSupplier.getOrDefault(r.supplierTin(), Set.of());
+
         if (a.kind() == CaseKind.NOT_REPORTED) {
           assertThat(a.invoiceNumber()).isNull();
+          assertThat(a.supplierTin()).isNull();
+          assertThat(numbersOfRecordSupplier).as(what).doesNotContain(tidy(r.invoiceNumber()));
           continue;
         }
         GeneratedDocument d = invoices.get(a.supplierTin() + "|" + a.invoiceNumber());
         assertThat(d).as("invoice of %s", a).isNotNull();
-        if (a.kind() == CaseKind.WRONG_SUPPLIER) {
-          assertThat(r.supplierTin()).isNotEqualTo(d.supplierTin());
-        } else {
-          assertThat(r.supplierTin()).isEqualTo(d.supplierTin());
-        }
+        boolean agrees = within(r, d, 1.0);
         switch (a.kind()) {
-          case SAME_NUMBER, ENTERED_TWICE -> assertThat(within(r, d, 1.0)).isTrue();
+          case SAME_NUMBER -> {
+            assertThat(r.supplierTin()).as(what).isEqualTo(d.supplierTin());
+            assertThat(r.invoiceNumber()).as(what).isEqualTo(d.number());
+            assertThat(agrees).as(what).isTrue();
+          }
           case WRITTEN_DIFFERENTLY -> {
-            assertThat(tidy(r.invoiceNumber())).isEqualTo(tidy(d.number()));
-            assertThat(within(r, d, 1.0)).isTrue();
+            assertThat(r.supplierTin()).as(what).isEqualTo(d.supplierTin());
+            assertThat(r.invoiceNumber()).as(what).isNotEqualTo(d.number());
+            assertThat(tidy(r.invoiceNumber())).as(what).isEqualTo(tidy(d.number()));
+            assertThat(agrees).as(what).isTrue();
           }
           case SHORTENED -> {
-            List<String> short_ = tidy(r.invoiceNumber());
+            assertThat(r.supplierTin()).as(what).isEqualTo(d.supplierTin());
+            List<String> shortForm = tidy(r.invoiceNumber());
             List<String> full = tidy(d.number());
-            assertThat(short_.get(short_.size() - 1)).isEqualTo(full.get(full.size() - 1));
-            assertThat(short_.size()).isLessThan(full.size());
-            assertThat(within(r, d, 1.0)).isTrue();
+            assertThat(shortForm.get(shortForm.size() - 1))
+                .as(what)
+                .isEqualTo(full.get(full.size() - 1));
+            assertThat(shortForm).as(what).hasSizeLessThan(full.size());
+            assertThat(isInOrder(shortForm, full)).as(what).isTrue();
+            assertThat(agrees).as(what).isTrue();
           }
           case ONE_SLIP -> {
-            assertThat(within(r, d, 1.0)).isTrue();
-            assertThat(slipsInLastGroup(r.invoiceNumber(), d.number())).isEqualTo(1);
+            assertThat(r.supplierTin()).as(what).isEqualTo(d.supplierTin());
+            assertThat(slipsInLastGroup(r.invoiceNumber(), d.number())).as(what).isEqualTo(1);
+            assertThat(numbersOfRecordSupplier).as(what).doesNotContain(tidy(r.invoiceNumber()));
+            assertThat(agrees).as(what).isTrue();
           }
           case TWO_SLIPS_OR_UNRELATED -> {
-            assertThat(within(r, d, 1.0)).isTrue();
-            assertThat(isOneSlipOrCloser(r.invoiceNumber(), d.number())).isFalse();
+            assertThat(r.supplierTin()).as(what).isEqualTo(d.supplierTin());
+            assertThat(isOneSlipOrCloser(r.invoiceNumber(), d.number())).as(what).isFalse();
+            assertThat(numbersOfRecordSupplier).as(what).doesNotContain(tidy(r.invoiceNumber()));
+            assertThat(agrees).as(what).isTrue();
           }
-          case WRONG_AMOUNT -> assertThat(within(r, d, 1.0)).isFalse();
+          case WRONG_AMOUNT -> {
+            assertThat(r.supplierTin()).as(what).isEqualTo(d.supplierTin());
+            assertThat(tidy(r.invoiceNumber())).as(what).isEqualTo(tidy(d.number()));
+            assertThat(agrees).as(what).isFalse();
+          }
           case CREDIT_NOTE_NOT_DEDUCTED -> {
+            assertThat(r.supplierTin()).as(what).isEqualTo(d.supplierTin());
+            assertThat(r.invoiceNumber()).as(what).isEqualTo(d.number());
             GeneratedDocument credit = credits.get(d.supplierTin() + "|" + d.number());
-            assertThat(credit).isNotNull();
-            assertThat(d.net().subtract(credit.net()).doubleValue()).isPositive();
-            assertThat(within(r, d, 1.0)).isTrue();
+            assertThat(credit).as(what).isNotNull();
+            assertThat(credit.net().signum()).isPositive();
+            assertThat(credit.net()).isLessThan(d.net());
+            assertThat(agrees).as(what).isTrue();
             // The invoice minus its credit note is far from the record, so the amount differs.
             assertThat(r.net().subtract(d.net().subtract(credit.net())).doubleValue())
+                .as(what)
                 .isGreaterThan(5);
           }
-          case WRONG_SUPPLIER -> assertThat(within(r, d, 1.0)).isTrue();
+          case ENTERED_TWICE -> {
+            assertThat(r.supplierTin()).as(what).isEqualTo(d.supplierTin());
+            assertThat(tidy(r.invoiceNumber())).as(what).isEqualTo(tidy(d.number()));
+            assertThat(agrees).as(what).isTrue();
+            RecordAnswer partner = byRef.get(a.partnerRef());
+            assertThat(partner.partnerRef()).isEqualTo(a.recordRef());
+            assertThat(partner.invoiceNumber()).isEqualTo(a.invoiceNumber());
+            assertThat(partner.kind()).isEqualTo(CaseKind.ENTERED_TWICE);
+          }
+          case WRONG_SUPPLIER -> {
+            assertThat(r.supplierTin()).as(what).isNotEqualTo(d.supplierTin());
+            assertThat(r.invoiceNumber()).as(what).isEqualTo(d.number());
+            assertThat(agrees).as(what).isTrue();
+          }
           default -> throw new AssertionError(a.kind());
         }
-        if (a.kind() == CaseKind.ENTERED_TWICE) {
-          RecordAnswer partner = byRef.get(a.partnerRef());
-          assertThat(partner.partnerRef()).isEqualTo(a.recordRef());
-          assertThat(partner.invoiceNumber()).isEqualTo(a.invoiceNumber());
-        } else {
-          assertThat(a.partnerRef()).isNull();
+        if (a.kind() != CaseKind.ENTERED_TWICE) {
+          assertThat(a.partnerRef()).as(what).isNull();
         }
       }
+      assertThat(seen).as(profile.name()).containsExactlyInAnyOrder(CaseKind.values());
     }
+  }
+
+  private static boolean isInOrder(List<String> part, List<String> whole) {
+    int at = 0;
+    for (String group : part) {
+      while (at < whole.size() && !whole.get(at).equals(group)) {
+        at++;
+      }
+      if (at == whole.size()) {
+        return false;
+      }
+      at++;
+    }
+    return true;
   }
 
   @Test

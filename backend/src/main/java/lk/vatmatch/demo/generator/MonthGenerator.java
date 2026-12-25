@@ -37,14 +37,12 @@ public final class MonthGenerator {
    * Every branch code belongs to one numbering only, so that only a pair of suppliers can collide.
    */
   private static List<String> branchCodes() {
-    List<String> codes = new ArrayList<>(List.of("COL", "GAL", "KAN", "JAF", "MAT", "NEG"));
-    for (char a : "BCDGKLMNPRSTV".toCharArray()) {
-      for (char b : "AEIOU".toCharArray()) {
-        for (char c : "BDGKLMNPRSTV".toCharArray()) {
-          String code = "" + a + b + c;
-          if (!codes.contains(code)) {
-            codes.add(code);
-          }
+    // A digit in the middle, such as K2A, so that no code can be a word on a demo screen.
+    List<String> codes = new ArrayList<>();
+    for (char a : "KMNPRSTVXZ".toCharArray()) {
+      for (char digit : "23456789".toCharArray()) {
+        for (char c : "KMNPRSTVXZ".toCharArray()) {
+          codes.add("" + a + digit + c);
         }
       }
     }
@@ -82,9 +80,19 @@ public final class MonthGenerator {
     this.recordCount = records;
     this.profile = profile;
     this.companyTin = companyTin;
-    this.rng =
-        new Rng(seed, month.getYear() * 100L + month.getMonthValue(), records, profile.ordinal());
-    this.prefix = "%02d%s".formatted(month.getYear() % 100, MONTHS[month.getMonthValue() - 1]);
+    this.rng = startFor(seed, month, records, profile);
+    this.prefix =
+        String.format(
+            java.util.Locale.ROOT,
+            "%02d%s",
+            month.getYear() % 100,
+            MONTHS[month.getMonthValue() - 1]);
+  }
+
+  /** Where the random numbers of a month start. Every input changes the whole sequence. */
+  static Rng startFor(long seed, YearMonth month, int records, Profile profile) {
+    return new Rng(
+        seed, month.getYear() * 100L + month.getMonthValue(), records, profile.ordinal());
   }
 
   /** Makes a month for the made-up company of the samples. */
@@ -173,8 +181,9 @@ public final class MonthGenerator {
     Set<String> tins = new HashSet<>();
     List<String> tinList = new ArrayList<>();
     while (tinList.size() < SUPPLIERS) {
-      // 88 at the start keeps every TIN away from the 999 of docs/samples.
-      String tin = "88" + "%07d".formatted(rng.nextInt(10_000_000));
+      // The block 9992xxxxx is inside the made-up 999 range of docs/samples, and none of the sample
+      // TINs (999000001, 99910000x) is in it.
+      String tin = "9992" + String.format(java.util.Locale.ROOT, "%05d", rng.nextInt(100_000));
       if (tins.add(tin)) {
         tinList.add(tin);
       }
@@ -276,7 +285,11 @@ public final class MonthGenerator {
           invoice.creditNet = money(invoice.net.doubleValue() * (0.1 + 0.4 * rng.nextDouble()));
           invoice.creditVat = vatOf(invoice.creditNet);
           invoice.creditNumber =
-              prefix + "_" + invoice.branch + "CN_" + "%05d".formatted(++supplier.creditNotes);
+              prefix
+                  + "_"
+                  + invoice.branch
+                  + "CN_"
+                  + String.format(java.util.Locale.ROOT, "%05d", ++supplier.creditNotes);
           plans.add(new Plan(kind, invoice, supplier, plans.size()));
         }
         case ENTERED_TWICE -> {
@@ -320,7 +333,12 @@ public final class MonthGenerator {
     Numbering n = supplier.numbering;
     invoice.branch = n.branches().get(invoice.ordinal % n.branches().size());
     invoice.seq = n.firstSeq() + invoice.ordinal / n.branches().size() * n.stride();
-    invoice.number = prefix + "_" + invoice.branch + "_" + "%05d".formatted(invoice.seq);
+    invoice.number =
+        prefix
+            + "_"
+            + invoice.branch
+            + "_"
+            + String.format(java.util.Locale.ROOT, "%05d", invoice.seq);
     if (!supplier.invoices.isEmpty() && rng.chance(SHARE_AMOUNT)) {
       invoice.net = rng.pick(supplier.invoices).net;
     } else {
@@ -390,7 +408,12 @@ public final class MonthGenerator {
     for (int i = 0; i < sorted.size(); i++) {
       refs.put(
           sorted.get(i),
-          "PV-%02d%02d-%05d".formatted(month.getYear() % 100, month.getMonthValue(), i + 1));
+          String.format(
+              java.util.Locale.ROOT,
+              "PV-%02d%02d-%05d",
+              month.getYear() % 100,
+              month.getMonthValue(),
+              i + 1));
     }
     List<GeneratedRecord> records = new ArrayList<>();
     List<RecordAnswer> answers = new ArrayList<>();
@@ -509,7 +532,10 @@ public final class MonthGenerator {
 
   private List<String> parts(Invoice inv) {
     return List.of(
-        prefix.substring(0, 2), prefix.substring(2), inv.branch, "%05d".formatted(inv.seq));
+        prefix.substring(0, 2),
+        prefix.substring(2),
+        inv.branch,
+        String.format(java.util.Locale.ROOT, "%05d", inv.seq));
   }
 
   /** Other capitals, other separators, other zeros. The groups stay the same. */
@@ -563,7 +589,11 @@ public final class MonthGenerator {
       int distance = distance(original, d);
       boolean right = slips == 1 ? distance == 1 : distance >= 2;
       if (right && !used.contains(inv.branch + "|" + d)) {
-        return prefix + "_" + inv.branch + "_" + "%05d".formatted(Integer.parseInt(d));
+        return prefix
+            + "_"
+            + inv.branch
+            + "_"
+            + String.format(java.util.Locale.ROOT, "%05d", Integer.parseInt(d));
       }
     }
     throw new IllegalStateException("No slip found for " + inv.number);
