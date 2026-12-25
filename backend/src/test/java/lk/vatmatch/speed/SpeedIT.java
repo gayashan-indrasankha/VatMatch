@@ -253,7 +253,7 @@ class SpeedIT extends DatabaseTestBase {
       Matching m = timed.last();
       assertThat(m.outcomes()).hasSize(count);
       assertThat(m.outcomes()).allMatch(o -> o.reason() == c.reason());
-      RESULTS.add(new Measured("Matching alone (extra)", c.detail(), timed.runs(), "none"));
+      RESULTS.add(new Measured("Matching alone", c.detail(), timed.runs(), "under 1000 ms"));
     }
   }
 
