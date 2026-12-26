@@ -4,11 +4,11 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.time.YearMonth;
 import java.util.regex.Pattern;
-import lk.vatmatch.common.DemoCapacity;
 import lk.vatmatch.common.DemoFullException;
 import lk.vatmatch.common.LoggedErrors;
 import lk.vatmatch.common.Problems;
 import lk.vatmatch.history.Action;
+import lk.vatmatch.history.EventLimit;
 import lk.vatmatch.history.History;
 import lk.vatmatch.history.HistoryDetails;
 import lk.vatmatch.imports.UploadGate;
@@ -40,10 +40,10 @@ class PurchaseUploadController {
   private final PurchaseFileReader reader = new PurchaseFileReader();
   private final PurchaseImporter importer;
   private final History history;
-  private final DemoCapacity capacity;
+  private final EventLimit capacity;
 
   PurchaseUploadController(
-      UploadGate gate, PurchaseImporter importer, History history, DemoCapacity capacity) {
+      UploadGate gate, PurchaseImporter importer, History history, EventLimit capacity) {
     this.gate = gate;
     this.importer = importer;
     this.history = history;
@@ -61,7 +61,7 @@ class PurchaseUploadController {
       @RequestParam(name = "confirmedRemovals", required = false) Integer confirmedRemovals) {
     try (UploadGate.Place place = gate.enter()) {
       // Before the file is read or judged, so a refused request leaves no event (T21).
-      capacity.requireRoomForAnEvent();
+      capacity.requireRoom();
       if (!MONTH.matcher(month).matches()) {
         throw problem(
             HttpStatus.BAD_REQUEST, "INVALID_REQUEST", "The month must look like 2026-10.");

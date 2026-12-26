@@ -76,24 +76,22 @@ public class UploadLimits {
   }
 
   /**
-   * Refuses the whole upload when the saved uploads and their rejected rows would go above the
-   * limit. A file of broken rows adds nothing else that the other limits count.
+   * Refuses the whole upload when the rows and files that imports refused, which are saved as
+   * problems, would go above the limit. A file of broken rows adds nothing that the other limits
+   * count.
    */
   @Transactional(propagation = Propagation.MANDATORY)
-  public void checkUploads(int rejected) {
+  public void checkRefused(int rejected) {
     if (problems == Long.MAX_VALUE) {
       return;
     }
-    long after =
-        count("SELECT (SELECT count(*) FROM file_import) + (SELECT count(*) FROM import_problem)")
-            + 1
-            + rejected;
+    long after = count("SELECT count(*) FROM import_problem") + rejected;
     if (after > problems) {
       throw new FileRefusedException(
           0,
           "The demo keeps at most "
               + number(problems)
-              + " uploads and rejected rows, and this upload would make it "
+              + " rows and files that an import refused, and this upload would make it "
               + number(after)
               + ". Reset the demo, or fix the file first.");
     }

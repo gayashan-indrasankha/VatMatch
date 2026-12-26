@@ -171,7 +171,7 @@ class DemoLimitIT extends DatabaseTestBase {
     assertThat(answer.status()).isEqualTo(400);
     assertThat(answer.code()).isEqualTo("FILE_REFUSED");
     assertThat(answer.body().path("detail").asString())
-        .startsWith("The demo keeps at most 100 uploads and rejected rows");
+        .startsWith("The demo keeps at most 100 rows and files that an import refused");
     assertThat(count("file_import")).isEqualTo(importsBefore);
     assertThat(count("import_problem")).isEqualTo(problemsBefore);
   }

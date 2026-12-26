@@ -4,6 +4,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import java.util.regex.Pattern;
 import lk.vatmatch.common.LoggedErrors;
 import lk.vatmatch.history.Action;
+import lk.vatmatch.history.EventLimit;
 import lk.vatmatch.history.History;
 import lk.vatmatch.history.HistoryDetails;
 import org.slf4j.Logger;
@@ -29,18 +30,23 @@ class RefusalHistory {
   private static final Pattern MONTH = Pattern.compile("\\d{4}-(0[1-9]|1[0-2])");
 
   private final History history;
+  private final EventLimit limit;
   private final RequestMatcher approvals = post("/api/approvals");
   private final RequestMatcher documents = post("/api/supplier-documents");
   private final RequestMatcher purchases = post("/api/months/{month}/purchases");
 
-  RefusalHistory(History history) {
+  RefusalHistory(History history, EventLimit limit) {
     this.history = history;
+    this.limit = limit;
   }
 
   private static RequestMatcher post(String pattern) {
     return PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, pattern);
   }
 
+  /**
+   * @throws lk.vatmatch.common.DemoFullException at the limit of the demo: no event is written
+   */
   void write(HttpServletRequest request) {
     Action action;
     String month = null;
@@ -60,6 +66,7 @@ class RefusalHistory {
         month = candidate;
       }
     }
+    limit.requireRoom();
     try {
       history.recordRefusal(action, HistoryDetails.refusal("WRONG_ROLE", month));
     } catch (RuntimeException e) {

@@ -2,11 +2,11 @@ package lk.vatmatch.imports.documents;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
-import lk.vatmatch.common.DemoCapacity;
 import lk.vatmatch.common.DemoFullException;
 import lk.vatmatch.common.LoggedErrors;
 import lk.vatmatch.common.Problems;
 import lk.vatmatch.history.Action;
+import lk.vatmatch.history.EventLimit;
 import lk.vatmatch.history.History;
 import lk.vatmatch.history.HistoryDetails;
 import lk.vatmatch.imports.UploadGate;
@@ -38,7 +38,7 @@ class DocumentUploadController {
   private final SupplierDocumentReader reader = new SupplierDocumentReader();
   private final DocumentImporter importer;
   private final History history;
-  private final DemoCapacity capacity;
+  private final EventLimit capacity;
   // The saved company row was checked against this setting when the application started.
   private final String companyTin;
 
@@ -46,7 +46,7 @@ class DocumentUploadController {
       UploadGate gate,
       DocumentImporter importer,
       History history,
-      DemoCapacity capacity,
+      EventLimit capacity,
       @Value("${vatmatch.company.tin:}") String companyTin) {
     this.gate = gate;
     this.importer = importer;
@@ -63,7 +63,7 @@ class DocumentUploadController {
   ImportSummary upload(@RequestParam("file") MultipartFile file) {
     try (UploadGate.Place place = gate.enter()) {
       // Before the file is read or judged, so a refused request leaves no event (T21).
-      capacity.requireRoomForAnEvent();
+      capacity.requireRoom();
       String name = displayName(file.getOriginalFilename());
       DocumentUpload read;
       try {

@@ -16,7 +16,7 @@ class UploadLimitsTest {
 
     assertThatCode(() -> limits.checkPurchases(0, 1_000_000)).doesNotThrowAnyException();
     assertThatCode(() -> limits.checkDocuments(1_000_000)).doesNotThrowAnyException();
-    assertThatCode(() -> limits.checkUploads(1_000_000)).doesNotThrowAnyException();
+    assertThatCode(() -> limits.checkRefused(1_000_000)).doesNotThrowAnyException();
   }
 
   @Test

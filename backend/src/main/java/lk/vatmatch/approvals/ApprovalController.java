@@ -7,10 +7,10 @@ import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import java.util.HashSet;
 import java.util.List;
 import java.util.UUID;
-import lk.vatmatch.common.DemoCapacity;
 import lk.vatmatch.common.LoggedErrors;
 import lk.vatmatch.common.Problems;
 import lk.vatmatch.history.Action;
+import lk.vatmatch.history.EventLimit;
 import lk.vatmatch.history.History;
 import lk.vatmatch.history.HistoryDetails;
 import org.slf4j.Logger;
@@ -40,14 +40,14 @@ class ApprovalController {
 
   private final Approvals approvals;
   private final History history;
-  private final DemoCapacity capacity;
+  private final EventLimit capacity;
   private final lk.vatmatch.common.SignedIn signedIn;
 
   ApprovalController(
       Approvals approvals,
       History history,
       lk.vatmatch.common.SignedIn signedIn,
-      DemoCapacity capacity) {
+      EventLimit capacity) {
     this.approvals = approvals;
     this.history = history;
     this.capacity = capacity;
@@ -71,9 +71,6 @@ class ApprovalController {
     List<Long> ids = request.recordIds();
     int selected = ids == null ? 0 : ids.size();
     UUID key = parse(keyText);
-    // Before anything is judged, so a refused request leaves no event. A key that was used before
-    // gets its first answer.
-    capacity.requireRoomForAnApproval(key);
     try {
       if (key == null) {
         throw invalid("The Idempotency-Key must be a UUID.");
@@ -119,6 +116,8 @@ class ApprovalController {
 
   /** Written after the approval's transaction has ended, so it holds no lock and survives it. */
   private void refuse(ApprovalRefused refused, Integer viewedRun, int selected) {
+    // At the limit of the demo the refusal is not written, and the answer is 507 instead (T21).
+    capacity.requireRoom();
     try {
       history.recordRefusal(
           Action.APPROVAL_REFUSED,

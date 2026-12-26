@@ -2,6 +2,7 @@ package lk.vatmatch.security;
 
 import jakarta.servlet.DispatcherType;
 import java.time.Duration;
+import lk.vatmatch.common.DemoFullException;
 import lk.vatmatch.common.Problems;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.web.server.Cookie.SameSite;
@@ -132,7 +133,17 @@ class SecurityConfiguration {
                         "The request did not carry the security token of this page."
                             + " Reload the page and try again.");
                   } else {
-                    refusals.write(request);
+                    try {
+                      refusals.write(request);
+                    } catch (DemoFullException full) {
+                      // The demo cannot keep one more event, so nothing is judged or written.
+                      problems.write(
+                          response,
+                          HttpStatus.INSUFFICIENT_STORAGE,
+                          "DEMO_FULL",
+                          full.getMessage());
+                      return;
+                    }
                     problems.write(
                         response,
                         HttpStatus.FORBIDDEN,

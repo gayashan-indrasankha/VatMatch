@@ -8,6 +8,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletRequestWrapper;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
+import java.util.regex.Pattern;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpStatus;
@@ -27,6 +28,8 @@ class BodyLimitFilter extends OncePerRequestFilter {
   static final long LIMIT = 262_144;
   static final String SENTENCE = "The request is larger than 256 KB, so it was not read.";
 
+  private static final Pattern UPLOAD_OF_A_MONTH = Pattern.compile("/api/months/[^/]+/purchases");
+
   private final Problems problems;
 
   BodyLimitFilter(Problems problems) {
@@ -38,8 +41,20 @@ class BodyLimitFilter extends OncePerRequestFilter {
       HttpServletRequest request, HttpServletResponse response, FilterChain chain)
       throws ServletException, IOException {
     String type = request.getContentType();
-    if (type != null && type.regionMatches(true, 0, "multipart/", 0, 10)) {
+    boolean form =
+        type != null
+            && (type.regionMatches(true, 0, "multipart/", 0, 10)
+                || type.regionMatches(true, 0, "application/x-www-form-urlencoded", 0, 33));
+    if (form && isUpload(request)) {
       chain.doFilter(request, response);
+      return;
+    }
+    // Tomcat reads a form or multipart body itself, through getParameter, and not through the
+    // stream below. Their size can be held to the limit only by the length that is stated, so a
+    // body of this kind without one is refused. No address except the two uploads takes such a
+    // body.
+    if (form && request.getContentLengthLong() < 0) {
+      problems.write(response, HttpStatus.CONTENT_TOO_LARGE, "TOO_LARGE", SENTENCE);
       return;
     }
     if (request.getContentLengthLong() > LIMIT) {
@@ -47,6 +62,14 @@ class BodyLimitFilter extends OncePerRequestFilter {
       return;
     }
     chain.doFilter(new Limited(request), response);
+  }
+
+  private static boolean isUpload(HttpServletRequest request) {
+    if (!"POST".equals(request.getMethod())) {
+      return false;
+    }
+    String path = request.getRequestURI();
+    return path.equals("/api/supplier-documents") || UPLOAD_OF_A_MONTH.matcher(path).matches();
   }
 
   /** Thrown when more than the limit has arrived. The handler turns it into 413. */

@@ -11,8 +11,8 @@ import java.util.HexFormat;
 import java.util.List;
 import java.util.UUID;
 import java.util.stream.Collectors;
-import lk.vatmatch.common.DemoCapacity;
 import lk.vatmatch.history.Action;
+import lk.vatmatch.history.EventLimit;
 import lk.vatmatch.history.History;
 import lk.vatmatch.history.HistoryDetails;
 import lk.vatmatch.history.HistoryDetails.Problem;
@@ -40,12 +40,12 @@ class Approvals {
   private final JdbcTemplate jdbc;
   private final History history;
   private final Duration lockWait;
-  private final DemoCapacity capacity;
+  private final EventLimit capacity;
 
   Approvals(
       JdbcTemplate jdbc,
       History history,
-      DemoCapacity capacity,
+      EventLimit capacity,
       @Value("${vatmatch.lock-wait:10s}") Duration lockWait) {
     this.jdbc = jdbc;
     this.history = history;
@@ -63,20 +63,21 @@ class Approvals {
     String hash = hash(userId, viewedRun, ids);
 
     Saved earlier = find(key);
-    if (earlier != null) {
-      if (!earlier.hash().equals(hash)) {
-        throw new ApprovalRefused(
-            HttpStatus.UNPROCESSABLE_ENTITY,
-            "KEY_REUSED",
-            "This key was already used for a different approval. Start a new approval.",
-            currentRun,
-            List.of());
-      }
+    if (earlier != null && earlier.hash().equals(hash)) {
+      // The same request again gets its first answer, whatever the limits are.
       return new Outcome(earlier.approval(), false);
     }
-    // The key is new, so this approval would write an event. Checked under the lock, so two
-    // requests at the limit cannot both pass.
-    capacity.requireRoomForAnEvent();
+    // Everything else writes an event or is refused with one, so the demo's limit comes first,
+    // under the lock, so two requests at the limit cannot both pass.
+    capacity.requireRoom();
+    if (earlier != null) {
+      throw new ApprovalRefused(
+          HttpStatus.UNPROCESSABLE_ENTITY,
+          "KEY_REUSED",
+          "This key was already used for a different approval. Start a new approval.",
+          currentRun,
+          List.of());
+    }
     if (viewedRun > currentRun) {
       throw new ApprovalRefused(
           HttpStatus.BAD_REQUEST,

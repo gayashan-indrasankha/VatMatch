@@ -2,7 +2,6 @@ package lk.vatmatch.review;
 
 import java.time.OffsetDateTime;
 import java.util.List;
-import lk.vatmatch.common.DemoCapacity;
 import lk.vatmatch.common.Problems;
 import lk.vatmatch.common.SignedIn;
 import lk.vatmatch.history.Action;
@@ -40,9 +39,9 @@ class NoteController {
   private final JdbcTemplate jdbc;
   private final History history;
   private final SignedIn signedIn;
-  private final DemoCapacity capacity;
+  private final NoteRoom capacity;
 
-  NoteController(JdbcTemplate jdbc, History history, SignedIn signedIn, DemoCapacity capacity) {
+  NoteController(JdbcTemplate jdbc, History history, SignedIn signedIn, NoteRoom capacity) {
     this.jdbc = jdbc;
     this.history = history;
     this.signedIn = signedIn;
@@ -57,7 +56,7 @@ class NoteController {
   @ResponseStatus(HttpStatus.CREATED)
   RecordDetailController.Note add(@PathVariable long id, @RequestBody NewNote request) {
     // The company lock comes first, as for an import, and then the limits of the demo.
-    capacity.lockAndRequireRoomForANote(id);
+    capacity.lockAndRequireRoom(id);
     Decision decision = request.decision();
     if (decision == null) {
       throw Months.bad();

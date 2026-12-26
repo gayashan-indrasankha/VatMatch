@@ -3,9 +3,9 @@ package lk.vatmatch.imports.documents;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.List;
-import lk.vatmatch.common.DemoCapacity;
 import lk.vatmatch.common.SignedIn;
 import lk.vatmatch.history.Action;
+import lk.vatmatch.history.EventLimit;
 import lk.vatmatch.history.History;
 import lk.vatmatch.history.HistoryDetails;
 import lk.vatmatch.imports.ImportKind;
@@ -36,7 +36,7 @@ public class DocumentImporter {
   private final SignedIn signedIn;
   private final DocumentWriter writer;
   private final UploadLimits limits;
-  private final DemoCapacity capacity;
+  private final EventLimit capacity;
 
   DocumentImporter(
       JdbcTemplate jdbc,
@@ -46,7 +46,7 @@ public class DocumentImporter {
       SignedIn signedIn,
       DocumentWriter writer,
       UploadLimits limits,
-      DemoCapacity capacity) {
+      EventLimit capacity) {
     this.jdbc = jdbc;
     this.runs = runs;
     this.rematch = rematch;
@@ -63,11 +63,11 @@ public class DocumentImporter {
     // cannot both see it as new.
     int current = runs.lockCompany();
     // Nothing is judged before this, so a refused import has no event (T21).
-    capacity.requireRoomForAnEvent();
+    capacity.requireRoom();
 
     DocumentPlan plan = DocumentPlan.of(upload, writer.existing(upload.documents()));
     limits.checkDocuments(plan.added().size());
-    limits.checkUploads(plan.rejected().size());
+    limits.checkRefused(plan.rejected().size());
     writer.saveSupplierNames(plan.supplierNames());
 
     // Only a new document can change a result. Without one, no run starts and an approver's open

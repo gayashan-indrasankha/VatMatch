@@ -119,6 +119,65 @@ class BodyLimitIT extends ImportTestBase {
   }
 
   @Test
+  void refusesAChunkedFormBodyOfOneMegabyteAtAnAddressThatIsNotAnUpload() throws Exception {
+    byte[] form =
+        ("username=nobody&password=" + "x".repeat(1_000_000)).getBytes(StandardCharsets.UTF_8);
+
+    var answer =
+        postLogin(
+            HttpRequest.BodyPublishers.ofInputStream(() -> new ByteArrayInputStream(form)),
+            "application/x-www-form-urlencoded");
+
+    assertThat(answer.statusCode()).isEqualTo(413);
+    assertThat(answer.body()).contains("\"code\":\"TOO_LARGE\"");
+  }
+
+  @Test
+  void refusesAMultipartBodyOfFiveMegabytesAtAnAddressThatIsNotAnUpload() throws Exception {
+    String boundary = "----limit";
+    byte[] part =
+        ("--"
+                + boundary
+                + "\r\nContent-Disposition: form-data; name=\"file\"; filename=\"a.txt\""
+                + "\r\n\r\n"
+                + "x".repeat(5_000_000)
+                + "\r\n--"
+                + boundary
+                + "--\r\n")
+            .getBytes(StandardCharsets.UTF_8);
+
+    var answer =
+        postLogin(
+            HttpRequest.BodyPublishers.ofByteArray(part),
+            "multipart/form-data; boundary=" + boundary);
+
+    assertThat(answer.statusCode()).isEqualTo(413);
+  }
+
+  @Test
+  void refusesAChunkedMultipartBodyAtAnAddressThatIsNotAnUpload() throws Exception {
+    String boundary = "----limit";
+    byte[] part =
+        ("--"
+                + boundary
+                + "\r\nContent-Disposition: form-data; name=\"file\"; filename=\"a.txt\""
+                + "\r\n\r\n"
+                + "x".repeat(1_000)
+                + "\r\n--"
+                + boundary
+                + "--\r\n")
+            .getBytes(StandardCharsets.UTF_8);
+
+    var answer =
+        postLogin(
+            HttpRequest.BodyPublishers.ofInputStream(() -> new ByteArrayInputStream(part)),
+            "multipart/form-data; boundary=" + boundary);
+
+    // The length is not known, so it cannot be held to the limit before Spring reads it.
+    assertThat(answer.statusCode()).isEqualTo(413);
+  }
+
+  @Test
   void stillTakesSignInNotesApprovalsOfFiveThousandRecordsAndUploads() throws Exception {
     var api = new ApiClient(port, json);
     var approver = api.signIn("approver", APPROVER_PASSWORD);
