@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Shows that a release that cannot start leaves the old version running. Staging only.
+# Shows that, within a few minutes of a release that cannot start, the old revision keeps answering while it is awake.
+# What a visitor gets after the old revision has scaled to zero was not tried. Staging only.
 # The bad release is the same image with a database address that does not exist (the address is only made up for this
 # trial). The new revision cannot start, so it must never get traffic. Because both revisions run the same image, /api/info
 # shows the same commit whichever one answers, so the commit is printed as information and is NOT the proof.
