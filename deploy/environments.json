@@ -9,7 +9,7 @@
     "app": "vatmatch-staging",
     "identity": "vatmatch-staging-deployer",
     "oidcSubject": "repo:gayashan-indrasankha@171343211/VatMatch@1508925925:ref:refs/heads/main",
-    "url": null,
+    "url": "https://vatmatch-staging.graystone-9cc779eb.southeastasia.azurecontainerapps.io",
     "env": {
       "SPRING_DATASOURCE_URL": "jdbc:postgresql://ep-lingering-salad-bshcnvvd.c-7.ap-southeast-1.aws.neon.tech:5432/vatmatch?sslmode=require",
       "SPRING_DATASOURCE_USERNAME": "vatmatch_app",
