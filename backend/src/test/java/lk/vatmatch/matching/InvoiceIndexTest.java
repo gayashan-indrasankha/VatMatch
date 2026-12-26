@@ -65,4 +65,52 @@ class InvoiceIndexTest {
       }
     }
   }
+
+  @Test
+  void keepsAtMostOneKeyForEachCharacterOfALongNumberAndOneMore() {
+    // 40 letters and digits that alternate: every character is a group of its own (1.4).
+    List<InvoiceLine> invoices = new ArrayList<>();
+    for (int i = 0; i < 100; i++) {
+      StringBuilder number = new StringBuilder();
+      for (int c = 0; c < 20; c++) {
+        number.append((char) ('A' + (i + c) % 26)).append((i * 7 + c) % 10);
+      }
+      invoices.add(invoice(i + 1, A, number.toString(), "1000.00", "180.00"));
+    }
+
+    InvoiceIndex index = new InvoiceIndex(invoices);
+
+    assertThat(index.oneSlipKeyCount()).isLessThanOrEqualTo(100 * (40 + 1));
+  }
+
+  @Test
+  void findsTheSameInvoicesWithTheSameOrAShortNumberAsAWalkOverAllInvoicesOfTheSupplier() {
+    Random random = new Random(22);
+    for (int month = 0; month < 300; month++) {
+      List<InvoiceLine> invoices = new ArrayList<>();
+      for (int i = 0; i < 40; i++) {
+        invoices.add(
+            invoice(
+                i + 1, random.nextBoolean() ? A : B, randomNumber(random), "1000.00", "180.00"));
+      }
+      InvoiceIndex index = new InvoiceIndex(invoices);
+      for (int probe = 0; probe < 40; probe++) {
+        InvoiceNumber typed = InvoiceNumber.tidy(randomNumber(random));
+        String tin = random.nextBoolean() ? A : B;
+
+        List<Known> expected = new ArrayList<>();
+        for (Known known : index.all()) {
+          InvoiceNumber.Kind kind = typed.kindAgainst(known.number());
+          if (known.line().supplierTin().equals(tin)
+              && (kind == InvoiceNumber.Kind.SAME || kind == InvoiceNumber.Kind.SHORT_FORM)) {
+            expected.add(known);
+          }
+        }
+
+        assertThat(index.numberFits(tin, typed))
+            .as("number %s of %s", typed, tin)
+            .isEqualTo(expected);
+      }
+    }
+  }
 }

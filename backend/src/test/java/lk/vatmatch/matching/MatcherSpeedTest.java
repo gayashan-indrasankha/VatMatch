@@ -188,4 +188,42 @@ class MatcherSpeedTest {
 
     assertThat(m.outcomes()).allMatch(o -> o.reason() == Reason.SAME_NUMBER);
   }
+
+  /**
+   * One supplier, one VAT amount and one last group, with numbers that differ everywhere else (1.3
+   * of the review). Every record has the last group of every invoice and fits none of them.
+   */
+  private static String letters(int i) {
+    StringBuilder text = new StringBuilder();
+    for (int rest = i, n = 0; n < 4; n++, rest /= 26) {
+      text.insert(0, (char) ('A' + rest % 26));
+    }
+    return text.toString();
+  }
+
+  private void matchesRecordsWhoseNumbersOnlyShareTheLastGroupWithEveryInvoice(int count) {
+    List<InvoiceLine> invoices = new ArrayList<>();
+    List<PurchaseLine> records = new ArrayList<>();
+    for (int i = 1; i <= count; i++) {
+      invoices.add(invoice(i, A, "Q" + letters(i) + "-1", "1000.00", "180.00"));
+      records.add(record("PV-" + i, A, "R" + letters(i) + "Z-1", "1000.00", "180.00"));
+    }
+
+    Matching m =
+        assertTimeoutPreemptively(Duration.ofSeconds(5), () -> Matcher.match(records, invoices));
+
+    assertThat(m.outcomes()).allMatch(o -> o.reason() == Reason.ONLY_AMOUNT_FITS);
+    assertThat(m.outcomes()).allMatch(o -> o.couldBe() == count);
+    assertThat(m.unrecordedInvoiceIds()).isEmpty();
+  }
+
+  @Test
+  void endsInTimeWhenEveryRecordSharesOnlyTheLastGroupWithEveryInvoice() {
+    matchesRecordsWhoseNumbersOnlyShareTheLastGroupWithEveryInvoice(COUNT);
+  }
+
+  @Test
+  void endsInTimeWhenTwentyThousandRecordsShareOnlyTheLastGroupWithEveryInvoice() {
+    matchesRecordsWhoseNumbersOnlyShareTheLastGroupWithEveryInvoice(20000);
+  }
 }

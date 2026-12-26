@@ -59,14 +59,15 @@ final class ThreeRounds {
     if (last == null) {
       return found;
     }
+    // The invoices whose number is this one or a short form of it. Both rounds look at these only,
+    // so invoices that share just the last group are never compared with the record.
     // Walk the shorter of the two lists. Both are in order, so both give the same answer. Without
     // this, thousands of invoices with one tidied number are all looked at for every record.
-    List<Known> sameLastGroup = index.withLastGroup(line.supplierTin(), last);
+    List<Known> numberFits = index.numberFits(line.supplierTin(), entry.number());
     // The size is known from the buckets, so the list of amounts is built only when it is walked.
-    boolean walkAmounts =
-        index.agreeingAtMost(line.supplierTin(), line.vat()) < sameLastGroup.size();
+    boolean walkAmounts = index.agreeingAtMost(line.supplierTin(), line.vat()) < numberFits.size();
     List<Known> walked =
-        walkAmounts ? index.agreeing(line.supplierTin(), line.net(), line.vat()) : sameLastGroup;
+        walkAmounts ? index.agreeing(line.supplierTin(), line.net(), line.vat()) : numberFits;
     for (Known known : walked) {
       if (entry.number().kindAgainst(known.number()) == kind && agrees(line, known)) {
         found.add(known);

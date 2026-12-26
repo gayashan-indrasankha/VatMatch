@@ -21,6 +21,8 @@ final class InvoiceIndex {
   /** An invoice with its tidied number and its place in the order. */
   record Known(InvoiceLine line, InvoiceNumber number, int rank) {}
 
+  private static final char SEPARATOR = '|';
+
   private record Key(String first, String second) {}
 
   private static final Comparator<InvoiceLine> BY_NUMBER_THEN_TIN =
@@ -30,7 +32,10 @@ final class InvoiceIndex {
   private final Map<Key, List<Known>> byLastGroup = new HashMap<>();
   private final Map<Key, List<Known>> byVatRupee = new HashMap<>();
   private final Map<String, List<Known>> byWholeNumber = new HashMap<>();
-  private final Map<Key, List<Known>> byOneDeletion = new HashMap<>();
+  private final Map<Key, List<Known>> byTinAndWholeNumber = new HashMap<>();
+  // Keys are hashed into one sorted array each, see KeyTable.
+  private final KeyTable oneSlipKeys = new KeyTable();
+  private final KeyTable earlierGroupKeys = new KeyTable();
   private final Map<Key, List<Known>> agreeingCache = new HashMap<>();
   private final Map<Key, List<Known>> numberFitsCache = new HashMap<>();
 
@@ -46,12 +51,28 @@ final class InvoiceIndex {
         byWholeNumber
             .computeIfAbsent(wholeNumber(known.number()), k -> new ArrayList<>())
             .add(known);
+        add(byTinAndWholeNumber, new Key(line.supplierTin(), wholeNumber(known.number())), known);
         for (String variant : oneDeletionVariants(wholeNumber(known.number()))) {
-          add(byOneDeletion, new Key(line.supplierTin(), variant), known);
+          oneSlipKeys.add(line.supplierTin() + "/" + variant, known.rank());
+        }
+        List<String> groups = known.number().groups();
+        for (String group : new LinkedHashSet<>(groups.subList(0, groups.size() - 1))) {
+          earlierGroupKeys.add(earlierGroupKey(line.supplierTin(), last, group), known.rank());
         }
       }
       add(byVatRupee, new Key(line.supplierTin(), rupees(line.vatLeft()).toString()), known);
     }
+    oneSlipKeys.seal();
+    earlierGroupKeys.seal();
+  }
+
+  private static String earlierGroupKey(String supplierTin, String lastGroup, String group) {
+    return supplierTin + "/" + lastGroup + "/" + group;
+  }
+
+  /** How many keys the lookup of a mistyped number holds, to show in a test that it stays small. */
+  int oneSlipKeyCount() {
+    return oneSlipKeys.size();
   }
 
   private static void add(Map<Key, List<Known>> map, Key key, Known known) {
@@ -59,19 +80,23 @@ final class InvoiceIndex {
   }
 
   static String wholeNumber(InvoiceNumber number) {
-    return String.join("|", number.groups());
+    return String.join(String.valueOf(SEPARATOR), number.groups());
   }
 
   /**
    * The text itself and the text with one character left out, each once. Two numbers that are one
    * slip apart (one character changed, missing, extra, or two neighbours swapped) always share one
    * of these, so the lookup finds every possible one-slip invoice without comparing with them all.
+   * The separator between groups is never left out: a slip is inside one group and keeps the count
+   * of groups, so a number with 40 characters has at most 41 keys and not 80.
    */
   private static Set<String> oneDeletionVariants(String text) {
     Set<String> variants = new LinkedHashSet<>();
     variants.add(text);
     for (int i = 0; i < text.length(); i++) {
-      variants.add(text.substring(0, i) + text.substring(i + 1));
+      if (text.charAt(i) != SEPARATOR) {
+        variants.add(text.substring(0, i) + text.substring(i + 1));
+      }
     }
     return variants;
   }
@@ -110,15 +135,45 @@ final class InvoiceIndex {
     return numberFitsCache.computeIfAbsent(
         new Key(supplierTin, wholeNumber(number)),
         k -> {
-          List<Known> fits = new ArrayList<>();
-          for (Known known : withLastGroup(supplierTin, last)) {
-            InvoiceNumber.Kind kind = number.kindAgainst(known.number());
-            if (kind == InvoiceNumber.Kind.SAME || kind == InvoiceNumber.Kind.SHORT_FORM) {
+          List<Known> fits =
+              new ArrayList<>(byTinAndWholeNumber.getOrDefault(k, List.of())); // the same number
+          for (Known known : shortFormCandidates(supplierTin, number)) {
+            if (number.isShortFormOf(known.number())) {
               fits.add(known);
             }
           }
+          fits.sort(Comparator.comparingInt(Known::rank));
           return fits;
         });
+  }
+
+  /**
+   * The invoices that can have this number in a short form, in order. A short form keeps its last
+   * group and every other group it has, so each of its earlier groups is also an earlier group of
+   * the invoice. The invoices are looked up by the earlier group that fewest of them have, and the
+   * caller checks each one with {@code isShortFormOf}.
+   */
+  private List<Known> shortFormCandidates(String supplierTin, InvoiceNumber number) {
+    List<String> groups = number.groups();
+    String last = number.lastGroup();
+    if (groups.size() < 2) {
+      return withLastGroup(supplierTin, last);
+    }
+    String rarestKey = null;
+    int rarest = Integer.MAX_VALUE;
+    for (String group : groups.subList(0, groups.size() - 1)) {
+      String key = earlierGroupKey(supplierTin, last, group);
+      int count = earlierGroupKeys.count(key);
+      if (count < rarest) {
+        rarest = count;
+        rarestKey = key;
+      }
+    }
+    List<Known> candidates = new ArrayList<>(rarest);
+    for (int place = 0; place < rarest; place++) {
+      candidates.add(all.get(earlierGroupKeys.rank(rarestKey, place)));
+    }
+    return candidates;
   }
 
   /**
@@ -148,12 +203,12 @@ final class InvoiceIndex {
     if (agreeing.isEmpty()) {
       return null;
     }
-    List<List<Known>> candidates = new ArrayList<>();
+    List<String> keys = new ArrayList<>();
     int candidateCount = 0;
     for (String variant : oneDeletionVariants(wholeNumber(number))) {
-      List<Known> list = byOneDeletion.getOrDefault(new Key(supplierTin, variant), List.of());
-      candidates.add(list);
-      candidateCount += list.size();
+      String key = supplierTin + "/" + variant;
+      keys.add(key);
+      candidateCount += oneSlipKeys.count(key);
     }
     // Walk the shorter side. Both give the first one in order, so the answer is the same.
     if (agreeing.size() <= candidateCount) {
@@ -165,13 +220,17 @@ final class InvoiceIndex {
       return null;
     }
     Known first = null;
-    for (List<Known> list : candidates) {
-      for (Known known : list) {
+    for (String key : keys) {
+      int count = oneSlipKeys.count(key);
+      for (int place = 0; place < count; place++) {
+        Known known = all.get(oneSlipKeys.rank(key, place));
         if (first != null && known.rank() >= first.rank()) {
           break; // the list is in order, so nothing later in it can be earlier
         }
         InvoiceLine line = known.line();
-        if (number.kindAgainst(known.number()) == InvoiceNumber.Kind.MISTYPED
+        // A key can be shared by chance (a hash), so the invoice is checked with the real rule.
+        if (line.supplierTin().equals(supplierTin)
+            && number.kindAgainst(known.number()) == InvoiceNumber.Kind.MISTYPED
             && Amounts.agree(net, vat, line.netLeft(), line.vatLeft())) {
           first = known;
           break;
