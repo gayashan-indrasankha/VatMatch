@@ -42,7 +42,7 @@ function Frame({ name, role }: { name: string; role: string }) {
   const info = useInfo();
   const months = useMonths();
   const { month, choose } = useMonthChoice();
-  const onMonthScreen = useMatch('/months/:month/*') !== null;
+  const onMonthScreen = useMatch('/months/:month') !== null;
   const list = months.data ?? [];
   const options = month && !list.some((item) => item.month === month) ? [...list, { month, records: 0 }].sort((a, b) => b.month.localeCompare(a.month)) : list;
 

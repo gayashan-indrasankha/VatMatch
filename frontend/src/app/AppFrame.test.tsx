@@ -98,6 +98,17 @@ describe('AppFrame', () => {
       expect(router.state.location.pathname).toBe('/history');
     });
 
+    it('[R10] Back from a month picked on a filtered Records screen returns to that screen with its filter', async () => {
+      server.use(...signedInHandlers());
+      const user = userEvent.setup();
+      const router = renderApp('/months/2026-10/records?result=MATCHED');
+      await user.selectOptions(await screen.findByRole('combobox', { name: 'Month' }), '2026-09');
+      expect(router.state.location.pathname).toBe('/months/2026-09');
+      await router.navigate(-1);
+      expect(router.state.location.pathname).toBe('/months/2026-10/records');
+      expect(router.state.location.search).toBe('?result=MATCHED');
+    });
+
     it('[R10] keeps the chosen month on the screens that have no month, and uses it for Month, Records and Suppliers', async () => {
       server.use(...signedInHandlers());
       const user = userEvent.setup();
