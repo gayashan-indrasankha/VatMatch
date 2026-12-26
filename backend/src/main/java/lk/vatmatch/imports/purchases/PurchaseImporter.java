@@ -4,6 +4,7 @@ import java.time.OffsetDateTime;
 import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.List;
+import lk.vatmatch.common.DemoCapacity;
 import lk.vatmatch.common.SignedIn;
 import lk.vatmatch.history.Action;
 import lk.vatmatch.history.History;
@@ -36,6 +37,7 @@ public class PurchaseImporter {
   private final SignedIn signedIn;
   private final PurchaseWriter writer;
   private final UploadLimits limits;
+  private final DemoCapacity capacity;
 
   PurchaseImporter(
       JdbcTemplate jdbc,
@@ -44,7 +46,8 @@ public class PurchaseImporter {
       History history,
       SignedIn signedIn,
       PurchaseWriter writer,
-      UploadLimits limits) {
+      UploadLimits limits,
+      DemoCapacity capacity) {
     this.jdbc = jdbc;
     this.runs = runs;
     this.rematch = rematch;
@@ -52,6 +55,7 @@ public class PurchaseImporter {
     this.signedIn = signedIn;
     this.writer = writer;
     this.limits = limits;
+    this.capacity = capacity;
   }
 
   /**
@@ -63,6 +67,8 @@ public class PurchaseImporter {
   public ImportSummary save(
       YearMonth month, String fileName, PurchaseFile file, Integer confirmedRemovals) {
     int current = runs.lockCompany();
+    // Nothing is judged before this, so a refused import has no event (T21).
+    capacity.requireRoomForAnEvent();
 
     List<String> refs = file.rows().stream().map(PurchaseRow::recordRef).toList();
     ImportPlan plan = ImportPlan.of(month, file, writer.existing(month, refs));

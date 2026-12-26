@@ -11,6 +11,7 @@ import java.util.HexFormat;
 import java.util.List;
 import java.util.UUID;
 import java.util.stream.Collectors;
+import lk.vatmatch.common.DemoCapacity;
 import lk.vatmatch.history.Action;
 import lk.vatmatch.history.History;
 import lk.vatmatch.history.HistoryDetails;
@@ -39,12 +40,17 @@ class Approvals {
   private final JdbcTemplate jdbc;
   private final History history;
   private final Duration lockWait;
+  private final DemoCapacity capacity;
 
   Approvals(
-      JdbcTemplate jdbc, History history, @Value("${vatmatch.lock-wait:10s}") Duration lockWait) {
+      JdbcTemplate jdbc,
+      History history,
+      DemoCapacity capacity,
+      @Value("${vatmatch.lock-wait:10s}") Duration lockWait) {
     this.jdbc = jdbc;
     this.history = history;
     this.lockWait = lockWait;
+    this.capacity = capacity;
   }
 
   @Transactional
@@ -68,6 +74,9 @@ class Approvals {
       }
       return new Outcome(earlier.approval(), false);
     }
+    // The key is new, so this approval would write an event. Checked under the lock, so two
+    // requests at the limit cannot both pass.
+    capacity.requireRoomForAnEvent();
     if (viewedRun > currentRun) {
       throw new ApprovalRefused(
           HttpStatus.BAD_REQUEST,

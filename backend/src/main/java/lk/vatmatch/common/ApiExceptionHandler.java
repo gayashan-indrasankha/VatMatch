@@ -46,6 +46,28 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     return super.handleExceptionInternal(exception, problem, headers, status, request);
   }
 
+  /** Nothing was carried out, so there is nothing to keep: no event, no refusal row. */
+  @ExceptionHandler(DemoFullException.class)
+  ResponseEntity<ProblemDetail> demoFull(DemoFullException full) {
+    HttpStatus status = HttpStatus.INSUFFICIENT_STORAGE;
+    return ResponseEntity.status(status)
+        .contentType(MediaType.APPLICATION_PROBLEM_JSON)
+        .body(Problems.of(status, "DEMO_FULL", full.getMessage()));
+  }
+
+  @ExceptionHandler(LockWaitEnded.class)
+  ResponseEntity<ProblemDetail> busy() {
+    HttpStatus status = HttpStatus.SERVICE_UNAVAILABLE;
+    return ResponseEntity.status(status)
+        .header(HttpHeaders.RETRY_AFTER, "10")
+        .contentType(MediaType.APPLICATION_PROBLEM_JSON)
+        .body(
+            Problems.of(
+                status,
+                "BUSY",
+                "Another import, approval or reset is still running. Wait a moment and try again."));
+  }
+
   /** A body that the filter stopped reading is too large, not just badly written. */
   @Override
   protected ResponseEntity<Object> handleHttpMessageNotReadable(
