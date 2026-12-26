@@ -376,7 +376,7 @@ The settings are listed in [delivery.md](delivery.md#where-it-runs).
 7. Add one `record_change` row for each record that was removed, or whose version changed. A version is what [api.yaml](api.yaml) calls `RecordVersion`: the values, the result, and what is left on its invoice. The row holds the version before and after. Update `current_run`.
 8. Save a history event with the counts for each result and the number of new credit notes, and commit.
 
-If any step fails, nothing is saved. A result counts as changed if its reason, difference, invoice, possible invoices or invoice amounts are different, or if the purchase record itself changed.
+If any step fails, nothing is saved. A result counts as changed if its reason, difference, invoice, possible invoices or invoice amounts are different, or if the purchase record itself changed. This is the meaning for `changed_in_run` and safe approval. A note (R21) uses a narrower one: the result itself is different, or the record was removed.
 
 Details that are easy to get wrong:
 
@@ -385,6 +385,7 @@ Details that are easy to get wrong:
 - **A record's first result needs no `record_change` row.** It is the "before" of its first change, or the current result. This keeps a first import of 5,000 records from writing 5,000 extra rows.
 - **More possible invoices alone add no `record_change` row.** The result gets the new run number, because the approver should not rely on an old list. But both versions would look the same, and one new invoice with a common amount could write thousands of such rows.
 - **A refused file is still history.** The import is undone, so its `IMPORT_REFUSED` event needs a transaction of its own. Asking whether records may be removed is a question and not a refusal, so it writes no event.
+- **The demo checks its limits of notes and history events first.** In demo mode, an import, a note or an approval that would pass 50 notes for the record or 20,000 history events gets 507 `DEMO_FULL`. Nothing is carried out or judged, so there is no event to keep. Every action that is carried out, or refused for another reason, keeps its event.
 - **A waiting import gives up after 10 seconds** if another one holds the lock, and the answer is 503 with `Retry-After`.
 
 ## Approving, step by step (R13 to R16)
@@ -496,12 +497,14 @@ Idempotency-Key: 00000000-0000-4000-8000-000000000017
 | Answer | Meaning |
 |---|---|
 | 201 | Approved |
-| 200 | This was already approved with the same key. The body is the first answer |
+| 200 | This was already approved with the same key. The body is the first answer. This comes before any limit is checked |
 | 400 | Nothing selected, more than 5,000 selected, the same record twice, or a run number that does not exist yet |
 | 403 | Not an approver |
 | 409 | Something changed. The body lists the records and why |
+| 413 | The body is larger than 256 KB (262,144 bytes) |
 | 422 | The key was already used for a different request |
 | 503 | An import is still running. Try again with the same key |
+| 507 | The demo is full: it already keeps 20,000 history events. Nothing was approved. A reset empties it |
 
 Errors use the standard problem format (RFC 9457), with a `code` that tests and screens can rely on. Money is sent as text with two decimals, such as `"1800.00"`, because JavaScript numbers are not exact. The browser turns it into whole cents before adding.
 
@@ -526,7 +529,7 @@ The month list. After signing in, the header of every screen has a list labelled
 - **Going back:** choosing a month while on a Month screen replaces that step in the browser's history, because some browsers choose every month in between when the arrow keys move through a closed list. From any other screen it adds a step, so Back returns there.
 - **While the months load,** or when they cannot be loaded or there are none yet, the header shows a line of text in place of the list. When the address names a month, the list still shows, with that month as its only entry until the others arrive, or as its only entry if they cannot be loaded.
 
-The sample purchase file is for October 2026, so choosing it with the button of the demo sets the month of the upload to October 2026, which the visitor can still change. A file from the visitor's own computer leaves the month as it is.
+The sample purchase file is for October 2026, so choosing it with the button of the demo sets the month of the upload to October 2026, which the visitor can still change. A file from the visitor's own computer leaves the month as it is. The upload dialog also has a link to download each sample file (R19), so that a visitor can open it, or change it and upload their own version.
 
 The Month screen. Every number is a link to the records behind it.
 

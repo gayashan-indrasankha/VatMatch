@@ -47,7 +47,8 @@ Sizes are estimates of the agents' time from start to merge, with checks, review
 | [VM-59](#vm-59-describe-the-month-list-in-the-design) | Describe the month list in the design | lead | S | 6 | VM-58 | R10 |
 | [VM-60](#vm-60-try-the-month-list-and-the-sample-upload-in-a-browser) | Try the month list and the sample upload in a browser | qa-engineer | S | 6 | VM-58 | R10, R19 |
 | [VM-31](#vm-31-review-the-whole-code-base) | Review the whole code base | reviewer | L | 6 | VM-22, VM-25, VM-27, VM-28, VM-30, VM-58, VM-59, VM-60 | - |
-| [VM-32](#vm-32-fix-what-the-review-found) | Fix what the review found | backend-engineer | M | 6 | VM-31 | - |
+| [VM-64](#vm-64-describe-the-new-limits-and-what-a-changed-result-means) | Describe the new limits and what a changed result means | lead | S | 6 | VM-31 | R19, R21 |
+| [VM-32](#vm-32-fix-what-the-review-found) | Fix what the review found | backend-engineer | M | 6 | VM-31, VM-64 | - |
 | [VM-61](#vm-61-fix-the-screen-findings-of-the-review) | Fix the screen findings of the review | frontend-engineer | S | 6 | VM-31 | - |
 | [VM-62](#vm-62-fix-the-delivery-findings-of-the-review) | Fix the delivery findings of the review | platform-engineer | S | 6 | VM-31 | - |
 | [VM-63](#vm-63-fix-the-matching-findings-of-the-review) | Fix the matching findings of the review | matching-engineer | S | 6 | VM-31 | - |
@@ -603,20 +604,39 @@ A list of findings with file, line, level and an example of what goes wrong.
   - The lead saved the three reports as one list, because a reviewer changes nothing
   - For findings outside the backend, new small tasks were added on this branch, all at once. VM-34 waits for them
 
+## VM-64 Describe the new limits and what a changed result means
+
+The documents for Gayashan's answers to the findings 2.2, 2.6, 2.7 and 3.7, before the code follows them.
+
+- **Who and where:** lead, on `docs/VM-64-describe-the-new-limits-and-what-a-changed-result-means`, in `docs/security.md`, `docs/requirements.md`, `docs/api.yaml`, `docs/design.md`, `frontend/src/api/schema.d.ts`
+- **Read first:** [findings.md](../status/findings.md)
+- **Checked with:** `node scripts/check-docs.mjs`, `npm ci --no-audit --no-fund && npm run check`
+- **Accepted when:**
+  - docs/security.md names the limit of 256 KB for JSON bodies (T8) and the demo limits of 50 notes for each record and 20,000 history events (T21)
+  - docs/api.yaml has the answers 413 TOO_LARGE for the sign-in, the notes and the approvals, and 507 DEMO_FULL for the uploads, the notes and the approvals
+  - Beside R21, docs/requirements.md says that a result changed when the result itself changed, not when only the possible invoices changed
+  - The Screens part of docs/design.md says that the upload dialog has a link to download each sample file (R19)
+  - frontend/src/api/schema.d.ts was made again from docs/api.yaml by the frontend engineer, so the frontend check passes
+
 ## VM-32 Fix what the review found
 
 Fixes for every High and Medium finding in the backend outside the matching code, each with a test that failed first.
 
 - **Who and where:** backend-engineer, on `fix/VM-32-fix-what-the-review-found`, in `backend/**`
 - **Read first:** [quality.md, gates](../quality.md#gates), [security.md, when something is found](../security.md#when-something-is-found)
+- **Tests that must exist and pass:** `BodyLimitIT`
 - **Checked with:** `mvnw -B -ntp verify`, `npm ci --no-audit --no-fund && npm run e2e`
 - **Accepted when:**
   - No High finding is open in the backend
   - A Medium finding that stays open is reported to the lead with the reason, for the table of accepted risks (VM-33)
+  - 2.2: the server stops reading a request body other than an upload once 262,144 bytes (256 KB) have arrived, whatever its content type and whether or not it gives its length, and answers 413 TOO_LARGE. Sign-in, a note, an approval of 5,000 records and both file uploads still work. BodyLimitIT sends bodies of 262,144 and 262,145 bytes, and a chunked body over the limit
+  - 2.6: in demo mode, a 51st note on one record, and any import, note or approval once 20,000 history events exist, is refused with 507 DEMO_FULL and a message that says why. The limit is checked before anything is carried out or judged, so nothing is saved and no event is written, but an approval with a key that was already used still gets its first answer. No event of an action that was carried out, or refused for another reason, is deleted or left out, and the demo reset still works
+  - 2.7: a note says that the result changed since only when the result itself changed, not when only the possible invoices changed. A removed record still counts as a change. A test shows each case. changed_in_run, which approvals rely on, keeps its meaning. If this needs a change of docs/schema.sql, the engineer stops and says so
+  - 1.2: in demo mode, an upload that would bring the rows and files that imports refused over 50,000 is refused as a whole with 400 FILE_REFUSED
 
 ## VM-61 Fix the screen findings of the review
 
-Fixes for the findings 3.2 to 3.6 of docs/status/findings.md, each with a test that failed first.
+Fixes for the findings 3.2 to 3.7 of docs/status/findings.md, each with a test that failed first.
 
 - **Who and where:** frontend-engineer, on `fix/VM-61-fix-the-screen-findings-of-the-review`, in `frontend/src/**`
 - **Read first:** [findings.md](../status/findings.md), [design.md, screens](../design.md#screens)
@@ -625,6 +645,8 @@ Fixes for the findings 3.2 to 3.6 of docs/status/findings.md, each with a test t
   - After an approval is refused, the counts on the filter buttons, the supplier counts and the History list show the new state without leaving the screen (3.2, also seen by Gayashan on staging). The refusal of the server does not change
   - After a note is saved, the History list shows it without leaving the screen (3.3)
   - Sign out says so when it fails (3.4), the demo reset offers to sign in again after a 401 (3.5), and an approver is not told to upload (3.6)
+  - The upload dialog has a link to download each sample file from GET /api/demo/samples/{name}, as docs/design.md says (3.7, R19)
+  - A 507 DEMO_FULL answer shows the message of the server in the approval dialog, the upload dialog and the note form, and says that a reset empties the demo, with a test for each
   - Each new test was seen failing without its fix
 
 ## VM-62 Fix the delivery findings of the review
