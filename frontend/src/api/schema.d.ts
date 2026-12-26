@@ -941,7 +941,7 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
-        /** @description The upload is larger than 20 MB, or another request body is larger than 256 KB (code TOO_LARGE) */
+        /** @description The upload is larger than 20 MB, or another request body is larger than 256 KB, 262,144 bytes (code TOO_LARGE) */
         TooLarge: {
             headers: {
                 [name: string]: unknown;
@@ -950,7 +950,7 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
-        /** @description The demo already keeps as much as it allows, such as 50 notes for this record or 20,000 history events. Nothing was saved. A reset empties the demo (code DEMO_FULL) */
+        /** @description The demo keeps at most 50 notes for each record and 20,000 history events, and this request would pass one of them. Nothing was carried out, so nothing was saved and no history event was written. An approval with a key that was already used gets its first answer instead. The limits on the records, documents and refused rows of a file answer 400 FILE_REFUSED. A reset empties the demo (code DEMO_FULL) */
         DemoFull: {
             headers: {
                 [name: string]: unknown;
