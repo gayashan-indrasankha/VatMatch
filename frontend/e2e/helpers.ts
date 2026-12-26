@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { expect, type Browser, type BrowserContext, type Page } from '@playwright/test';
+import { expect, type Browser, type BrowserContext, type Locator, type Page } from '@playwright/test';
 
 export const HONESTY_LINE = 'Made-up data. Not connected to any tax system. Not affiliated with the IRD.';
 export const UPLOAD_HONESTY_LINE = 'Upload made-up data only. Other visitors can see what you upload.';
@@ -91,4 +91,13 @@ export async function openRecords(page: Page, month: string, chip?: string) {
   await page.goto(`/months/${month}/records`);
   await expect(page.getByRole('heading', { level: 1, name: /^Records, / })).toBeVisible();
   if (chip) await page.getByRole('group', { name: 'Show results' }).getByRole('button', { name: new RegExp(`^${chip}`) }).click();
+}
+
+/** Presses Tab until the wanted element has the focus. A page where it never gets there fails the test. */
+export async function tabTo(page: Page, wanted: Locator, what: string, limit = 150) {
+  for (let i = 0; i < limit; i++) {
+    await page.keyboard.press('Tab');
+    if (await wanted.evaluate((element) => element === document.activeElement).catch(() => false)) return;
+  }
+  throw new Error(`Tab did not reach ${what} within ${limit} presses`);
 }
