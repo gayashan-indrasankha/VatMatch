@@ -45,7 +45,8 @@ Sizes are estimates of the agents' time from start to merge, with checks, review
 | [VM-30](#vm-30-measure-the-speed) | Measure the speed | qa-engineer | S | 5 | VM-20, VM-25 | Q3 |
 | [VM-58](#vm-58-let-a-visitor-switch-months-and-start-the-sample-in-october) | Let a visitor switch months and start the sample in October | frontend-engineer | S | 6 | VM-29 | R10, R19 |
 | [VM-59](#vm-59-describe-the-month-list-in-the-design) | Describe the month list in the design | lead | S | 6 | VM-58 | R10 |
-| [VM-31](#vm-31-review-the-whole-code-base) | Review the whole code base | reviewer | L | 6 | VM-22, VM-25, VM-27, VM-28, VM-30, VM-58, VM-59 | - |
+| [VM-60](#vm-60-try-the-month-list-and-the-sample-upload-in-a-browser) | Try the month list and the sample upload in a browser | qa-engineer | S | 6 | VM-58 | R10, R19 |
+| [VM-31](#vm-31-review-the-whole-code-base) | Review the whole code base | reviewer | L | 6 | VM-22, VM-25, VM-27, VM-28, VM-30, VM-58, VM-59, VM-60 | - |
 | [VM-32](#vm-32-fix-what-the-review-found) | Fix what the review found | backend-engineer | M | 6 | VM-31 | - |
 | [VM-33](#vm-33-write-the-readme-and-the-runbook) | Write the README and the runbook | lead | M | 6 | VM-29, VM-31 | - |
 | [VM-34](#vm-34-go-live) | Go live | platform-engineer | M | 6 | VM-29, VM-32, VM-33 | R19 |
@@ -572,6 +573,18 @@ The Screens part of docs/design.md describes the month list in the header, as VM
   - Only the Screens part changes
   - It says what the list shows, in which order, and when the chosen month changes
   - node scripts/check-docs.mjs passes
+
+## VM-60 Try the month list and the sample upload in a browser
+
+Browser tests against the running application for the month list in the header and for the sample purchase file after a reset.
+
+- **Who and where:** qa-engineer, on `test/VM-60-try-the-month-list-and-the-sample-upload-in-a-browser`, in `frontend/e2e/**`
+- **Read first:** [quality.md, kinds of tests](../quality.md#kinds-of-tests)
+- **Checked with:** `npm ci --no-audit --no-fund && npm run e2e`
+- **Accepted when:**
+  - After a reset, a test presses only the sample button for purchases.csv, types no month, uploads it, and sees 12 records added with no request to confirm removals
+  - A test chooses a month in the header list with the keyboard alone, and its Month screen opens
+  - Each new test was seen failing once, against a version without the behaviour it checks
 
 ## VM-31 Review the whole code base
 

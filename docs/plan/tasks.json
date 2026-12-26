@@ -531,8 +531,21 @@
       "tests": [], "verify": ["docs"]
     },
     {
+      "id": "VM-60", "title": "Try the month list and the sample upload in a browser", "kind": "test", "epic": "Screens", "day": 6,
+      "agent": "qa-engineer", "size": "S", "after": ["VM-58"], "covers": ["R10", "R19"],
+      "files": ["frontend/e2e/**"],
+      "read": ["docs/quality.md#kinds-of-tests"],
+      "deliver": "Browser tests against the running application for the month list in the header and for the sample purchase file after a reset",
+      "accept": [
+        "After a reset, a test presses only the sample button for purchases.csv, types no month, uploads it, and sees 12 records added with no request to confirm removals",
+        "A test chooses a month in the header list with the keyboard alone, and its Month screen opens",
+        "Each new test was seen failing once, against a version without the behaviour it checks"
+      ],
+      "tests": [], "verify": ["browser"]
+    },
+    {
       "id": "VM-31", "title": "Review the whole code base", "kind": "docs", "epic": "Release", "day": 6,
-      "agent": "reviewer", "size": "L", "after": ["VM-22", "VM-25", "VM-27", "VM-28", "VM-30", "VM-58", "VM-59"], "covers": [],
+      "agent": "reviewer", "size": "L", "after": ["VM-22", "VM-25", "VM-27", "VM-28", "VM-30", "VM-58", "VM-59", "VM-60"], "covers": [],
       "files": ["docs/status/findings.md"],
       "read": ["docs/security.md", "docs/design.md", "docs/quality.md"],
       "deliver": "A list of findings with file, line, level and an example of what goes wrong",
