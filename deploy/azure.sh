@@ -21,6 +21,7 @@ phase="${1:?Use: azure.sh <check|foundation|app|restart|identity|cleanup>}"
 environment="${ENVIRONMENT:-staging}"
 # az on Windows is a Windows program and cannot read the Unix path that mktemp gives in Git Bash (/tmp/...).
 # cygpath -m turns it into C:/Users/.../Temp/..., which az reads. On Linux there is no cygpath and the path stays as it is.
+source "$(dirname "$0")/lib.sh"
 native_path() { if command -v cygpath > /dev/null; then cygpath -m "$1"; else printf '%s\n' "$1"; fi; }
 cfg() { node deploy/config.mjs get "$environment" "$1"; }
 group="$(cfg resourceGroup)"; location="$(cfg location)"; env_name="$(cfg environment)"; app="$(cfg app)"
@@ -35,11 +36,11 @@ case "$phase" in
     for p in Microsoft.App Microsoft.OperationalInsights Microsoft.ManagedIdentity; do
       echo "$p: $(az provider show --namespace "$p" --query registrationState -o tsv)"
     done
-    az extension add --name containerapp --upgrade --yes --only-show-errors
+    ensure_containerapp_extension
     az --version | head -1
     ;;
   foundation)
-    az extension add --name containerapp --upgrade --yes --only-show-errors
+    ensure_containerapp_extension
     for p in Microsoft.App Microsoft.OperationalInsights Microsoft.Insights; do az provider register --namespace "$p" --wait; done
     az group create -n "$group" -l "$location" -o none
 
@@ -90,6 +91,12 @@ case "$phase" in
   app)
     image="${2:?Give the image as ghcr.io/<owner>/<name>@sha256:<digest>}"
     [[ "$image" =~ ^ghcr\.io/[a-z0-9._/-]+@sha256:[0-9a-f]{64}$ ]] || { echo "FAIL The image must carry its digest"; exit 1; }
+    # A second creation would send the placeholder text as the secret again and replace the password typed in the portal.
+    existing="$(az containerapp show -n "$app" -g "$group" --query name -o tsv 2>/dev/null || true)"
+    if [[ -n "$existing" ]]; then
+      echo "FAIL The application $app already exists. This phase only creates it. A new image goes through: bash deploy/release.sh $environment <image@sha256:digest>"
+      exit 1
+    fi
     scratch="$(native_path "$(mktemp -d)")"; trap 'rm -rf "$scratch"' EXIT
     ENVIRONMENT_ID="$(az containerapp env show -n "$env_name" -g "$group" --query id -o tsv)" \
       node deploy/config.mjs render "$environment" "$image" > "$scratch/app.yaml"
@@ -148,19 +155,25 @@ case "$phase" in
     gh variable set AZURE_CLIENT_ID --repo "$repository" --body "$client_id"
     gh variable set AZURE_TENANT_ID --repo "$repository" --body "$(az account show --query tenantId -o tsv)"
     gh variable set AZURE_SUBSCRIPTION_ID --repo "$repository" --body "$subscription"
-    # Proof, printed. Any other role on this identity, or a right to delete, read secrets or do everything, stops here.
+    # Proof, read back from Azure and printed. It must be exactly this role, with exactly the actions of deploy/deployer-role.json
+    # (the test deployer-role.test.mjs holds that file to the list of five), on exactly the application and its environment.
     az role assignment list --assignee "$principal_id" --all --query "[].{role:roleDefinitionName, scope:scope}" -o table
-    assigned="$(az role assignment list --assignee "$principal_id" --all --query "[].roleDefinitionName" -o json)"
-    actions="$(az role definition list --name "$role_name" --custom-role-only true --query "[0].permissions[0].actions" -o json)"
-    ASSIGNED="$assigned" ACTIONS="$actions" ROLE="$role_name" node -e '
-      const assigned = JSON.parse(process.env.ASSIGNED);
-      const actions = JSON.parse(process.env.ACTIONS ?? "null") ?? [];
+    assignments="$(az role assignment list --assignee "$principal_id" --all --query "[].{role:roleDefinitionName, scope:scope}" -o json)"
+    definition="$(az role definition list --name "$role_name" --custom-role-only true --query "[0].{actions:permissions[0].actions, notActions:permissions[0].notActions, dataActions:permissions[0].dataActions, notDataActions:permissions[0].notDataActions, scopes:assignableScopes}" -o json)"
+    ASSIGNMENTS="$assignments" DEFINITION="$definition" APP_ID="$app_id" ENV_ID="$env_id" GROUP_SCOPE="$group_scope" node -e '
+      const fs = require("fs");
+      const want = JSON.parse(fs.readFileSync("deploy/deployer-role.json", "utf8"));
+      const found = JSON.parse(process.env.DEFINITION) ?? {};
+      const assignments = JSON.parse(process.env.ASSIGNMENTS);
+      const same = (x, y) => JSON.stringify([...(x ?? [])].map((v) => v.toLowerCase()).sort()) === JSON.stringify([...(y ?? [])].map((v) => v.toLowerCase()).sort());
       const problems = [];
-      if (assigned.length === 0) problems.push("no role is assigned");
-      for (const r of assigned) if (r !== process.env.ROLE) problems.push("another role is assigned: " + r);
-      for (const a of actions) if (/delete|listsecrets|\*/i.test(a)) problems.push("the role allows " + a);
+      if (!same(found.actions, want.Actions)) problems.push("the actions in Azure are not those of deployer-role.json: " + JSON.stringify(found.actions));
+      for (const k of ["notActions", "dataActions", "notDataActions"]) if ((found[k] ?? []).length) problems.push(k + " is not empty");
+      if (!same(found.scopes, [process.env.GROUP_SCOPE])) problems.push("the role can be assigned outside the resource group: " + JSON.stringify(found.scopes));
+      for (const r of assignments) if (r.role !== want.Name) problems.push("another role is assigned: " + r.role + " on " + r.scope);
+      if (!same(assignments.map((r) => r.scope), [process.env.APP_ID, process.env.ENV_ID])) problems.push("the scopes are not exactly the application and the environment: " + JSON.stringify(assignments.map((r) => r.scope)));
       if (problems.length) { console.error("FAIL " + problems.join("; ")); process.exit(1); }
-      console.log("ok only " + process.env.ROLE + " is assigned (" + assigned.length + " times), with " + actions.length + " actions and none of delete, listSecrets or *");
+      console.log("ok exactly " + want.Name + " with " + want.Actions.length + " actions, on exactly the application and its environment");
     '
     ;;
   cleanup)
