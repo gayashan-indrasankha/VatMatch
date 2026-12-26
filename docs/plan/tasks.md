@@ -48,7 +48,8 @@ Sizes are estimates of the agents' time from start to merge, with checks, review
 | [VM-60](#vm-60-try-the-month-list-and-the-sample-upload-in-a-browser) | Try the month list and the sample upload in a browser | qa-engineer | S | 6 | VM-58 | R10, R19 |
 | [VM-31](#vm-31-review-the-whole-code-base) | Review the whole code base | reviewer | L | 6 | VM-22, VM-25, VM-27, VM-28, VM-30, VM-58, VM-59, VM-60 | - |
 | [VM-64](#vm-64-describe-the-new-limits-and-what-a-changed-result-means) | Describe the new limits and what a changed result means | lead | S | 6 | VM-31 | R19, R21 |
-| [VM-32](#vm-32-fix-what-the-review-found) | Fix what the review found | backend-engineer | M | 6 | VM-31, VM-64 | - |
+| [VM-65](#vm-65-list-the-busy-answer-of-notes) | List the busy answer of notes | lead | S | 6 | VM-64 | - |
+| [VM-32](#vm-32-fix-what-the-review-found) | Fix what the review found | backend-engineer | M | 6 | VM-31, VM-64, VM-65 | - |
 | [VM-61](#vm-61-fix-the-screen-findings-of-the-review) | Fix the screen findings of the review | frontend-engineer | S | 6 | VM-31 | - |
 | [VM-62](#vm-62-fix-the-delivery-findings-of-the-review) | Fix the delivery findings of the review | platform-engineer | S | 6 | VM-31 | - |
 | [VM-63](#vm-63-fix-the-matching-findings-of-the-review) | Fix the matching findings of the review | matching-engineer | S | 6 | VM-31 | - |
@@ -618,6 +619,17 @@ The documents for Gayashan's answers to the findings 2.2, 2.6, 2.7 and 3.7, befo
   - The Screens part of docs/design.md says that the upload dialog has a link to download each sample file (R19)
   - frontend/src/api/schema.d.ts was made again from docs/api.yaml by the frontend engineer, so the frontend check passes
 
+## VM-65 List the busy answer of notes
+
+docs/api.yaml lists 503 BUSY for POST /api/records/{id}/notes, which waits for the company lock in demo mode since VM-32.
+
+- **Who and where:** lead, on `docs/VM-65-list-the-busy-answer-of-notes`, in `docs/api.yaml`, `frontend/src/api/schema.d.ts`
+- **Read first:** [findings.md](../status/findings.md)
+- **Checked with:** `node scripts/check-docs.mjs`, `npm ci --no-audit --no-fund && npm run check`
+- **Accepted when:**
+  - docs/api.yaml lists 503 BUSY for POST /api/records/{id}/notes
+  - frontend/src/api/schema.d.ts was made again from docs/api.yaml by the frontend engineer, so the frontend check passes
+
 ## VM-32 Fix what the review found
 
 Fixes for every High and Medium finding in the backend outside the matching code, each with a test that failed first.
@@ -647,6 +659,7 @@ Fixes for the findings 3.2 to 3.7 of docs/status/findings.md, each with a test t
   - Sign out says so when it fails (3.4), the demo reset offers to sign in again after a 401 (3.5), and an approver is not told to upload (3.6)
   - The upload dialog has a link to download each sample file from GET /api/demo/samples/{name}, as docs/design.md says (3.7, R19)
   - A 507 DEMO_FULL answer shows the message of the server in the approval dialog, the upload dialog and the note form, and says that a reset empties the demo, with a test for each
+  - A note that gets 503 BUSY, which the server gives in demo mode while another change holds the company lock, says that another change is running and to try again in a moment
   - Each new test was seen failing without its fix
 
 ## VM-62 Fix the delivery findings of the review

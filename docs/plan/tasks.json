@@ -574,8 +574,20 @@
       "tests": [], "verify": ["docs", "frontend"]
     },
     {
+      "id": "VM-65", "title": "List the busy answer of notes", "kind": "docs", "epic": "Release", "day": 6,
+      "agent": "lead", "size": "S", "after": ["VM-64"], "covers": [],
+      "files": ["docs/api.yaml", "frontend/src/api/schema.d.ts"],
+      "read": ["docs/status/findings.md"],
+      "deliver": "docs/api.yaml lists 503 BUSY for POST /api/records/{id}/notes, which waits for the company lock in demo mode since VM-32",
+      "accept": [
+        "docs/api.yaml lists 503 BUSY for POST /api/records/{id}/notes",
+        "frontend/src/api/schema.d.ts was made again from docs/api.yaml by the frontend engineer, so the frontend check passes"
+      ],
+      "tests": [], "verify": ["docs", "frontend"]
+    },
+    {
       "id": "VM-32", "title": "Fix what the review found", "kind": "fix", "epic": "Release", "day": 6,
-      "agent": "backend-engineer", "size": "M", "after": ["VM-31", "VM-64"], "covers": [],
+      "agent": "backend-engineer", "size": "M", "after": ["VM-31", "VM-64", "VM-65"], "covers": [],
       "files": ["backend/**"],
       "read": ["docs/quality.md#gates", "docs/security.md#when-something-is-found"],
       "deliver": "Fixes for every High and Medium finding in the backend outside the matching code, each with a test that failed first",
@@ -601,6 +613,7 @@
         "Sign out says so when it fails (3.4), the demo reset offers to sign in again after a 401 (3.5), and an approver is not told to upload (3.6)",
         "The upload dialog has a link to download each sample file from GET /api/demo/samples/{name}, as docs/design.md says (3.7, R19)",
         "A 507 DEMO_FULL answer shows the message of the server in the approval dialog, the upload dialog and the note form, and says that a reset empties the demo, with a test for each",
+        "A note that gets 503 BUSY, which the server gives in demo mode while another change holds the company lock, says that another change is running and to try again in a moment",
         "Each new test was seen failing without its fix"
       ],
       "tests": [], "verify": ["frontend"]
