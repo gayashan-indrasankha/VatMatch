@@ -89,8 +89,8 @@ Going back is the same command with the digest that was running before. `release
 
 | Measured | Result |
 |---|---|
-| A bad release leaves the old version answering | Not tried yet |
-| Time to go back to the version before | Not tried yet |
+| A bad release leaves the old version answering | Tried on 26 December 2026. After 120 s the old revision `vatmatch-staging--drajg7q` was active, Healthy and RunningAtMaxScale. The new revision `vatmatch-staging--0000001` was active, Unhealthy and Failed. Smoke passed 13 of 13 checks, with both sign-ins, which need the database that only the old revision could reach. `trafficWeight` showed 100 for the failed revision and 0 for the old one. In single revision mode that number names the target, and Azure keeps sending requests to the old revision until the new one is ready (Learn, container-apps/revisions), so the script does not use it as a check. Azure did start the bad revision (state Failed, not "never tried") |
+| Time to go back to the version before | 151 seconds, by `release.sh` with the accepted image, to a passing smoke check |
 
 Production is not created. `.github/workflows/release.yml` is written for it and waits for VM-34: it needs the GitHub environment `production`, a second federated credential (`...:environment:production`), and a `production` entry in `deploy/environments.json`. The copy of the production database with `pg_dump` before a release (delivery.md, releasing) is not written yet either.
 

@@ -4,9 +4,12 @@
 # trial). The new revision cannot start, so it must never get traffic. Because both revisions run the same image, /api/info
 # shows the same commit whichever one answers, so the commit is printed as information and is NOT the proof.
 # The proof is three facts, each a FAIL if untrue:
-#   (a) the new revision is not healthy or not running, and has no traffic
-#   (b) the revision that was active before is still active and has all the traffic
+#   (a) the new revision is not Healthy, or its runningState is Failed or not Running
+#   (b) the revision that was active before is still active, Healthy, and Running (or RunningAtMaxScale)
 #   (c) node deploy/smoke.mjs staging passes: it signs in, which needs the database, and only the old revision can reach it
+# trafficWeight is printed as information and is not a check. On 26 December 2026 Azure showed trafficWeight 100 on the failed new
+# revision and 0 on the old one while the old one kept answering. In single revision mode the weight names the target. Azure
+# (Learn, container-apps/revisions, zero downtime deployment) keeps sending requests to the existing revision until the new one is ready.
 # Use:  bash deploy/try-bad-release.sh
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -28,7 +31,7 @@ table() { REVISIONS="$1" node -e '
   console.table(rows.map((r) => ({ name: r.name, active: r.active, health: r.healthState, running: r.runningState, traffic: r.trafficWeight, created: r.createdTime })));'; }
 
 before_json="$(revisions)"
-before_revision="$(REVISIONS="$before_json" node -e 'const r = JSON.parse(process.env.REVISIONS).filter((x) => x.active && x.trafficWeight === 100); if (r.length !== 1) { console.error("FAIL Expected one active revision with all traffic, found " + r.length); process.exit(1); } console.log(r[0].name)')"
+before_revision="$(REVISIONS="$before_json" node -e 'const r = JSON.parse(process.env.REVISIONS).filter((x) => x.active && x.healthState === "Healthy"); if (r.length !== 1) { console.error("FAIL Expected one active, healthy revision, found " + r.length); process.exit(1); } console.log(r[0].name)')"
 before_image="$(az containerapp show --subscription "$subscription" -g "$group" -n "$app" --query "properties.template.containers[0].image" -o tsv)"
 before_commit="$(curl -fsS --max-time 120 "$url/api/info" | node -e "process.stdin.on('data',d=>console.log(JSON.parse(d).commit))")"
 echo "Before: revision $before_revision, commit ${before_commit:0:7} (information only)"
@@ -42,6 +45,7 @@ sleep 120
 
 after_json="$(revisions)"
 table "$after_json"
+echo "trafficWeight is shown for information only: it names the target, not where requests go."
 
 failed=0
 verdict="$(BEFORE="$before_revision" NEW="$new_revision" REVISIONS="$after_json" node -e '
@@ -51,13 +55,10 @@ verdict="$(BEFORE="$before_revision" NEW="$new_revision" REVISIONS="$after_json"
   const problems = [];
   if (process.env.NEW === process.env.BEFORE) problems.push("no new revision was made");
   if (!fresh) problems.push("the new revision is not in the list");
-  else {
-    if (fresh.healthState === "Healthy" && fresh.runningState === "Running") problems.push("(a) the new revision is healthy and running, so the bad release did not fail");
-    if (fresh.trafficWeight) problems.push("(a) the new revision has traffic: " + fresh.trafficWeight);
-  }
-  if (!old || !old.active || old.trafficWeight !== 100) problems.push("(b) the old revision is not active with 100 traffic");
+  else if (fresh.healthState === "Healthy" && fresh.runningState === "Running") problems.push("(a) the new revision is healthy and running, so the bad release did not fail");
+  if (!old || !old.active || old.healthState !== "Healthy" || !["Running", "RunningAtMaxScale"].includes(old.runningState)) problems.push("(b) the old revision is not active, healthy and running");
   console.log(JSON.stringify(problems));')"
-if [[ "$verdict" != "[]" ]]; then echo "FAIL $verdict"; failed=1; else echo "ok (a) the new revision is not healthy or not running, and has no traffic"; echo "ok (b) $before_revision is still active with 100 traffic"; fi
+if [[ "$verdict" != "[]" ]]; then echo "FAIL $verdict"; failed=1; else echo "ok (a) the new revision $new_revision is not healthy or not running"; echo "ok (b) $before_revision is still active, healthy and running"; fi
 if node deploy/smoke.mjs "$environment" --wait 180; then echo "ok (c) smoke passed: the old revision serves, and it reaches the database"; else echo "FAIL (c) smoke did not pass"; failed=1; fi
 
 echo "Now answering: $(curl -fsS --max-time 120 "$url/api/info" | node -e "process.stdin.on('data',d=>console.log(JSON.parse(d).commit.slice(0,7)))") (information only, the same image runs in both)"
