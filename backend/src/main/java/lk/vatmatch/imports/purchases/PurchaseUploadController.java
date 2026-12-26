@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.time.YearMonth;
 import java.util.regex.Pattern;
+import lk.vatmatch.common.LoggedErrors;
 import lk.vatmatch.common.Problems;
 import lk.vatmatch.history.Action;
 import lk.vatmatch.history.History;
@@ -112,7 +113,9 @@ class PurchaseUploadController {
               null, month, fileName, null, null, null, null, null, null, null, null, code, null,
               null, null, null, null, null, null, null, null));
     } catch (RuntimeException e) {
-      log.error("The history event of a refused import could not be saved", e);
+      log.error(
+          "The history event of a refused import could not be saved",
+          LoggedErrors.withoutMessages(e));
     }
   }
 

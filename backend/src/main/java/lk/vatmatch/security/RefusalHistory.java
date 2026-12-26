@@ -2,6 +2,7 @@ package lk.vatmatch.security;
 
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.regex.Pattern;
+import lk.vatmatch.common.LoggedErrors;
 import lk.vatmatch.history.Action;
 import lk.vatmatch.history.History;
 import lk.vatmatch.history.HistoryDetails;
@@ -63,7 +64,9 @@ class RefusalHistory {
       history.recordRefusal(action, HistoryDetails.refusal("WRONG_ROLE", month));
     } catch (RuntimeException e) {
       // The answer is still 403. A lost event is logged and must not turn it into a 500.
-      log.error("The history event of a refused request could not be saved", e);
+      log.error(
+          "The history event of a refused request could not be saved",
+          LoggedErrors.withoutMessages(e));
     }
   }
 }

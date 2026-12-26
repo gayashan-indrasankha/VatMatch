@@ -53,35 +53,11 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
         || exception instanceof AuthenticationException) {
       throw exception;
     }
-    log.error("An unexpected error ended a request", withoutMessages(exception));
+    log.error("An unexpected error ended a request", LoggedErrors.withoutMessages(exception));
     HttpStatus status = HttpStatus.INTERNAL_SERVER_ERROR;
     ProblemDetail problem = Problems.of(status, "UNEXPECTED_ERROR", Problems.sentenceFor(status));
     return ResponseEntity.status(status)
         .contentType(MediaType.APPLICATION_PROBLEM_JSON)
         .body(problem);
-  }
-
-  /**
-   * A database error carries the value that broke a rule in its message, such as the "Detail: Key
-   * (tin)=(...)" line. The log gets a copy of the chain that keeps only the class names and the
-   * stack frames.
-   */
-  private static Throwable withoutMessages(Throwable original) {
-    Throwable cause = original.getCause() == null ? null : withoutMessages(original.getCause());
-    Throwable copy = new LoggedError(original.getClass().getName(), cause);
-    copy.setStackTrace(original.getStackTrace());
-    return copy;
-  }
-
-  /** Its only text is the class name of the exception that it stands for. */
-  private static final class LoggedError extends RuntimeException {
-    LoggedError(String kind, Throwable cause) {
-      super(kind, cause, false, true);
-    }
-
-    @Override
-    public String toString() {
-      return getMessage();
-    }
   }
 }

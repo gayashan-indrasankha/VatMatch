@@ -20,8 +20,11 @@ import lk.vatmatch.DatabaseTestBase;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.jdbc.core.JdbcTemplate;
 import tools.jackson.databind.JsonNode;
@@ -34,6 +37,7 @@ import tools.jackson.databind.json.JsonMapper;
 @SpringBootTest(
     webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
     properties = "vatmatch.demo=false")
+@ExtendWith(OutputCaptureExtension.class)
 class ApprovalIT extends DatabaseTestBase {
 
   private static final String TIN = "999100001";
@@ -150,6 +154,33 @@ class ApprovalIT extends DatabaseTestBase {
     JsonNode event = json.readTree(details);
     assertThat(event.path("records").asInt()).isEqualTo(25);
     assertThat(event.path("refused").size()).isEqualTo(20);
+  }
+
+  @Test
+  @Tag("T19")
+  void logsOnlyClassNamesWhenTheHistoryEventOfARefusalCannotBeSaved(CapturedOutput output)
+      throws Exception {
+    seed(2);
+    jdbc.update("UPDATE company SET current_run = 6");
+    jdbc.update("UPDATE match_result SET changed_in_run = 6 WHERE purchase_id = 1002");
+    jdbc.execute(
+        "CREATE FUNCTION refuse_every_event() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN"
+            + " RAISE EXCEPTION 'ROW-VALUE-MARKER %', NEW.actor; END $$");
+    jdbc.execute(
+        "CREATE TRIGGER refuse_every_event BEFORE INSERT ON audit_event"
+            + " FOR EACH ROW EXECUTE FUNCTION refuse_every_event()");
+    try {
+      Answer answer = approve(UUID.randomUUID(), 5, List.of(1001L, 1002L));
+
+      // The answer is still the refusal. Only the event is lost.
+      assertThat(answer.status()).isEqualTo(409);
+    } finally {
+      jdbc.execute("DROP TRIGGER refuse_every_event ON audit_event");
+      jdbc.execute("DROP FUNCTION refuse_every_event()");
+    }
+    assertThat(output.getAll())
+        .contains("The history event of a refused approval could not be saved")
+        .doesNotContain("ROW-VALUE-MARKER");
   }
 
   @Test

@@ -2,6 +2,7 @@ package lk.vatmatch.imports.documents;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import lk.vatmatch.common.LoggedErrors;
 import lk.vatmatch.common.Problems;
 import lk.vatmatch.history.Action;
 import lk.vatmatch.history.History;
@@ -97,7 +98,9 @@ class DocumentUploadController {
               null, null, fileName, null, null, null, null, null, null, null, null, code, null,
               null, null, null, null, null, null, null, null));
     } catch (RuntimeException e) {
-      log.error("The history event of a refused import could not be saved", e);
+      log.error(
+          "The history event of a refused import could not be saved",
+          LoggedErrors.withoutMessages(e));
     }
   }
 

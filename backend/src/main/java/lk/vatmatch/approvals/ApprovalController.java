@@ -7,6 +7,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import java.util.HashSet;
 import java.util.List;
 import java.util.UUID;
+import lk.vatmatch.common.LoggedErrors;
 import lk.vatmatch.common.Problems;
 import lk.vatmatch.history.Action;
 import lk.vatmatch.history.History;
@@ -138,7 +139,9 @@ class ApprovalController {
                       .subList(0, Math.min(refused.records().size(), HISTORY_REFUSED)),
               null));
     } catch (RuntimeException e) {
-      log.error("The history event of a refused approval could not be saved", e);
+      log.error(
+          "The history event of a refused approval could not be saved",
+          LoggedErrors.withoutMessages(e));
     }
   }
 }
