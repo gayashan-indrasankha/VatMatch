@@ -85,7 +85,7 @@ public final class SupplierDocumentReader {
               0, "The zip is larger than 100 MB after unzipping, so nothing was read.");
         }
         if (!entry.isDirectory()) {
-          run.add(entry.getName(), bytes.tooBig() ? Bytes.TOO_BIG : bytes.content());
+          run.add(readableName(entry.getName()), bytes.tooBig() ? Bytes.TOO_BIG : bytes.content());
         }
       }
     } catch (IllegalArgumentException e) {
@@ -96,6 +96,30 @@ public final class SupplierDocumentReader {
     // spoiled zip would lose the files after that point. The directory at the end counts them.
     if (entries != declared) {
       throw new IOException("The zip lists " + declared + " entries and " + entries + " were read");
+    }
+  }
+
+  /**
+   * The stream reads a name without the UTF-8 flag as Latin-1, one character for each byte. Some
+   * tools write UTF-8 without the flag, so when those bytes are valid UTF-8 the name is read as
+   * that. A name with the flag is already text, and has a character above 0xFF or bytes that are
+   * not valid UTF-8, and stays as it is.
+   */
+  private static String readableName(String name) {
+    for (int i = 0; i < name.length(); i++) {
+      if (name.charAt(i) > 0xFF) {
+        return name;
+      }
+    }
+    try {
+      return StandardCharsets.UTF_8
+          .newDecoder()
+          .onMalformedInput(java.nio.charset.CodingErrorAction.REPORT)
+          .onUnmappableCharacter(java.nio.charset.CodingErrorAction.REPORT)
+          .decode(java.nio.ByteBuffer.wrap(name.getBytes(StandardCharsets.ISO_8859_1)))
+          .toString();
+    } catch (java.nio.charset.CharacterCodingException e) {
+      return name;
     }
   }
 
