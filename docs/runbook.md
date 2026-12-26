@@ -16,7 +16,7 @@ Draft 1, 26 December 2026, written for VM-29 (staging). VM-33 completes it and V
 
 The pages below were read on 26 December 2026, before anything was created. Pages without a date of their own are marked. Staging, the Neon project and the image exist now.
 
-**What Gayashan read again in the portal.** The credit of the Azure for Students subscription is 100 of 100 US dollars, valid until 14 June 2027, and the cost of December was 0.00 at that time (new costs can show later). The free grant of Container Apps (180,000 vCPU-seconds, 360,000 GiB-seconds, 2 million requests) was **not** read in the portal. It comes from the Azure pricing page and from Learn, as the table says. The budget below is the check that something costs money.
+**The second reading of the free limits (criterion 5).** Gayashan accepted the credit (100 of 100 US dollars, until 14 June 2027), the cost (0.00 in December) and the budget, read in the Azure portal on 26 December 2026, as enough for the second reading of the free limits. New costs can still show later. The free amount of Container Apps was checked for Gayashan by an assistant, in saved copies of two Microsoft pages: the Microsoft Learn billing page (copy of 20 December 2026) and the pricing page (copy of 27 October 2026). Both say 180,000 vCPU-seconds, 360,000 GiB-seconds and 2 million requests per subscription per month. It was not read in the portal. The budget below is the check that something costs money.
 
 | Resource | Limit that applies | Source and its date | With 0 to 1 copies, 0.5 core and 1 GB | What would cost money |
 |---|---|---|---|---|
@@ -57,7 +57,7 @@ Who does each step: **Gayashan** (a sign-in, the browser, a password) or **agent
 | 13 | agent | Restart so the secret is read, then check staging from outside | `bash deploy/azure.sh restart`, then `node deploy/smoke.mjs staging --commit <commit of the image>` | Nothing |
 | 14 | agent | The identity for GitHub: federated credential for `main`, the custom role, its two assignments, and the repository variables `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID` (identifiers, not secrets) | `bash deploy/azure.sh identity` | Free, see the table |
 | 15 | agent | Switch the delivery on. From now on every merge that changes the image reaches staging | `gh variable set DELIVERY --body on` | GitHub minutes |
-| 16 | Gayashan | Cost alert and the second reading of the limits. Azure portal, Cost Management, Budgets, Add: scope the subscription, amount 5 US dollars, monthly, alerts at 80% and 100% of the actual cost, your e-mail. Then, in the same portal, open the container app environment and the pricing calculator for Container Apps and read the free grant again | Browser | Nothing. An alert tells, it does not stop anything |
+| 16 | Gayashan | Cost alert. Azure portal, Cost Management, Budgets, Add: scope the subscription, amount 5 US dollars, monthly, alerts at 80% and 100% of the actual cost, your e-mail. Done as `vatmatch-monthly-5`. The second reading of the free limits is described above | Browser | Nothing. An alert tells, it does not stop anything |
 | 17 | agent | The trial of a bad release, then back to the good one, timed | `bash deploy/try-bad-release.sh`, then `bash deploy/release.sh staging <image>` | Free, see the table |
 | 18 | lead | The first run of the job "Staging" after the merge and step 15 shows whether the sign-in name for GitHub is right **and whether the role is enough**. Look at that run, and at `/api/info` | `gh run list --workflow publish.yml` | GitHub minutes |
 
