@@ -124,6 +124,45 @@ class ReviewNoteIT extends ReviewTestBase {
     assertThat(noteOfPv3SaysChanged()).isTrue();
   }
 
+  private static String version(String result) {
+    return "{\"supplierTin\":\"999100002\",\"invoiceNumber\":\"B-3\",\"invoiceDate\":"
+        + "\"2026-10-04\",\"net\":\"500.00\",\"vat\":\"100.00\",\"result\":\""
+        + result
+        + "\",\"reason\":\"AMOUNTS_DIFFER\",\"difference\":\"VAT\",\"matchedNumber\":null,"
+        + "\"netLeft\":null,\"vatLeft\":null}";
+  }
+
+  @Test
+  @Tag("R21")
+  void saysThatTheResultChangedWhenTheRecordWasRemovedAndUploadedAgainWithTheSameResult()
+      throws Exception {
+    data.october();
+    postAsPreparer("/api/records/3/notes", body("ASKED_SUPPLIER", null))
+        .andExpect(status().isCreated());
+    data.run(5);
+    data.documentImport(10, 4);
+    data.documentImport(11, 5);
+    data.change(10, "PV-3", 10, "REMOVED", version("AMOUNT_DIFFERS"), null);
+
+    // PV-3 came back in run 5 with the result it had. No row says so, but the removal is one.
+    assertThat(noteOfPv3SaysChanged()).isTrue();
+  }
+
+  @Test
+  @Tag("R21")
+  void saysThatTheResultChangedWhenItWentToMatchedAndBack() throws Exception {
+    data.october();
+    postAsPreparer("/api/records/3/notes", body("ASKED_SUPPLIER", null))
+        .andExpect(status().isCreated());
+    data.run(5);
+    data.documentImport(10, 4);
+    data.documentImport(11, 5);
+    data.change(10, "PV-3", 10, "RESULT_CHANGED", version("AMOUNT_DIFFERS"), version("MATCHED"));
+    data.change(11, "PV-3", 11, "RESULT_CHANGED", version("MATCHED"), version("AMOUNT_DIFFERS"));
+
+    assertThat(noteOfPv3SaysChanged()).isTrue();
+  }
+
   @Test
   @Tag("R21")
   void doesNotSayThatTheResultChangedWhenOnlyTheDifferenceChanged() throws Exception {

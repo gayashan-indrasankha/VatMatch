@@ -170,32 +170,32 @@ class RecordDetailController {
   }
 
   /**
-   * Newest first. A note is out of date when the result itself is not the one it was written on
-   * (R21), or when the record was removed. A new difference, invoice or list of possible invoices
-   * with the same result is not a change of the result. The result of the note's run is the
-   * "before" of the first change after that run. Without one, nothing changed.
+   * Newest first. A note is out of date (R21) when, at any point after its run, the result was not
+   * the one it was written on, or the record was removed, even if it came back later. A new
+   * difference, invoice or list of possible invoices with the same result is not a change of the
+   * result. The result of the note's run is the "before" of the first change after that run.
    */
   private List<Note> notes(String recordRef) {
     return jdbc.query(
         "SELECT n.decision, n.note, u.username, n.written_at,"
-            + " (SELECT m.result FROM match_result m JOIN purchase p"
-            + "   ON p.id = m.purchase_id WHERE p.record_ref = n.record_ref) AS result_now,"
             + " EXISTS (SELECT 1 FROM purchase p WHERE p.record_ref = n.record_ref) AS exists_now,"
-            + " (SELECT c.before ->> 'result' FROM record_change c JOIN file_import f"
-            + "   ON f.id = c.import_id WHERE c.record_ref = n.record_ref"
-            + "   AND f.run_number > n.on_run ORDER BY f.run_number, c.id LIMIT 1) AS result_then"
+            + " (SELECT bool_or(c.kind = 'REMOVED' OR c.after ->> 'result' <> first.result)"
+            + "   FROM record_change c JOIN file_import f ON f.id = c.import_id"
+            + "   CROSS JOIN LATERAL (SELECT c2.before ->> 'result' AS result"
+            + "     FROM record_change c2 JOIN file_import f2 ON f2.id = c2.import_id"
+            + "     WHERE c2.record_ref = n.record_ref AND f2.run_number > n.on_run"
+            + "     ORDER BY f2.run_number, c2.id LIMIT 1) first"
+            + "   WHERE c.record_ref = n.record_ref AND f.run_number > n.on_run) AS changed"
             + " FROM review_note n JOIN app_user u ON u.id = n.written_by"
             + " WHERE n.record_ref = ? ORDER BY n.id DESC",
         (rs, n) -> {
-          String now = rs.getString("result_now");
-          String then = rs.getString("result_then");
           boolean removed = !rs.getBoolean("exists_now");
           return new Note(
               Decision.valueOf(rs.getString("decision")),
               rs.getString("note"),
               rs.getString("username"),
               rs.getObject("written_at", OffsetDateTime.class),
-              removed || (then != null && !then.equals(now)));
+              removed || rs.getBoolean("changed"));
         },
         recordRef);
   }
