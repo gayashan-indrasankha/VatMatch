@@ -209,6 +209,71 @@ describe('UploadDialog', () => {
     await waitFor(() => expect(posted).toBe(true));
   });
 
+  describe('the month of the sample', () => {
+    const sampleHandlers = (onPost: (month: string) => Response) => [
+      http.get('/api/demo/samples', () => HttpResponse.json([{ name: 'purchases.csv', description: 'Purchase records for October 2026', bytes: 5000 }])),
+      http.get('/api/demo/samples/:name', () => new HttpResponse('a,b\n', { headers: { 'Content-Type': 'application/octet-stream' } })),
+      http.post('/api/months/:month/purchases', ({ params }) => onPost(String(params.month))),
+    ];
+
+    async function openFromSeptember() {
+      server.use(...later, ...signedInHandlers(true));
+      later = [];
+      renderApp('/months/2026-09');
+      const user = userEvent.setup();
+      await user.click(within(await screen.findByRole('navigation', { name: 'Screens' })).getByRole('link', { name: 'Imports' }));
+      await user.click(await screen.findByRole('button', { name: 'Upload purchase records' }));
+      return { user, dialog: await screen.findByRole('dialog') };
+    }
+
+    it('[R19] sets the month to October 2026 when purchases.csv is chosen with the sample button, and the visitor can change it', async () => {
+      later = sampleHandlers(() => HttpResponse.json(imp(), { status: 201 }));
+      const { user, dialog } = await openFromSeptember();
+      expect(within(dialog).getByLabelText(/Month of these records/)).toHaveValue('2026-09');
+      await user.click(await within(dialog).findByRole('button', { name: 'Use purchases.csv' }));
+      expect(await within(dialog).findByText(/Chosen: purchases.csv/)).toBeVisible();
+      expect(within(dialog).getByLabelText(/Month of these records/)).toHaveValue('2026-10');
+      expect(within(dialog).getByText('The file replaces the records of October 2026.')).toBeVisible();
+      await user.clear(within(dialog).getByLabelText(/Month of these records/));
+      await user.type(within(dialog).getByLabelText(/Month of these records/), '2026-11');
+      expect(within(dialog).getByText('The file replaces the records of November 2026.')).toBeVisible();
+    });
+
+    it('[R19] does not change the month for a file from the visitor\'s own computer', async () => {
+      later = sampleHandlers(() => HttpResponse.json(imp(), { status: 201 }));
+      const { user, dialog } = await openFromSeptember();
+      await user.upload(within(dialog).getByLabelText(/File of purchase records/), csv);
+      expect(within(dialog).getByLabelText(/Month of these records/)).toHaveValue('2026-09');
+    });
+
+    it('[R19] uploads the sample as October 2026, and the menu then shows October 2026', async () => {
+      let sent = '';
+      later = sampleHandlers((month) => { sent = month; return HttpResponse.json(imp({ added: 12 }), { status: 201 }); });
+      const { user, dialog } = await openFromSeptember();
+      await user.click(await within(dialog).findByRole('button', { name: 'Use purchases.csv' }));
+      await within(dialog).findByText(/Chosen: purchases.csv/);
+      await user.click(within(dialog).getByRole('button', { name: 'Upload' }));
+      expect(await screen.findByText('12 added')).toBeVisible();
+      expect(sent).toBe('2026-10');
+      expect(screen.queryByRole('alert')).toBeNull();
+      await user.click(screen.getByRole('button', { name: 'Close' }));
+      expect(screen.getByRole('combobox', { name: 'Month' })).toHaveDisplayValue('October 2026');
+    });
+  });
+
+  it('[R10] shows the month of an upload of purchase records in the menu afterwards', async () => {
+    server.use(http.post('/api/months/:month/purchases', () => HttpResponse.json(imp({ month: '2026-09' }), { status: 201 })));
+    const { user, dialog } = await open('Upload purchase records');
+    expect(screen.getByRole('combobox', { name: 'Month', hidden: true })).toHaveDisplayValue('October 2026');
+    await user.clear(within(dialog).getByLabelText(/Month of these records/));
+    await user.type(within(dialog).getByLabelText(/Month of these records/), '2026-09');
+    await user.upload(within(dialog).getByLabelText(/File of purchase records/), csv);
+    await user.click(within(dialog).getByRole('button', { name: 'Upload' }));
+    await screen.findByText(/Saved october.csv for September 2026/);
+    await user.click(screen.getByRole('button', { name: 'Close' }));
+    expect(screen.getByRole('combobox', { name: 'Month' })).toHaveDisplayValue('September 2026');
+  });
+
   it('writes the counts of the result with thousands separators', async () => {
     server.use(http.post('/api/months/:month/purchases', () => HttpResponse.json(imp({ added: 4821 }), { status: 201 })));
     const { user, dialog } = await open('Upload purchase records');

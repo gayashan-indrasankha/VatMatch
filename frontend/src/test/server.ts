@@ -27,6 +27,8 @@ export const signedInHandlers = (demo = true) => [
   http.get('/api/months/:month/overview', ({ params }) => HttpResponse.json(emptyOverview(String(params.month)))),
   http.get('/api/months/:month/suppliers', () => HttpResponse.json([])),
   http.get('/api/demo/samples', () => HttpResponse.json([])),
+  http.get('/api/history', () => HttpResponse.json({ page: 0, size: 50, total: 0, items: [] })),
+  http.get('/api/months/:month/supplier-list', () => HttpResponse.json([])),
   http.get('/api/imports', () => HttpResponse.json({ page: 0, size: 25, total: 0, items: [] })),
   http.get('/api/unrecorded-invoices', () => HttpResponse.json({ page: 0, size: 50, total: 0, items: [] })),
   http.get('/api/waiting-credit-notes', () => HttpResponse.json({ page: 0, size: 50, total: 0, items: [] })),

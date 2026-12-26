@@ -3,11 +3,12 @@ import { useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { listImportProblems, listImports } from '../../api/client';
 import type { Import } from '../../api/types';
-import { useInfo, useMe, useMonths } from '../../app/session';
+import { useInfo, useMe } from '../../app/session';
 import { formatCount, formatDateTime, formatMonth, isMonth, plural } from '../../ui/money';
 import { Pager } from '../../ui/Pager';
 import { Screen } from '../../ui/Screen';
 import { Empty, Loading, QueryError } from '../../ui/states';
+import { useMonthChoice } from '../../app/monthChoice';
 import { UploadDialog, type UploadKind } from './UploadDialog';
 
 const SIZE = 25;
@@ -91,7 +92,7 @@ export function ImportsScreen() {
   const [params, setParams] = useSearchParams();
   const me = useMe();
   const info = useInfo();
-  const months = useMonths();
+  const { month: chosenMonth } = useMonthChoice();
   const [dialog, setDialog] = useState<UploadKind | null>(() =>
     params.get('upload') === 'purchases' ? 'PURCHASES' : params.get('upload') === 'supplier' ? 'SUPPLIER_DOCUMENTS' : null,
   );
@@ -161,7 +162,7 @@ export function ImportsScreen() {
       {dialogOpen ? (
         <UploadDialog
           kind={dialog}
-          defaultMonth={isMonth(monthOfLink) ? monthOfLink : (months.data?.[0]?.month ?? '')}
+          defaultMonth={isMonth(monthOfLink) ? monthOfLink : (chosenMonth ?? '')}
           demo={info.data?.demo === true}
           onClose={() => {
             const kind = dialog;
