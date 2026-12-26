@@ -629,9 +629,10 @@ Fixes for every High and Medium finding in the backend outside the matching code
 - **Accepted when:**
   - No High finding is open in the backend
   - A Medium finding that stays open is reported to the lead with the reason, for the table of accepted risks (VM-33)
-  - 2.2: a JSON body larger than 256 KB is refused with 413 TOO_LARGE before it is read. Sign-in, a note, an approval of 5,000 records and both file uploads still work, and tests send a body just under and just over the limit
-  - 2.6: in demo mode, a 51st note on one record, and any import, note or approval once 20,000 history events exist, is refused with 507 DEMO_FULL and a clear message. No history event is deleted or skipped, and the demo reset still works
-  - 2.7: a note says that the result changed since only when the result itself changed, not when only the possible invoices changed. A test shows each case. changed_in_run, which approvals rely on, keeps its meaning. If this needs a change of docs/schema.sql, the engineer stops and says so
+  - 2.2: the server stops reading a request body other than an upload once 262,144 bytes (256 KB) have arrived, whatever its content type and whether or not it gives its length, and answers 413 TOO_LARGE. Sign-in, a note, an approval of 5,000 records and both file uploads still work. BodyLimitIT sends bodies of 262,144 and 262,145 bytes, and a chunked body over the limit
+  - 2.6: in demo mode, a 51st note on one record, and any import, note or approval once 20,000 history events exist, is refused with 507 DEMO_FULL and a message that says why. The limit is checked before anything is carried out or judged, so nothing is saved and no event is written, but an approval with a key that was already used still gets its first answer. No event of an action that was carried out, or refused for another reason, is deleted or left out, and the demo reset still works
+  - 2.7: a note says that the result changed since only when the result itself changed, not when only the possible invoices changed. A removed record still counts as a change. A test shows each case. changed_in_run, which approvals rely on, keeps its meaning. If this needs a change of docs/schema.sql, the engineer stops and says so
+  - 1.2: in demo mode, an upload that would bring the rows and files that imports refused over 50,000 is refused as a whole with 400 FILE_REFUSED
 
 ## VM-61 Fix the screen findings of the review
 
@@ -645,6 +646,7 @@ Fixes for the findings 3.2 to 3.7 of docs/status/findings.md, each with a test t
   - After a note is saved, the History list shows it without leaving the screen (3.3)
   - Sign out says so when it fails (3.4), the demo reset offers to sign in again after a 401 (3.5), and an approver is not told to upload (3.6)
   - The upload dialog has a link to download each sample file from GET /api/demo/samples/{name}, as docs/design.md says (3.7, R19)
+  - A 507 DEMO_FULL answer shows the message of the server in the approval dialog, the upload dialog and the note form, and says that a reset empties the demo, with a test for each
   - Each new test was seen failing without its fix
 
 ## VM-62 Fix the delivery findings of the review
