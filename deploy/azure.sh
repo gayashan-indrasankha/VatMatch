@@ -110,18 +110,48 @@ case "$phase" in
     principal_id="$(az identity show -n "$identity" -g "$group" --query principalId -o tsv)"
     az identity federated-credential create --name "github-$environment" --identity-name "$identity" -g "$group" \
       --issuer "https://token.actions.githubusercontent.com" --subject "$subject" --audiences "api://AzureADTokenExchange" -o none
+    # A custom role, not the built-in Container Apps Contributor: that one can delete the application and, through its
+    # */action right, read its secrets. The role is in deploy/deployer-role.json, and its scope is this resource group only.
+    scratch="$(mktemp -d)"; trap 'rm -rf "$scratch"' EXIT
+    group_scope="$(az group show -n "$group" --query id -o tsv)"
+    role_name="$(node -e 'console.log(JSON.parse(require("fs").readFileSync("deploy/deployer-role.json", "utf8")).Name)')"
+    role_id="$(az role definition list --name "$role_name" --custom-role-only true --query "[0].name" -o tsv)"
+    GROUP_SCOPE="$group_scope" ROLE_ID="$role_id" node -e '
+      const fs = require("fs");
+      const role = JSON.parse(fs.readFileSync("deploy/deployer-role.json", "utf8").replace("{{RESOURCE_GROUP_SCOPE}}", process.env.GROUP_SCOPE));
+      if (process.env.ROLE_ID) role.Id = process.env.ROLE_ID; // an update names the role it changes
+      fs.writeFileSync(process.argv[1], JSON.stringify(role, null, 2));
+    ' "$scratch/role.json"
+    if [[ -n "$role_id" ]]; then
+      az role definition update --role-definition "$(native_path "$scratch/role.json")" -o none
+    else
+      az role definition create --role-definition "$(native_path "$scratch/role.json")" -o none
+    fi
     # Two scopes and nothing wider: the one application, and the environment it joins.
     app_id="$(az containerapp show -n "$app" -g "$group" --query id -o tsv)"
     env_id="$(az containerapp env show -n "$env_name" -g "$group" --query id -o tsv)"
     for scope in "$app_id" "$env_id"; do
       az role assignment create --assignee-object-id "$principal_id" --assignee-principal-type ServicePrincipal \
-        --role "Container Apps Contributor" --scope "$scope" -o none
+        --role "$role_name" --scope "$scope" -o none
     done
     # These three are identifiers, not secrets. They are variables of the repository, not secrets.
     gh variable set AZURE_CLIENT_ID --repo "$repository" --body "$client_id"
     gh variable set AZURE_TENANT_ID --repo "$repository" --body "$(az account show --query tenantId -o tsv)"
     gh variable set AZURE_SUBSCRIPTION_ID --repo "$repository" --body "$subscription"
+    # Proof, printed. Any other role on this identity, or a right to delete, read secrets or do everything, stops here.
     az role assignment list --assignee "$principal_id" --all --query "[].{role:roleDefinitionName, scope:scope}" -o table
+    assigned="$(az role assignment list --assignee "$principal_id" --all --query "[].roleDefinitionName" -o json)"
+    actions="$(az role definition list --name "$role_name" --custom-role-only true --query "[0].permissions[0].actions" -o json)"
+    ASSIGNED="$assigned" ACTIONS="$actions" ROLE="$role_name" node -e '
+      const assigned = JSON.parse(process.env.ASSIGNED);
+      const actions = JSON.parse(process.env.ACTIONS ?? "null") ?? [];
+      const problems = [];
+      if (assigned.length === 0) problems.push("no role is assigned");
+      for (const r of assigned) if (r !== process.env.ROLE) problems.push("another role is assigned: " + r);
+      for (const a of actions) if (/delete|listsecrets|\*/i.test(a)) problems.push("the role allows " + a);
+      if (problems.length) { console.error("FAIL " + problems.join("; ")); process.exit(1); }
+      console.log("ok only " + process.env.ROLE + " is assigned (" + assigned.length + " times), with " + actions.length + " actions and none of delete, listSecrets or *");
+    '
     ;;
   cleanup)
     read -r -p "Type the name of the resource group to delete everything in it ($group): " typed

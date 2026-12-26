@@ -1,0 +1,16 @@
+{
+  "Name": "VatMatch staging deployer",
+  "IsCustom": true,
+  "Description": "Starts a new image on the staging container app and nothing else. It cannot delete, cannot read secrets and cannot change roles.",
+  "Actions": [
+    "Microsoft.App/containerApps/read",
+    "Microsoft.App/containerApps/write",
+    "Microsoft.App/containerApps/revisions/read",
+    "Microsoft.App/managedEnvironments/read",
+    "Microsoft.App/managedEnvironments/join/action"
+  ],
+  "NotActions": [],
+  "DataActions": [],
+  "NotDataActions": [],
+  "AssignableScopes": ["{{RESOURCE_GROUP_SCOPE}}"]
+}
