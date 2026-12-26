@@ -80,7 +80,7 @@ class InvoiceIndexTest {
 
     InvoiceIndex index = new InvoiceIndex(invoices);
 
-    assertThat(index.oneSlipKeyCount()).isLessThanOrEqualTo(100 * (40 + 1));
+    assertThat(index.oneSlipKeyCount()).isBetween(100 * 40, 100 * (40 + 1));
   }
 
   @Test
