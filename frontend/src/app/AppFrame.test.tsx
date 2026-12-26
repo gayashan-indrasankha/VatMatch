@@ -105,7 +105,7 @@ describe('AppFrame', () => {
       const router = renderApp('/months/2026-09');
       await screen.findByRole('combobox', { name: 'Month' });
       await user.click(within(screen.getByRole('navigation', { name: 'Screens' })).getByRole('link', { name: 'History' }));
-      list = [months[0]];
+      list = months.slice(0, 1);
       await act(() => queryClientOf().invalidateQueries());
       await waitFor(() => expect(screen.getByRole('combobox', { name: 'Month' })).toHaveDisplayValue('October 2026'));
       expect(router.state.location.pathname).toBe('/history');

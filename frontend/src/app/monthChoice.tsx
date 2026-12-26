@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useContext, useMemo, useState, type ReactNode } from 'react';
 import { useMatch } from 'react-router';
 import { useMonths } from './session';
 
@@ -20,9 +20,12 @@ export function MonthChoiceProvider({ children }: { children: ReactNode }) {
   const fromAddress = useMatch('/months/:month/*')?.params.month;
   const [chosen, setChosen] = useState<string | null>(null);
 
-  useEffect(() => {
+  // A month in the address is remembered at once, in the same render, as React advises for state that follows a value.
+  const [seen, setSeen] = useState<string | undefined>(undefined);
+  if (fromAddress !== seen) {
+    setSeen(fromAddress);
     if (fromAddress) setChosen(fromAddress);
-  }, [fromAddress]);
+  }
 
   const value = useMemo<MonthChoice>(() => {
     const list = months.data;
