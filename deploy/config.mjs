@@ -17,6 +17,13 @@ export function load(name, all = JSON.parse(readFileSync(file, 'utf8'))) {
 }
 
 export function settings(environment) {
+  // release.sh reads one setting from each line, so a line break in a name or a value would turn into a second setting.
+  for (const [k, v] of Object.entries(environment.env)) {
+    if (/[\r\n]/.test(k) || /[\r\n]/.test(String(v))) throw new Error(`The setting ${JSON.stringify(k)} has a line break in its name or value`);
+  }
+  for (const [k, v] of Object.entries(environment.secretEnv)) {
+    if (/[\r\n]/.test(k) || /[\r\n]/.test(String(v))) throw new Error(`The secret setting ${JSON.stringify(k)} has a line break in its name or secret name`);
+  }
   const empty = Object.entries(environment.env).filter(([, v]) => v === null || v === '').map(([k]) => k);
   if (empty.length) throw new Error(`Not filled in yet in deploy/environments.json: ${empty.join(', ')}`);
   return Object.entries(environment.env).map(([k, v]) => `${k}=${v}`)
