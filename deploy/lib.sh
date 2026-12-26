@@ -14,3 +14,22 @@ ensure_containerapp_extension() {
   fi
   [[ "$installed" == "$CONTAINERAPP_EXTENSION_VERSION" ]] || { echo "FAIL The containerapp extension is $installed, not $CONTAINERAPP_EXTENSION_VERSION"; exit 1; }
 }
+
+# Stops unless it is certain that the application does not exist. Any failure of the question itself (an expired sign-in, no network,
+# a refused request) is a failure here and not "no application", because creating it again would replace the password in the secret.
+require_no_app() {
+  local group="$1" app="$2" count
+  if ! count="$(az containerapp list -g "$group" --query "[?name=='$app'] | length(@)" -o tsv 2>/dev/null)"; then
+    echo "FAIL Could not ask Azure whether $app exists (sign-in expired, no network, or a refusal). Nothing was created"
+    return 1
+  fi
+  count="${count//[$'\r\n ']/}"
+  if [[ ! "$count" =~ ^[0-9]+$ ]]; then
+    echo "FAIL Azure gave an answer that is not a number: \"$count\". Nothing was created"
+    return 1
+  fi
+  if [[ "$count" != "0" ]]; then
+    echo "FAIL The application $app already exists. This phase only creates it. A new image goes through: bash deploy/release.sh \${ENVIRONMENT:-staging} <image@sha256:digest>"
+    return 1
+  fi
+}

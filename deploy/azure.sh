@@ -92,11 +92,7 @@ case "$phase" in
     image="${2:?Give the image as ghcr.io/<owner>/<name>@sha256:<digest>}"
     [[ "$image" =~ ^ghcr\.io/[a-z0-9._/-]+@sha256:[0-9a-f]{64}$ ]] || { echo "FAIL The image must carry its digest"; exit 1; }
     # A second creation would send the placeholder text as the secret again and replace the password typed in the portal.
-    existing="$(az containerapp show -n "$app" -g "$group" --query name -o tsv 2>/dev/null || true)"
-    if [[ -n "$existing" ]]; then
-      echo "FAIL The application $app already exists. This phase only creates it. A new image goes through: bash deploy/release.sh $environment <image@sha256:digest>"
-      exit 1
-    fi
+    require_no_app "$group" "$app" || exit 1
     scratch="$(native_path "$(mktemp -d)")"; trap 'rm -rf "$scratch"' EXIT
     ENVIRONMENT_ID="$(az containerapp env show -n "$env_name" -g "$group" --query id -o tsv)" \
       node deploy/config.mjs render "$environment" "$image" > "$scratch/app.yaml"
