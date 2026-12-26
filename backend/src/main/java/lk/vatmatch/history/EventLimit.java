@@ -2,6 +2,9 @@ package lk.vatmatch.history;
 
 import java.util.Locale;
 import lk.vatmatch.common.DemoFullException;
+import lk.vatmatch.common.LoggedErrors;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
@@ -18,6 +21,8 @@ import org.springframework.stereotype.Component;
  */
 @Component
 public class EventLimit {
+
+  private static final Logger log = LoggerFactory.getLogger(EventLimit.class);
 
   private final JdbcTemplate jdbc;
   private final boolean limited;
@@ -36,6 +41,21 @@ public class EventLimit {
   /** Whether the demo has limits at all. */
   public boolean limited() {
     return limited;
+  }
+
+  /**
+   * For a request that would only write the event of a refusal. Full is still 507. A count that
+   * fails is treated like an event that cannot be saved: it is logged and the refusal keeps its own
+   * answer.
+   */
+  public void requireRoomForRefusal() {
+    try {
+      requireRoom();
+    } catch (DemoFullException full) {
+      throw full;
+    } catch (RuntimeException e) {
+      log.error("The history could not be counted for a refusal", LoggedErrors.withoutMessages(e));
+    }
   }
 
   /** Throws {@link DemoFullException} when one more event would pass the limit. */

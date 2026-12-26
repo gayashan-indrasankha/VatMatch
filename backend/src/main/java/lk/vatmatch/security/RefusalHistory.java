@@ -66,7 +66,7 @@ class RefusalHistory {
         month = candidate;
       }
     }
-    limit.requireRoom();
+    limit.requireRoomForRefusal();
     try {
       history.recordRefusal(action, HistoryDetails.refusal("WRONG_ROLE", month));
     } catch (RuntimeException e) {

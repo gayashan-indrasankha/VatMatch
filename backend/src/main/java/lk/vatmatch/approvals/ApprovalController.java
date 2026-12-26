@@ -117,7 +117,7 @@ class ApprovalController {
   /** Written after the approval's transaction has ended, so it holds no lock and survives it. */
   private void refuse(ApprovalRefused refused, Integer viewedRun, int selected) {
     // At the limit of the demo the refusal is not written, and the answer is 507 instead (T21).
-    capacity.requireRoom();
+    capacity.requireRoomForRefusal();
     try {
       history.recordRefusal(
           Action.APPROVAL_REFUSED,
