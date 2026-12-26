@@ -524,7 +524,7 @@ The month list. After signing in, the header of every screen has a list labelled
 - **Across the screens:** the links to Month, Records and Suppliers use that month. Not in your records, Imports and History belong to no month, so going there and back keeps it.
 - **When it changes by itself:** after an upload of purchase records it becomes the month of that upload. A reset of the demo forgets the choice, and so does signing out.
 - **Going back:** choosing a month while on a Month screen replaces that step in the browser's history, because some browsers choose every month in between when the arrow keys move through a closed list. From any other screen it adds a step, so Back returns there.
-- **While the months load,** or when they cannot be loaded or there are none yet, the header shows a line of text in place of the list. When the address names a month, the list still shows, with that month as its only entry until the others arrive.
+- **While the months load,** or when they cannot be loaded or there are none yet, the header shows a line of text in place of the list. When the address names a month, the list still shows, with that month as its only entry until the others arrive, or as its only entry if they cannot be loaded.
 
 The sample purchase file is for October 2026, so choosing it with the button of the demo sets the month of the upload to October 2026, which the visitor can still change. A file from the visitor's own computer leaves the month as it is.
 
