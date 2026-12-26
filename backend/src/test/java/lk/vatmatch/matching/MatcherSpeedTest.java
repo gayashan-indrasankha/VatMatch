@@ -226,4 +226,61 @@ class MatcherSpeedTest {
   void endsInTimeWhenTwentyThousandRecordsShareOnlyTheLastGroupWithEveryInvoice() {
     matchesRecordsWhoseNumbersOnlyShareTheLastGroupWithEveryInvoice(20000);
   }
+
+  @Test
+  void keepsMemorySmallWhenTwentyThousandRecordsAreAShortFormOfTwentyThousandInvoices() {
+    // Every record "1" is a short form of every invoice. A list of all the invoices for each record
+    // would be 400 million places, so records with the same number and amounts must share a list.
+    int count = 20000;
+    List<InvoiceLine> invoices = new ArrayList<>();
+    List<PurchaseLine> records = new ArrayList<>();
+    for (int i = 1; i <= count; i++) {
+      invoices.add(invoice(i, A, "Q" + letters(i) + "-1", "1000.00", "180.00"));
+      records.add(record("PV-" + i, A, "1", "1000.00", "180.00"));
+    }
+
+    Matching m =
+        assertTimeoutPreemptively(Duration.ofSeconds(5), () -> Matcher.match(records, invoices));
+
+    assertThat(m.outcomes())
+        .allMatch(o -> o.reason() == Reason.SEVERAL_INVOICES_FIT && o.couldBe() == count);
+    assertThat(m.unrecordedInvoiceIds()).isEmpty();
+  }
+
+  /** Records whose amounts all differ by a few cents, and all agree with every invoice. */
+  private static PurchaseLine recordWithOwnAmounts(int i, String number) {
+    String net = "999." + String.format("%02d", 50 + i % 100 / 2).substring(0, 2);
+    String vat = String.format("179.%02d", i / 100 % 100);
+    return record("PV-" + i, A, number, net, vat);
+  }
+
+  private void keepsMemorySmallWhenEveryRecordHasItsOwnAmountsThatAgreeWithEveryInvoice(
+      int count, boolean shortForm) {
+    List<InvoiceLine> invoices = new ArrayList<>();
+    List<PurchaseLine> records = new ArrayList<>();
+    for (int i = 1; i <= count; i++) {
+      invoices.add(invoice(i, A, "Q" + letters(i) + "-1", "1000.00", "180.00"));
+      records.add(recordWithOwnAmounts(i, shortForm ? "1" : "R" + letters(i) + "Z-1"));
+    }
+    assertThat(records.stream().map(r -> r.net() + "/" + r.vat()).distinct().count())
+        .isGreaterThan(1000);
+
+    Matching m =
+        assertTimeoutPreemptively(Duration.ofSeconds(5), () -> Matcher.match(records, invoices));
+
+    assertThat(m.outcomes())
+        .allMatch(o ->
+            o.reason() == (shortForm ? Reason.SEVERAL_INVOICES_FIT : Reason.ONLY_AMOUNT_FITS)
+                && o.couldBe() == count);
+  }
+
+  @Test
+  void keepsMemorySmallWhenRecordsWithDifferentAmountsAreAShortFormOfEveryInvoice() {
+    keepsMemorySmallWhenEveryRecordHasItsOwnAmountsThatAgreeWithEveryInvoice(20000, true);
+  }
+
+  @Test
+  void keepsMemorySmallWhenRecordsWithDifferentAmountsAndNumbersFitEveryInvoiceByAmountOnly() {
+    keepsMemorySmallWhenEveryRecordHasItsOwnAmountsThatAgreeWithEveryInvoice(20000, false);
+  }
 }

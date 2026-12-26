@@ -36,10 +36,13 @@ final class InvoiceIndex {
   // Keys are hashed into one sorted array each, see KeyTable.
   private final KeyTable oneSlipKeys = new KeyTable();
   private final KeyTable earlierGroupKeys = new KeyTable();
-  private final Map<Key, List<Known>> agreeingCache = new HashMap<>();
-  private final Map<Key, List<Known>> numberFitsCache = new HashMap<>();
+  // The invoices of one supplier in the three VAT buckets around one rupee, in order.
+  private final Map<Key, InvoiceList> bucketUnions = new HashMap<>();
+  private final Map<Key, InvoiceList> numberFitsCache = new HashMap<>();
+  private final InvoiceList.Budget budget;
 
   InvoiceIndex(List<InvoiceLine> invoices) {
+    budget = new InvoiceList.Budget(invoices.size());
     List<InvoiceLine> sorted = new ArrayList<>(invoices);
     sorted.sort(BY_NUMBER_THEN_TIN);
     for (InvoiceLine line : sorted) {
@@ -109,6 +112,11 @@ final class InvoiceIndex {
     return earlierGroupKeys.size();
   }
 
+  /** An empty list for a caller that builds a list to keep, such as the invoices of one kind. */
+  InvoiceList newList() {
+    return new InvoiceList(budget);
+  }
+
   List<Known> all() {
     return all;
   }
@@ -130,17 +138,17 @@ final class InvoiceIndex {
    * The invoices of one supplier whose number is the same as, or a short form of, this number,
    * whatever the amounts and whether used or not.
    */
-  List<Known> numberFits(String supplierTin, InvoiceNumber number) {
+  InvoiceList numberFits(String supplierTin, InvoiceNumber number) {
     String last = number.lastGroup();
     if (last == null) {
-      return List.of();
+      return new InvoiceList(budget);
     }
     // Records with the same tidied number share one list, which is never changed afterwards.
     return numberFitsCache.computeIfAbsent(
         new Key(supplierTin, wholeNumber(number)),
         k -> {
-          List<Known> fits =
-              new ArrayList<>(byTinAndWholeNumber.getOrDefault(k, List.of())); // the same number
+          InvoiceList fits = new InvoiceList(budget);
+          fits.addAll(byTinAndWholeNumber.getOrDefault(k, List.of())); // the same number
           for (Known known : shortFormCandidates(supplierTin, number)) {
             // A key can be shared by chance (a hash), so supplier and number are checked here.
             if (known.line().supplierTin().equals(supplierTin)
@@ -248,28 +256,24 @@ final class InvoiceIndex {
 
   /**
    * The invoices of one supplier whose amounts agree with these, whatever their numbers and whether
-   * used or not. The VAT left is looked up by whole rupees, one rupee either side. Records with the
-   * same amounts share one answer.
+   * used or not. The VAT left is looked up by whole rupees, one rupee either side. When every
+   * invoice of the three buckets agrees, which is common, the answer is the list of the buckets
+   * itself and records with different amounts share it.
    */
   List<Known> agreeing(String supplierTin, BigDecimal net, BigDecimal vat) {
-    Key cacheKey = new Key(supplierTin, net.toPlainString() + "/" + vat.toPlainString());
-    List<Known> cached = agreeingCache.get(cacheKey);
-    if (cached != null) {
-      return cached;
-    }
     BigInteger rupees = rupees(vat);
-    List<Known> found = new ArrayList<>();
-    for (int step = -1; step <= 1; step++) {
-      Key key = new Key(supplierTin, rupees.add(BigInteger.valueOf(step)).toString());
-      for (Known known : byVatRupee.getOrDefault(key, List.of())) {
-        InvoiceLine line = known.line();
-        if (Amounts.agree(net, vat, line.netLeft(), line.vatLeft())) {
-          found.add(known);
-        }
-      }
-    }
-    found.sort(Comparator.comparingInt(Known::rank));
-    agreeingCache.put(cacheKey, found);
-    return found;
+    InvoiceList union =
+        bucketUnions.computeIfAbsent(
+            new Key(supplierTin, rupees.toString()),
+            k -> {
+              InvoiceList list = new InvoiceList(budget);
+              for (int step = -1; step <= 1; step++) {
+                Key key = new Key(supplierTin, rupees.add(BigInteger.valueOf(step)).toString());
+                list.addAll(byVatRupee.getOrDefault(key, List.of()));
+              }
+              list.sort(Comparator.comparingInt(Known::rank));
+              return list;
+            });
+    return union.agreeing(net, vat);
   }
 }

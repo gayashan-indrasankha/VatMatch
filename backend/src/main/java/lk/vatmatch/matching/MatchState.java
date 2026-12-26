@@ -104,6 +104,7 @@ final class MatchState {
     List<Long> kept = new ArrayList<>();
     // Many records can have the very same long list (same amounts). Naming it once is enough.
     boolean alreadyNamed = namedLists.contains(couldBe);
+    // Only a list that the index keeps is remembered. A one-off list would only fill the memory.
     for (Known known : couldBe) {
       if (!alreadyNamed) {
         named.set(known.rank());
@@ -114,7 +115,7 @@ final class MatchState {
         break;
       }
     }
-    if (couldBe.size() > LONG_LIST) {
+    if (couldBe.size() > LONG_LIST && couldBe instanceof InvoiceList) {
       namedLists.add(couldBe);
     }
     set(entry, new MatchOutcome(entry.line().id(), reason, null, null, kept, couldBe.size()));

@@ -54,7 +54,7 @@ final class LeftoverCheck {
     }
 
     // Lines 3 and 4
-    List<Known> unusedFitsList = unusedFits.computeIfAbsent(numberFits, this::unused);
+    List<Known> unusedFitsList = unusedFits.computeIfAbsent(numberFits, this::unusedAndKept);
     if (unusedFitsList.size() == 1) {
       amountDiffers(entry, unusedFitsList.get(0));
       return;
@@ -118,7 +118,17 @@ final class LeftoverCheck {
    */
   private List<Known> unusedAgreeing(PurchaseLine line) {
     List<Known> agreeing = index.agreeing(line.supplierTin(), line.net(), line.vat());
-    return unusedAgreeing.computeIfAbsent(agreeing, this::unused);
+    if (agreeing instanceof InvoiceList) {
+      return unusedAgreeing.computeIfAbsent(agreeing, this::unusedAndKept);
+    }
+    return unused(agreeing); // a one-off list is not remembered
+  }
+
+  /** Like {@link #unused}, for a list that the index keeps: the answer is kept in the same way. */
+  private List<Known> unusedAndKept(List<Known> invoices) {
+    InvoiceList unused = index.newList();
+    unused.addAll(unused(invoices));
+    return unused;
   }
 
   private List<Known> unused(List<Known> invoices) {

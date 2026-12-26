@@ -2,6 +2,7 @@ package lk.vatmatch.matching;
 
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
@@ -14,6 +15,10 @@ final class ThreeRounds {
 
   private final MatchState state;
   private final InvoiceIndex index;
+  // The invoices of one kind of number for each supplier and number, found once. The amounts of a
+  // record then only filter this list, and when all agree they share it, so memory does not grow
+  // with the number of different amounts. Lists are never changed afterwards.
+  private final Map<String, InvoiceList> ofKind = new HashMap<>();
 
   ThreeRounds(MatchState state) {
     this.state = state;
@@ -54,26 +59,40 @@ final class ThreeRounds {
 
   private List<Known> findByNumberAndAmount(Entry entry, Kind kind) {
     PurchaseLine line = entry.line();
-    String last = entry.number().lastGroup();
-    List<Known> found = new ArrayList<>();
-    if (last == null) {
-      return found;
+    if (entry.number().lastGroup() == null) {
+      return List.of();
     }
-    // The invoices whose number is this one or a short form of it. Both rounds look at these only,
-    // so invoices that share just the last group are never compared with the record.
+    InvoiceList sameKind = sameKind(entry, kind);
+    // The size is known from the buckets, so the list of amounts is built only when it is walked.
     // Walk the shorter of the two lists. Both are in order, so both give the same answer. Without
     // this, thousands of invoices with one tidied number are all looked at for every record.
-    List<Known> numberFits = index.numberFits(line.supplierTin(), entry.number());
-    // The size is known from the buckets, so the list of amounts is built only when it is walked.
-    boolean walkAmounts = index.agreeingAtMost(line.supplierTin(), line.vat()) < numberFits.size();
-    List<Known> walked =
-        walkAmounts ? index.agreeing(line.supplierTin(), line.net(), line.vat()) : numberFits;
-    for (Known known : walked) {
+    if (index.agreeingAtMost(line.supplierTin(), line.vat()) >= sameKind.size()) {
+      return sameKind.agreeing(line.net(), line.vat());
+    }
+    List<Known> found = new ArrayList<>();
+    for (Known known : index.agreeing(line.supplierTin(), line.net(), line.vat())) {
       if (entry.number().kindAgainst(known.number()) == kind && agrees(line, known)) {
         found.add(known);
       }
     }
     return found;
+  }
+
+  /** The invoices of this supplier whose number is of this kind against the record's number. */
+  private InvoiceList sameKind(Entry entry, Kind kind) {
+    String supplierTin = entry.line().supplierTin();
+    String key = kind + "/" + supplierTin + "/" + InvoiceIndex.wholeNumber(entry.number());
+    return ofKind.computeIfAbsent(
+        key,
+        k -> {
+          InvoiceList list = index.newList();
+          for (Known known : index.numberFits(supplierTin, entry.number())) {
+            if (entry.number().kindAgainst(known.number()) == kind) {
+              list.add(known);
+            }
+          }
+          return list;
+        });
   }
 
   private static boolean agrees(PurchaseLine line, Known invoice) {
