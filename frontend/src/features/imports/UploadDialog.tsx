@@ -2,6 +2,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Link } from 'react-router';
+import { useMonthChoice } from '../../app/monthChoice';
 import { ApiError, fetchSample, importPurchases, importSupplierDocuments, listImportProblems, listSamples, removalsOf } from '../../api/client';
 import type { Import, RemovalsProblem } from '../../api/types';
 import { formatCount, formatMonth, isMonth, plural } from '../../ui/money';
@@ -19,6 +20,9 @@ const TEXT = {
   PURCHASES: { title: 'Upload purchase records', fileLabel: 'File of purchase records (CSV, at most 20 MB)', accept: '.csv,text/csv', sample: /\.csv$/i },
   SUPPLIER_DOCUMENTS: { title: 'Upload supplier invoices', fileLabel: 'File of supplier invoices (one XML file or a zip, at most 20 MB)', accept: '.xml,.zip,application/xml,text/xml,application/zip', sample: /\.(xml|zip)$/i },
 } as const;
+
+/** The month of each sample file of purchase records. The demo data of the server is made for these months. */
+const SAMPLE_MONTH: Record<string, string> = { 'purchases.csv': '2026-10' };
 
 type Step = { step: 'form' } | { step: 'confirm'; problem: RemovalsProblem } | { step: 'done'; result: Import };
 
@@ -38,7 +42,7 @@ function failure(error: unknown): { text: string; signIn?: boolean } {
   return { text: 'The upload got no answer from the server. Look at the Imports screen before you try again, to see if it was saved.' };
 }
 
-function Samples({ kind, onPick }: { kind: UploadKind; onPick: (file: File) => void }) {
+function Samples({ kind, onPick }: { kind: UploadKind; onPick: (file: File, name: string) => void }) {
   const samples = useQuery({ queryKey: ['samples'], queryFn: listSamples, retry: false });
   const [error, setError] = useState(false);
   const fitting = (samples.data ?? []).filter((sample) => TEXT[kind].sample.test(sample.name));
@@ -54,7 +58,7 @@ function Samples({ kind, onPick }: { kind: UploadKind; onPick: (file: File) => v
               className={secondary}
               onClick={() => {
                 setError(false);
-                fetchSample(sample.name).then(onPick, () => setError(true));
+                fetchSample(sample.name).then((file) => onPick(file, sample.name), () => setError(true));
               }}
             >
               Use {sample.name}
@@ -151,6 +155,7 @@ function keepFocusInside(event: React.KeyboardEvent, box: HTMLElement | null, he
 export function UploadDialog({ kind, defaultMonth, demo, onClose }: { kind: UploadKind; defaultMonth: string; demo: boolean; onClose: () => void }) {
   const text = TEXT[kind];
   const client = useQueryClient();
+  const { choose } = useMonthChoice();
   const [month, setMonth] = useState(defaultMonth);
   const [file, setFile] = useState<File | null>(null);
   const [step, setStep] = useState<Step>({ step: 'form' });
@@ -174,6 +179,7 @@ export function UploadDialog({ kind, defaultMonth, demo, onClose }: { kind: Uplo
     try {
       const result = kind === 'PURCHASES' ? await importPurchases(month, file, confirmed) : await importSupplierDocuments(file);
       await client.invalidateQueries();
+      if (kind === 'PURCHASES') choose(result.month ?? month);
       setStep({ step: 'done', result });
     } catch (error) {
       const removals = removalsOf(error);
@@ -249,7 +255,14 @@ export function UploadDialog({ kind, defaultMonth, demo, onClose }: { kind: Uplo
               {file ? <p className="text-sm">Chosen: {file.name}, {Math.ceil(file.size / 1024).toLocaleString('en-US')} KB</p> : null}
               {tooBig ? <p role="alert" className="text-sm text-red-900">This file is larger than 20 MB. The server refuses it.</p> : null}
             </div>
-            {demo ? <Samples kind={kind} onPick={setFile} /> : null}
+            {demo ? <Samples
+              kind={kind}
+              onPick={(picked, name) => {
+                setFile(picked);
+                const sampleMonth = kind === 'PURCHASES' ? SAMPLE_MONTH[name] : undefined;
+                if (sampleMonth) setMonth(sampleMonth);
+              }}
+            /> : null}
             {problem ? (
               <p role="alert" className="rounded border border-red-300 bg-red-50 p-2 text-red-900">
                 {problem.text} {problem.signIn ? <Link to="/sign-in" className={link}>Sign in again</Link> : null}

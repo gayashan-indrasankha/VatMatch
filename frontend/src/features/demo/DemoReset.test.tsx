@@ -51,6 +51,30 @@ describe('Reset the demo', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
+  it('[R10] forgets an older chosen month at the reset, and shows the newest month in the menu', async () => {
+    // The list of months fails once right after the reset, so the visitor lands on / and the screen must choose the month itself.
+    let reset = false;
+    let failed = false;
+    server.use(
+      http.post('/api/demo/reset', () => { reset = true; return new HttpResponse(null, { status: 204 }); }),
+      http.get('/api/months', () => {
+        if (reset && !failed) { failed = true; return new HttpResponse(null, { status: 500 }); }
+        return HttpResponse.json([{ month: '2026-10', records: 12 }, { month: '2026-09', records: 2000 }]);
+      }),
+      ...signedInHandlers(true),
+    );
+    const user = userEvent.setup();
+    renderApp('/months/2026-09');
+    await screen.findByRole('heading', { level: 1, name: 'Month, September 2026' });
+    await user.click(within(screen.getByRole('navigation', { name: 'Screens' })).getByRole('link', { name: 'Imports' }));
+    expect(screen.getByRole('combobox', { name: 'Month' })).toHaveDisplayValue('September 2026');
+    await user.click(screen.getByRole('button', { name: 'Reset the demo' }));
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Reset the demo for everybody' }));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Month, October 2026' })).toBeVisible();
+    await user.click(within(screen.getByRole('navigation', { name: 'Screens' })).getByRole('link', { name: 'History' }));
+    expect(screen.getByRole('combobox', { name: 'Month' })).toHaveDisplayValue('October 2026');
+  });
+
   it('[R19] Cancel resets nothing', async () => {
     let resets = 0;
     serve(true, () => { resets++; return new HttpResponse(null, { status: 204 }); });

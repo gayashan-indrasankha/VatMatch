@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { ApiError, listMonths, resetDemo } from '../../api/client';
 import { Modal } from '../../ui/Modal';
+import { useMonthChoice } from '../../app/monthChoice';
 import { keys } from '../../app/session';
 
 function failure(error: unknown): string {
@@ -29,6 +30,7 @@ export function DemoReset() {
   }, [open, busy, error]);
   const client = useQueryClient();
   const navigate = useNavigate();
+  const { choose } = useMonthChoice();
 
   async function confirm() {
     setBusy(true);
@@ -43,6 +45,7 @@ export function DemoReset() {
     // Everything on the screens came from the old data, so none of it is kept.
     const me = client.getQueryData(keys.me);
     const info = client.getQueryData(keys.info);
+    choose(null);
     client.clear();
     client.setQueryData(keys.me, me);
     client.setQueryData(keys.info, info);

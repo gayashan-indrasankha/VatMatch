@@ -1,10 +1,10 @@
-import { screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { HttpResponse, http } from 'msw';
 import { describe, expect, it } from 'vitest';
 import { HONESTY_LINE } from '../ui/HonestyLine';
-import { notSignedIn, server, signedInHandlers, unexpected } from '../test/server';
-import { renderApp } from '../test/render';
+import { months, notSignedIn, server, signedInHandlers, unexpected } from '../test/server';
+import { queryClientOf, renderApp } from '../test/render';
 
 describe('AppFrame', () => {
   it.each([
@@ -44,7 +44,7 @@ describe('AppFrame', () => {
   it('says who is signed in, which month it is, and where each link goes', async () => {
     server.use(...signedInHandlers());
     renderApp('/months/2026-09/records');
-    expect(await screen.findByText('Month: September 2026')).toBeVisible();
+    expect(await screen.findByRole('combobox', { name: 'Month' })).toHaveDisplayValue('September 2026');
     expect(screen.getByText(/Preparer: Nimal/)).toBeVisible();
     const nav = screen.getByRole('navigation', { name: 'Screens' });
     expect(nav).toHaveTextContent('Records');
@@ -58,6 +58,104 @@ describe('AppFrame', () => {
     const router = renderApp('/');
     expect(await screen.findByRole('heading', { level: 1, name: 'Month, October 2026' })).toBeVisible();
     expect(router.state.location.pathname).toBe('/months/2026-10');
+  });
+
+  describe('the list of months', () => {
+    it('[R10] is a labelled list of the months, newest first, and choosing one opens its Month screen', async () => {
+      server.use(...signedInHandlers());
+      const user = userEvent.setup();
+      const router = renderApp('/history');
+      const list = await screen.findByRole('combobox', { name: 'Month' });
+      expect(within(list).getAllByRole('option').map((option) => option.textContent)).toEqual(['October 2026', 'September 2026']);
+      expect(list).toHaveDisplayValue('October 2026');
+      list.focus();
+      expect(list).toHaveFocus();
+      await user.selectOptions(list, '2026-09');
+      await waitFor(() => expect(router.state.location.pathname).toBe('/months/2026-09'));
+      expect(await screen.findByRole('heading', { level: 1, name: 'Month, September 2026' })).toBeVisible();
+    });
+
+    it('[R10] lets an address with a month decide, also when the month is not in the list, and puts it in order', async () => {
+      server.use(...signedInHandlers());
+      renderApp('/months/2026-12');
+      const list = await screen.findByRole('combobox', { name: 'Month' });
+      expect(list).toHaveDisplayValue('December 2026');
+      await waitFor(() => expect(within(list).getAllByRole('option').map((option) => option.textContent)).toEqual(['December 2026', 'October 2026', 'September 2026']));
+      expect(screen.getByRole('link', { name: 'Month' })).toHaveAttribute('href', '/months/2026-12');
+      expect(screen.getByRole('link', { name: 'Records' })).toHaveAttribute('href', '/months/2026-12/records');
+      expect(screen.getByRole('link', { name: 'Suppliers' })).toHaveAttribute('href', '/months/2026-12/suppliers');
+    });
+
+    it('[R10] puts two changes in a row of the list in one history entry, and Back from the first one returns to the screen it was picked on', async () => {
+      server.use(...signedInHandlers());
+      const user = userEvent.setup();
+      const router = renderApp('/history');
+      const list = await screen.findByRole('combobox', { name: 'Month' });
+      await user.selectOptions(list, '2026-09');
+      await user.selectOptions(list, '2026-10');
+      expect(router.state.location.pathname).toBe('/months/2026-10');
+      await router.navigate(-1);
+      expect(router.state.location.pathname).toBe('/history');
+    });
+
+    it('[R10] Back from a month picked on a filtered Records screen returns to that screen with its filter', async () => {
+      server.use(...signedInHandlers());
+      const user = userEvent.setup();
+      const router = renderApp('/months/2026-10/records?result=MATCHED');
+      await screen.findByRole('option', { name: 'September 2026' });
+      await user.selectOptions(screen.getByRole('combobox', { name: 'Month' }), '2026-09');
+      expect(router.state.location.pathname).toBe('/months/2026-09');
+      await router.navigate(-1);
+      expect(router.state.location.pathname).toBe('/months/2026-10/records');
+      expect(router.state.location.search).toBe('?result=MATCHED');
+    });
+
+    it('[R10] keeps the chosen month on the screens that have no month, and uses it for Month, Records and Suppliers', async () => {
+      server.use(...signedInHandlers());
+      const user = userEvent.setup();
+      renderApp('/history');
+      await user.selectOptions(await screen.findByRole('combobox', { name: 'Month' }), '2026-09');
+      for (const other of ['Not in your records', 'Imports', 'History']) {
+        await user.click(within(screen.getByRole('navigation', { name: 'Screens' })).getByRole('link', { name: other }));
+        expect(screen.getByRole('combobox', { name: 'Month' })).toHaveDisplayValue('September 2026');
+      }
+      expect(screen.getByRole('link', { name: 'Month' })).toHaveAttribute('href', '/months/2026-09');
+      expect(screen.getByRole('link', { name: 'Records' })).toHaveAttribute('href', '/months/2026-09/records');
+      expect(screen.getByRole('link', { name: 'Suppliers' })).toHaveAttribute('href', '/months/2026-09/suppliers');
+    });
+
+    it('[R10] lets an address with a month decide, and remembers it', async () => {
+      server.use(...signedInHandlers());
+      const user = userEvent.setup();
+      renderApp('/months/2026-09/suppliers');
+      expect(await screen.findByRole('combobox', { name: 'Month' })).toHaveDisplayValue('September 2026');
+      await user.click(within(screen.getByRole('navigation', { name: 'Screens' })).getByRole('link', { name: 'History' }));
+      expect(screen.getByRole('combobox', { name: 'Month' })).toHaveDisplayValue('September 2026');
+    });
+
+    it('[R10] shows the newest month when the chosen month no longer exists', async () => {
+      let list = months;
+      server.use(http.get('/api/months', () => HttpResponse.json(list)), ...signedInHandlers());
+      const user = userEvent.setup();
+      const router = renderApp('/months/2026-09');
+      await screen.findByRole('combobox', { name: 'Month' });
+      await user.click(within(screen.getByRole('navigation', { name: 'Screens' })).getByRole('link', { name: 'History' }));
+      list = months.slice(0, 1);
+      await act(() => queryClientOf().invalidateQueries());
+      await waitFor(() => expect(screen.getByRole('combobox', { name: 'Month' })).toHaveDisplayValue('October 2026'));
+      expect(router.state.location.pathname).toBe('/history');
+    });
+
+    it('[R10] forgets the choice when the visitor signs out', async () => {
+      server.use(...signedInHandlers(), http.post('/api/logout', () => new HttpResponse(null, { status: 204 })));
+      const user = userEvent.setup();
+      const router = renderApp('/months/2026-09');
+      await screen.findByRole('combobox', { name: 'Month' });
+      await user.click(screen.getByRole('button', { name: 'Sign out' }));
+      await screen.findByRole('heading', { level: 1, name: 'Sign in' });
+      await router.navigate('/');
+      expect(await screen.findByRole('heading', { level: 1, name: 'Month, October 2026' })).toBeVisible();
+    });
   });
 
   it('leads to the sign-in screen when the session is over, and remembers the address', async () => {

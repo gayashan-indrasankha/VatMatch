@@ -7,6 +7,7 @@ import { HonestyLine } from '../ui/HonestyLine';
 import { Screen } from '../ui/Screen';
 import { ErrorWithRetry, Loading } from '../ui/states';
 import { formatMonth } from '../ui/money';
+import { MonthChoiceProvider, useMonthChoice } from './monthChoice';
 import { useInfo, useMe, useMonths } from './session';
 
 const roleWord = { PREPARER: 'Preparer', APPROVER: 'Approver' } as const;
@@ -22,7 +23,7 @@ export function AppFrame() {
     const next = location.pathname + location.search;
     return <Navigate to={`/sign-in?next=${encodeURIComponent(next)}`} replace />;
   }
-  return <Frame name={me.data.displayName} role={roleWord[me.data.role]} />;
+  return <MonthChoiceProvider><Frame name={me.data.displayName} role={roleWord[me.data.role]} /></MonthChoiceProvider>;
 }
 
 /** The frame before the session is known: a title, the one h1 and the honesty line, and no links. */
@@ -40,9 +41,10 @@ function Frame({ name, role }: { name: string; role: string }) {
   const navigate = useNavigate();
   const info = useInfo();
   const months = useMonths();
-  const monthMatch = useMatch('/months/:month/*');
-  const newest = months.data?.[0]?.month;
-  const month = monthMatch?.params.month ?? newest;
+  const { month, choose } = useMonthChoice();
+  const onMonthScreen = useMatch('/months/:month') !== null;
+  const list = months.data ?? [];
+  const options = month && !list.some((item) => item.month === month) ? [...list, { month, records: 0 }].sort((a, b) => b.month.localeCompare(a.month)) : list;
 
   async function signOut() {
     try {
@@ -74,9 +76,28 @@ function Frame({ name, role }: { name: string; role: string }) {
           </div>
         </div>
         <HonestyLine />
-        <p className="text-sm font-medium" aria-live="polite">
-          {month ? <>Month: {formatMonth(month)}</> : months.isPending ? 'Month: loading' : months.isError ? 'Month: the months could not be loaded' : 'Month: none yet'}
-        </p>
+        {month && options.length > 0 ? (
+          <p className="flex items-center gap-2 text-sm font-medium">
+            <label htmlFor="month-list">Month</label>
+            <select
+              id="month-list"
+              value={month}
+              onChange={(event) => {
+                choose(event.target.value);
+                // Arrow keys on the closed list can fire a change for every month they pass. On a Month screen the next month replaces
+                // the entry, so Back is one step. From any other screen the first month is a new entry, so Back returns to that screen.
+                void navigate(`/months/${event.target.value}`, { replace: onMonthScreen });
+              }}
+              className="rounded border border-slate-500 bg-white px-2 py-1"
+            >
+              {options.map((item) => <option key={item.month} value={item.month}>{formatMonth(item.month)}</option>)}
+            </select>
+          </p>
+        ) : (
+          <p className="text-sm font-medium" aria-live="polite">
+            {months.isPending ? 'Month: loading' : months.isError ? 'Month: the months could not be loaded' : 'Month: none yet'}
+          </p>
+        )}
         <nav aria-label="Screens">
           <ul className="flex flex-wrap gap-1 text-sm">
             {month ? (
