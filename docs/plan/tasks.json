@@ -13,7 +13,7 @@
   "checks": {
     "docs": { "dir": ".", "run": "node scripts/check-docs.mjs", "from": "VM-01" },
     "tests": { "dir": ".", "run": "node scripts/check-tests.mjs", "from": "VM-04" },
-    "scripts": { "dir": ".", "run": "node --test \"scripts/**/*.test.mjs\"" },
+    "scripts": { "dir": ".", "run": "node --test \"scripts/**/*.test.mjs\" \"deploy/**/*.test.mjs\"" },
     "unit": { "dir": "backend", "run": "mvnw -B -ntp test", "reports": ["target/surefire-reports"] },
     "backend": { "dir": "backend", "run": "mvnw -B -ntp verify", "reports": ["target/surefire-reports", "target/failsafe-reports"] },
     "mutation": { "dir": "backend", "run": "mvnw -B -ntp test-compile org.pitest:pitest-maven:mutationCoverage" },

@@ -72,7 +72,7 @@ jobs:
         with:
           node-version: 24
       - name: Tests of the scripts
-        run: node --test "scripts/**/*.test.mjs"
+        run: node --test "scripts/**/*.test.mjs" "deploy/**/*.test.mjs"
       - name: Commits, title and description
         if: github.event_name == 'pull_request'
         run: node scripts/check-git.mjs pull-request

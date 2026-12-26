@@ -1,0 +1,52 @@
+# The application as Azure Container Apps first creates it. Filled in by: node deploy/config.mjs render
+# After the first creation, deploy/release.sh changes only the image and the settings, so this file is read once per environment.
+# Half a core and 1 GB, from 0 to 1 copies, one revision at a time: a new revision gets traffic only when its probes pass.
+location: {{LOCATION}}
+properties:
+  managedEnvironmentId: {{ENVIRONMENT_ID}}
+  workloadProfileName: Consumption
+  configuration:
+    activeRevisionsMode: Single
+    ingress:
+      external: true
+      targetPort: 8080
+      transport: auto
+      allowInsecure: false
+    secrets:
+{{SECRETS}}
+  template:
+    containers:
+      - name: vatmatch
+        image: {{IMAGE}}
+        resources:
+          cpu: 0.5
+          memory: 1Gi
+        env:
+{{ENV}}
+        probes:
+          # The start can take a while when the database has to wake up first, so the start probe waits up to about 100 seconds.
+          - type: Startup
+            httpGet:
+              path: /actuator/health/readiness
+              port: 8080
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            failureThreshold: 10
+            timeoutSeconds: 3
+          - type: Readiness
+            httpGet:
+              path: /actuator/health/readiness
+              port: 8080
+            periodSeconds: 10
+            failureThreshold: 3
+            timeoutSeconds: 3
+          - type: Liveness
+            httpGet:
+              path: /actuator/health/liveness
+              port: 8080
+            periodSeconds: 30
+            failureThreshold: 3
+            timeoutSeconds: 3
+    scale:
+      minReplicas: 0
+      maxReplicas: 1
