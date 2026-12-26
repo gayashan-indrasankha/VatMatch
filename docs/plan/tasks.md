@@ -58,6 +58,12 @@ Sizes are estimates of the agents' time from start to merge, with checks, review
 | [VM-48](#vm-48-match-the-worst-one-supplier-month-in-under-a-second) | Match the worst one-supplier month in under a second | matching-engineer | M | 5 | VM-30 | Q3, T21 |
 | [VM-49](#vm-49-check-exact-answers-in-the-speed-test-and-measure-again) | Check exact answers in the speed test and measure again | qa-engineer | S | 5 | VM-48 | Q3 |
 | [VM-50](#vm-50-close-the-test-gaps-that-the-reviews-found) | Close the test gaps that the reviews found | qa-engineer | M | 5 | VM-27, VM-28, VM-42, VM-43, VM-47 | R17, T9, T13, T18, T21, Q5 |
+| [VM-51](#vm-51-bring-the-readme-up-to-date-with-the-application) | Bring the README up to date with the application | lead | S | 6 | VM-25 | - |
+| [VM-55](#vm-55-name-the-matcher-fix-by-its-new-number-on-the-speed-page) | Name the matcher fix by its new number on the speed page | qa-engineer | S | 5 | VM-49 | Q3 |
+| [VM-53](#vm-53-match-many-invoices-with-one-tidied-number-in-under-a-second) | Match many invoices with one tidied number in under a second | matching-engineer | M | 5 | VM-49, VM-55 | Q3 |
+| [VM-54](#vm-54-measure-the-speed-after-the-last-matching-fix) | Measure the speed after the last matching fix (optional) | qa-engineer | S | 5 | VM-53 | Q3 |
+| [VM-56](#vm-56-land-the-speed-page-after-the-matcher-fix) | Land the speed page after the matcher fix | qa-engineer | S | 5 | VM-53 | Q3 |
+| [VM-57](#vm-57-check-pull-request-44-before-the-repository-is-public) | Check pull request 44 before the repository is public | lead | S | 6 | VM-56 | - |
 | [VM-38](#vm-38-simulate-a-tax-portal) | Simulate a tax portal (optional) | backend-engineer | L | 8 | VM-37 | - |
 
 ## VM-01 Add the development plan
@@ -727,6 +733,81 @@ Tests for the answers and rules that the reviews of VM-27, VM-28, VM-42 and VM-4
   - SupplierListCsvTest has a cell with a semicolon, and the suggestions test in ReviewApiIT also has the tag T21
   - The browser test of the focus after an approval is added, and the keyboard test no longer tabs to Close to get round it
   - Each new test was seen failing without what it checks
+
+## VM-51 Bring the README up to date with the application
+
+A README that says what the application does today, how well the matching works and how to start it. VM-33 finishes it for the release.
+
+- **Who and where:** lead, on `docs/VM-51-bring-the-readme-up-to-date-with-the-application`, in `README.md`, `docs/README.md`, `docs/requirements.md`, `docs/plan/interview.md`
+- **Read first:** [matching.md](../benchmarks/matching.md), [quality.md, matching evaluation q1 q2 q6](../quality.md#matching-evaluation-q1-q2-q6)
+- **Checked with:** `node scripts/check-docs.mjs`
+- **Accepted when:**
+  - It says what works and what is not there yet, and promises nothing else
+  - Every number comes from docs/benchmarks and names its commit
+  - It says that AI coding agents wrote most of the code
+  - The planning documents describe kinds of jobs and not single adverts, and no longer say that the application does not exist
+
+## VM-55 Name the matcher fix by its new number on the speed page
+
+docs/benchmarks/speed.md names VM-53 as the task of the matcher fix, because its old number now belongs to a README task.
+
+- **Who and where:** qa-engineer, on `docs/VM-55-name-the-matcher-fix-by-its-new-number-on-the-speed-page`, in `docs/benchmarks/speed.md`
+- **Read first:** [speed.md](../benchmarks/speed.md)
+- **Checked with:** `node scripts/check-docs.mjs`
+- **Accepted when:**
+  - Only the task number of the matcher fix changes on the page
+  - node scripts/check-docs.mjs passes
+
+## VM-53 Match many invoices with one tidied number in under a second
+
+5,000 records of one supplier whose raw numbers all tidy to the number of 5,000 invoices with another amount are matched in under a second, and no result changes.
+
+- **Who and where:** matching-engineer, on `fix/VM-53-match-many-invoices-with-one-tidied-number-in-under-a-second`, in `backend/src/main/java/lk/vatmatch/matching/**`, `backend/src/test/java/lk/vatmatch/matching/**`, `docs/learn/matching.md`
+- **Read first:** [quality.md, speed q3](../quality.md#speed-q3), [speed.md](../benchmarks/speed.md), [design.md, matching rules r6 to r9](../design.md#matching-rules-r6-to-r9)
+- **Explain it in:** `docs/learn/matching.md`
+- **Tests that must exist and pass:** `MatcherSpeedTest`, `MatcherRulesTest`, `EvaluationTest`
+- **Checked with:** `mvnw -B -ntp test`, `mvnw -B -ntp test-compile org.pitest:pitest-maven:mutationCoverage`, `mvnw -B -ntp verify -Pevaluate`
+- **Accepted when:**
+  - SpeedIT's row of 5,000 records INV-1 against 5,000 different raw numbers that tidy to INV|1 has a median under 1 second with -Pspeed, run only when the lead says that nothing else runs
+  - No result changes: the evaluation gives the same numbers as docs/benchmarks/matching.md, and every matcher test passes without a change to what it checks, apart from the data of the raw-number case below
+  - PIT still finds at least 85% of its changes
+  - The raw-number case of MatcherSpeedTest uses 5,000 different raw numbers, as the database requires
+
+## VM-54 Measure the speed after the last matching fix
+
+docs/benchmarks/speed.md has the numbers of the matcher after VM-53, and names VM-53 as the task of the matcher fix.
+
+- **Who and where:** qa-engineer, on `test/VM-54-measure-the-speed-after-the-last-matching-fix`, in `backend/src/test/java/lk/vatmatch/speed/**`, `docs/benchmarks/speed.md`
+- **Read first:** [quality.md, speed q3](../quality.md#speed-q3)
+- **Runs alone**, because other work on the PC would change the result
+- **Checked with:** `mvnw -B -ntp verify`
+- **Accepted when:**
+  - Nothing else ran on the PC at the time, shown by the load of every process before and during the run
+  - The numbers are medians of five runs after two to warm up, with the raw times on the page
+  - A missed target is reported as missed
+
+## VM-56 Land the speed page after the matcher fix
+
+docs/benchmarks/speed.md has the numbers that VM-54 measured on the matcher after VM-53, with the corrections of its review, on a branch whose history has no path of the measuring PC. VM-54 is cut because its first commit named such a path.
+
+- **Who and where:** qa-engineer, on `docs/VM-56-land-the-speed-page-after-the-matcher-fix`, in `docs/benchmarks/speed.md`
+- **Read first:** [quality.md, speed q3](../quality.md#speed-q3)
+- **Checked with:** `node scripts/check-docs.mjs`
+- **Accepted when:**
+  - The page is the reviewed page of VM-54, with the load of the PC before and during the run taken from the saved samples
+  - The numbers are medians of five runs after two to warm up, with the raw times on the page
+  - No commit, file or message on the branch contains a path of a PC or a user name of a PC
+
+## VM-57 Check pull request 44 before the repository is public
+
+The G5 row of docs/plan/roadmap.md says that pull request 44 still shows a path of a PC in its first commit, and that Gayashan decides what to do about it before the repository is public.
+
+- **Who and where:** lead, on `docs/VM-57-check-pull-request-44-before-the-repository-is-public`, in `docs/plan/roadmap.md`
+- **Read first:** [roadmap.md, gates](roadmap.md#gates)
+- **Checked with:** `node scripts/check-docs.mjs`
+- **Accepted when:**
+  - Only the G5 row changes
+  - node scripts/check-docs.mjs passes
 
 ## VM-38 Simulate a tax portal
 

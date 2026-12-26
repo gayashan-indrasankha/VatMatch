@@ -704,6 +704,76 @@
       "tests": ["RoleMatrixIT", "ErrorFormatIT", "SupplierListCsvTest", "accessibility.spec.ts"], "verify": ["backend", "browser"]
     },
     {
+      "id": "VM-51", "title": "Bring the README up to date with the application", "kind": "docs", "epic": "Release", "day": 6,
+      "agent": "lead", "size": "S", "after": ["VM-25"], "covers": [],
+      "files": ["README.md", "docs/README.md", "docs/requirements.md", "docs/plan/interview.md"],
+      "read": ["docs/benchmarks/matching.md", "docs/quality.md#matching-evaluation-q1-q2-q6"],
+      "deliver": "A README that says what the application does today, how well the matching works and how to start it. VM-33 finishes it for the release",
+      "accept": ["It says what works and what is not there yet, and promises nothing else", "Every number comes from docs/benchmarks and names its commit", "It says that AI coding agents wrote most of the code", "The planning documents describe kinds of jobs and not single adverts, and no longer say that the application does not exist"],
+      "tests": [], "verify": ["docs"]
+    },
+    {
+      "id": "VM-55", "title": "Name the matcher fix by its new number on the speed page", "kind": "docs", "epic": "Proof", "day": 5,
+      "agent": "qa-engineer", "size": "S", "after": ["VM-49"], "covers": ["Q3"],
+      "files": ["docs/benchmarks/speed.md"],
+      "read": ["docs/benchmarks/speed.md"],
+      "deliver": "docs/benchmarks/speed.md names VM-53 as the task of the matcher fix, because its old number now belongs to a README task",
+      "accept": [
+        "Only the task number of the matcher fix changes on the page",
+        "node scripts/check-docs.mjs passes"
+      ],
+      "tests": [], "verify": ["docs"]
+    },
+    {
+      "id": "VM-53", "title": "Match many invoices with one tidied number in under a second", "kind": "fix", "epic": "Matching", "day": 5,
+      "agent": "matching-engineer", "size": "M", "after": ["VM-49", "VM-55"], "covers": ["Q3"],
+      "packages": ["matching"], "files": ["docs/learn/matching.md"],
+      "read": ["docs/quality.md#speed-q3", "docs/benchmarks/speed.md", "docs/design.md#matching-rules-r6-to-r9"],
+      "deliver": "5,000 records of one supplier whose raw numbers all tidy to the number of 5,000 invoices with another amount are matched in under a second, and no result changes",
+      "accept": [
+        "SpeedIT's row of 5,000 records INV-1 against 5,000 different raw numbers that tidy to INV|1 has a median under 1 second with -Pspeed, run only when the lead says that nothing else runs",
+        "No result changes: the evaluation gives the same numbers as docs/benchmarks/matching.md, and every matcher test passes without a change to what it checks, apart from the data of the raw-number case below",
+        "PIT still finds at least 85% of its changes",
+        "The raw-number case of MatcherSpeedTest uses 5,000 different raw numbers, as the database requires"
+      ],
+      "tests": ["MatcherSpeedTest", "MatcherRulesTest", "EvaluationTest"], "verify": ["unit", "mutation", "evaluate"], "learn": "docs/learn/matching.md"
+    },
+    {
+      "id": "VM-54", "title": "Measure the speed after the last matching fix", "kind": "test", "epic": "Proof", "day": 5, "alone": true, "optional": true,
+      "agent": "qa-engineer", "size": "S", "after": ["VM-53"], "covers": ["Q3"],
+      "files": ["backend/src/test/java/lk/vatmatch/speed/**", "docs/benchmarks/speed.md"],
+      "read": ["docs/quality.md#speed-q3"],
+      "deliver": "docs/benchmarks/speed.md has the numbers of the matcher after VM-53, and names VM-53 as the task of the matcher fix",
+      "accept": [
+        "Nothing else ran on the PC at the time, shown by the load of every process before and during the run",
+        "The numbers are medians of five runs after two to warm up, with the raw times on the page",
+        "A missed target is reported as missed"
+      ],
+      "tests": [], "verify": ["backend"]
+    },
+    {
+      "id": "VM-56", "title": "Land the speed page after the matcher fix", "kind": "docs", "epic": "Proof", "day": 5,
+      "agent": "qa-engineer", "size": "S", "after": ["VM-53"], "covers": ["Q3"],
+      "files": ["docs/benchmarks/speed.md"],
+      "read": ["docs/quality.md#speed-q3"],
+      "deliver": "docs/benchmarks/speed.md has the numbers that VM-54 measured on the matcher after VM-53, with the corrections of its review, on a branch whose history has no path of the measuring PC. VM-54 is cut because its first commit named such a path",
+      "accept": [
+        "The page is the reviewed page of VM-54, with the load of the PC before and during the run taken from the saved samples",
+        "The numbers are medians of five runs after two to warm up, with the raw times on the page",
+        "No commit, file or message on the branch contains a path of a PC or a user name of a PC"
+      ],
+      "tests": [], "verify": ["docs"]
+    },
+    {
+      "id": "VM-57", "title": "Check pull request 44 before the repository is public", "kind": "docs", "epic": "Proof", "day": 6,
+      "agent": "lead", "size": "S", "after": ["VM-56"], "covers": [],
+      "files": ["docs/plan/roadmap.md"],
+      "read": ["docs/plan/roadmap.md#gates"],
+      "deliver": "The G5 row of docs/plan/roadmap.md says that pull request 44 still shows a path of a PC in its first commit, and that Gayashan decides what to do about it before the repository is public",
+      "accept": ["Only the G5 row changes", "node scripts/check-docs.mjs passes"],
+      "tests": [], "verify": ["docs"]
+    },
+    {
       "id": "VM-38", "title": "Simulate a tax portal", "kind": "feature", "epic": "Later", "day": 8, "optional": true,
       "agent": "backend-engineer", "size": "L", "after": ["VM-37"], "covers": [],
       "files": ["portal/**"],
