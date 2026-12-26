@@ -76,7 +76,7 @@ final class KeyTable {
   }
 
   /** FNV-1a over the characters, then mixed, then cut to 32 bits. The same on every computer. */
-  private static int hash(String key) {
+  static int hash(String key) {
     long h = 0xcbf29ce484222325L;
     for (int i = 0; i < key.length(); i++) {
       h = (h ^ key.charAt(i)) * 0x100000001b3L;

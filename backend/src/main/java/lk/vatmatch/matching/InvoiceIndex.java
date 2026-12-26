@@ -105,6 +105,10 @@ final class InvoiceIndex {
     return amount.setScale(0, RoundingMode.FLOOR).toBigIntegerExact();
   }
 
+  int earlierGroupKeyCount() {
+    return earlierGroupKeys.size();
+  }
+
   List<Known> all() {
     return all;
   }
@@ -138,7 +142,9 @@ final class InvoiceIndex {
           List<Known> fits =
               new ArrayList<>(byTinAndWholeNumber.getOrDefault(k, List.of())); // the same number
           for (Known known : shortFormCandidates(supplierTin, number)) {
-            if (number.isShortFormOf(known.number())) {
+            // A key can be shared by chance (a hash), so supplier and number are checked here.
+            if (known.line().supplierTin().equals(supplierTin)
+                && number.isShortFormOf(known.number())) {
               fits.add(known);
             }
           }

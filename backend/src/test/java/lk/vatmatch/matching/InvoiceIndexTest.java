@@ -81,6 +81,9 @@ class InvoiceIndexTest {
     InvoiceIndex index = new InvoiceIndex(invoices);
 
     assertThat(index.oneSlipKeyCount()).isBetween(100 * 40, 100 * (40 + 1));
+    // The keys of the earlier groups: one for each different group but the last, so at most 39
+    // more.
+    assertThat(index.earlierGroupKeyCount()).isBetween(100 * 20, 100 * 39);
   }
 
   @Test
@@ -112,5 +115,44 @@ class InvoiceIndexTest {
             .isEqualTo(expected);
       }
     }
+  }
+
+  /** Two supplier TINs whose keys with this ending have the same hash (found by trying). */
+  private static String[] tinsThatShareAHash(String ending) {
+    java.util.Map<Integer, String> seen = new java.util.HashMap<>();
+    for (int i = 0; ; i++) {
+      String tin = String.valueOf(999000000 + i);
+      String other = seen.put(KeyTable.hash(tin + ending), tin);
+      if (other != null) {
+        return new String[] {other, tin};
+      }
+    }
+  }
+
+  @Test
+  void neverNamesAnInvoiceOfAnotherSupplierWhenTwoKeysShareAHash() {
+    String[] tins = tinsThatShareAHash("/1/X");
+    // An invoice of the other supplier has X as an earlier group and 1 as its last group.
+    InvoiceIndex index =
+        new InvoiceIndex(List.of(invoice(1, tins[1], "G-X-1", "1000.00", "180.00")));
+
+    assertThat(index.numberFits(tins[0], InvoiceNumber.tidy("X-1"))).isEmpty();
+    assertThat(index.numberFits(tins[1], InvoiceNumber.tidy("X-1"))).hasSize(1);
+  }
+
+  @Test
+  void neverNamesAMistypedInvoiceOfAnotherSupplierWhenTwoKeysShareAHash() {
+    String[] tins = tinsThatShareAHash("/X|");
+    // X-2 of the other supplier is one slip from X-1 and shares the key "X|". Two invoices of the
+    // first supplier agree in amount, so the lookup by key is the side that is walked.
+    InvoiceIndex index =
+        new InvoiceIndex(
+            List.of(
+                invoice(1, tins[1], "X-2", "1000.00", "180.00"),
+                invoice(2, tins[0], "ZZZ-9", "1000.00", "180.00"),
+                invoice(3, tins[0], "YYY-8", "1000.00", "180.00")));
+
+    assertThat(index.firstMistyped(tins[0], InvoiceNumber.tidy("X-1"), d("1000.00"), d("180.00")))
+        .isNull();
   }
 }
