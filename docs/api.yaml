@@ -68,6 +68,7 @@ paths:
               schema: { $ref: '#/components/schemas/User' }
         '401': { $ref: '#/components/responses/NotSignedIn' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '413': { $ref: '#/components/responses/TooLarge' }
 
   /api/logout:
     post:
@@ -168,6 +169,7 @@ paths:
               schema: { $ref: '#/components/schemas/RemovalsProblem' }
         '413': { $ref: '#/components/responses/TooLarge' }
         '503': { $ref: '#/components/responses/Busy' }
+        '507': { $ref: '#/components/responses/DemoFull' }
 
   /api/supplier-documents:
     post:
@@ -186,6 +188,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '413': { $ref: '#/components/responses/TooLarge' }
         '503': { $ref: '#/components/responses/Busy' }
+        '507': { $ref: '#/components/responses/DemoFull' }
 
   /api/imports:
     get:
@@ -326,6 +329,8 @@ paths:
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
+        '413': { $ref: '#/components/responses/TooLarge' }
+        '507': { $ref: '#/components/responses/DemoFull' }
 
   /api/record-history:
     get:
@@ -458,7 +463,9 @@ paths:
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
+        '413': { $ref: '#/components/responses/TooLarge' }
         '503': { $ref: '#/components/responses/Busy' }
+        '507': { $ref: '#/components/responses/DemoFull' }
 
   /api/approvals/changed-later:
     get:
@@ -620,7 +627,12 @@ components:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
     TooLarge:
-      description: The upload is larger than 20 MB (code TOO_LARGE)
+      description: The upload is larger than 20 MB, or another request body is larger than 256 KB (code TOO_LARGE)
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    DemoFull:
+      description: The demo already keeps as much as it allows, such as 50 notes for this record or 20,000 history events. Nothing was saved. A reset empties the demo (code DEMO_FULL)
       content:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
@@ -1151,7 +1163,7 @@ components:
         code:
           type: string
           enum: [INVALID_REQUEST, FILE_REFUSED, REMOVALS_NOT_CONFIRMED, NOT_SIGNED_IN, WRONG_ROLE, NOT_FOUND,
-                 CSRF_TOKEN_MISSING, NOT_A_MISMATCH, RECORDS_CHANGED, KEY_REUSED, TOO_LARGE, BUSY, UNEXPECTED_ERROR]
+                 CSRF_TOKEN_MISSING, NOT_A_MISMATCH, RECORDS_CHANGED, KEY_REUSED, TOO_LARGE, DEMO_FULL, BUSY, UNEXPECTED_ERROR]
     RemovalsProblem:
       allOf:
         - $ref: '#/components/schemas/Problem'

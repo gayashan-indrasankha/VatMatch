@@ -500,8 +500,10 @@ Idempotency-Key: 00000000-0000-4000-8000-000000000017
 | 400 | Nothing selected, more than 5,000 selected, the same record twice, or a run number that does not exist yet |
 | 403 | Not an approver |
 | 409 | Something changed. The body lists the records and why |
+| 413 | The body is larger than 256 KB |
 | 422 | The key was already used for a different request |
 | 503 | An import is still running. Try again with the same key |
+| 507 | The demo is full: it already keeps 20,000 history events. A reset empties it |
 
 Errors use the standard problem format (RFC 9457), with a `code` that tests and screens can rely on. Money is sent as text with two decimals, such as `"1800.00"`, because JavaScript numbers are not exact. The browser turns it into whole cents before adding.
 
@@ -526,7 +528,7 @@ The month list. After signing in, the header of every screen has a list labelled
 - **Going back:** choosing a month while on a Month screen replaces that step in the browser's history, because some browsers choose every month in between when the arrow keys move through a closed list. From any other screen it adds a step, so Back returns there.
 - **While the months load,** or when they cannot be loaded or there are none yet, the header shows a line of text in place of the list. When the address names a month, the list still shows, with that month as its only entry until the others arrive, or as its only entry if they cannot be loaded.
 
-The sample purchase file is for October 2026, so choosing it with the button of the demo sets the month of the upload to October 2026, which the visitor can still change. A file from the visitor's own computer leaves the month as it is.
+The sample purchase file is for October 2026, so choosing it with the button of the demo sets the month of the upload to October 2026, which the visitor can still change. A file from the visitor's own computer leaves the month as it is. The upload dialog also has a link to download each sample file (R19), so that a visitor can open it, or change it and upload their own version.
 
 The Month screen. Every number is a link to the records behind it.
 

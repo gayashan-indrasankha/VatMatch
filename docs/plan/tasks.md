@@ -613,7 +613,7 @@ The documents for Gayashan's answers to the findings 2.2, 2.6, 2.7 and 3.7, befo
 - **Checked with:** `node scripts/check-docs.mjs`, `npm ci --no-audit --no-fund && npm run check`
 - **Accepted when:**
   - docs/security.md names the limit of 256 KB for JSON bodies (T8) and the demo limits of 50 notes for each record and 20,000 history events (T21)
-  - docs/api.yaml has the answers 413 TOO_LARGE for the sign-in, the notes and the approvals, and 409 DEMO_FULL where the demo can be full
+  - docs/api.yaml has the answers 413 TOO_LARGE for the sign-in, the notes and the approvals, and 507 DEMO_FULL for the uploads, the notes and the approvals
   - Beside R21, docs/requirements.md says that a result changed when the result itself changed, not when only the possible invoices changed
   - The Screens part of docs/design.md says that the upload dialog has a link to download each sample file (R19)
   - frontend/src/api/schema.d.ts was made again from docs/api.yaml by the frontend engineer, so the frontend check passes
@@ -624,12 +624,13 @@ Fixes for every High and Medium finding in the backend outside the matching code
 
 - **Who and where:** backend-engineer, on `fix/VM-32-fix-what-the-review-found`, in `backend/**`
 - **Read first:** [quality.md, gates](../quality.md#gates), [security.md, when something is found](../security.md#when-something-is-found)
+- **Tests that must exist and pass:** `BodyLimitIT`
 - **Checked with:** `mvnw -B -ntp verify`, `npm ci --no-audit --no-fund && npm run e2e`
 - **Accepted when:**
   - No High finding is open in the backend
   - A Medium finding that stays open is reported to the lead with the reason, for the table of accepted risks (VM-33)
   - 2.2: a JSON body larger than 256 KB is refused with 413 TOO_LARGE before it is read. Sign-in, a note, an approval of 5,000 records and both file uploads still work, and tests send a body just under and just over the limit
-  - 2.6: in demo mode, a 51st note on one record, and any import, note or approval once 20,000 history events exist, is refused with 409 DEMO_FULL and a clear message. No history event is deleted or skipped, and the demo reset still works
+  - 2.6: in demo mode, a 51st note on one record, and any import, note or approval once 20,000 history events exist, is refused with 507 DEMO_FULL and a clear message. No history event is deleted or skipped, and the demo reset still works
   - 2.7: a note says that the result changed since only when the result itself changed, not when only the possible invoices changed. A test shows each case. changed_in_run, which approvals rely on, keeps its meaning. If this needs a change of docs/schema.sql, the engineer stops and says so
 
 ## VM-61 Fix the screen findings of the review
