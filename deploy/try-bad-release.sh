@@ -1,24 +1,66 @@
 #!/usr/bin/env bash
 # Shows that a release that cannot start leaves the old version running. Staging only.
-# It points the application at a database address that does not exist, which makes the new revision fail its probes,
-# and then asks the public address which commit answers. Afterwards, release.sh puts the true settings back.
+# The bad release is the same image with a database address that does not exist (the address is only made up for this
+# trial). The new revision cannot start, so it must never get traffic. Because both revisions run the same image, /api/info
+# shows the same commit whichever one answers, so the commit is printed as information and is NOT the proof.
+# The proof is three facts, each a FAIL if untrue:
+#   (a) the new revision is not healthy or not running, and has no traffic
+#   (b) the revision that was active before is still active and has all the traffic
+#   (c) node deploy/smoke.mjs staging passes: it signs in, which needs the database, and only the old revision can reach it
 # Use:  bash deploy/try-bad-release.sh
 set -euo pipefail
 cd "$(dirname "$0")/.."
+export MSYS_NO_PATHCONV=1
+export MSYS2_ENV_CONV_EXCL='*'
 environment=staging
 group="$(node deploy/config.mjs get "$environment" resourceGroup)"
 app="$(node deploy/config.mjs get "$environment" app)"
 url="$(node deploy/config.mjs get "$environment" url)"
 subscription="${AZURE_SUBSCRIPTION_ID:-$(az account show --query id -o tsv)}"
 
-before="$(curl -fsS --max-time 120 "$url/api/info" | node -e "process.stdin.on('data',d=>console.log(JSON.parse(d).commit))")"
-echo "Answering before: $before"
-echo "Starting a revision that cannot reach its database (an error below is expected)"
+# Names, flags and numbers only. No setting of the application is ever printed.
+revisions() {
+  az containerapp revision list --subscription "$subscription" -g "$group" -n "$app" \
+    --query "[].{name:name, active:properties.active, healthState:properties.healthState, runningState:properties.runningState, trafficWeight:properties.trafficWeight, createdTime:properties.createdTime}" -o json
+}
+table() { REVISIONS="$1" node -e '
+  const rows = JSON.parse(process.env.REVISIONS);
+  console.table(rows.map((r) => ({ name: r.name, active: r.active, health: r.healthState, running: r.runningState, traffic: r.trafficWeight, created: r.createdTime })));'; }
+
+before_json="$(revisions)"
+before_revision="$(REVISIONS="$before_json" node -e 'const r = JSON.parse(process.env.REVISIONS).filter((x) => x.active && x.trafficWeight === 100); if (r.length !== 1) { console.error("FAIL Expected one active revision with all traffic, found " + r.length); process.exit(1); } console.log(r[0].name)')"
+before_image="$(az containerapp show --subscription "$subscription" -g "$group" -n "$app" --query "properties.template.containers[0].image" -o tsv)"
+before_commit="$(curl -fsS --max-time 120 "$url/api/info" | node -e "process.stdin.on('data',d=>console.log(JSON.parse(d).commit))")"
+echo "Before: revision $before_revision, commit ${before_commit:0:7} (information only)"
+
+echo "Starting a revision that cannot reach its database. An error from the update is expected."
 az containerapp update --subscription "$subscription" -g "$group" -n "$app" \
-  --set-env-vars "SPRING_DATASOURCE_URL=jdbc:postgresql://does-not-exist.invalid:5432/none" --only-show-errors -o none || echo "The update reported a failure, as it should"
+  --set-env-vars "SPRING_DATASOURCE_URL=jdbc:postgresql://does-not-exist.invalid:5432/none" --only-show-errors -o none || echo "The update reported a failure, as it may."
+new_revision="$(az containerapp show --subscription "$subscription" -g "$group" -n "$app" --query properties.latestRevisionName -o tsv)"
+echo "New revision: $new_revision. Waiting 120 seconds."
 sleep 120
-after="$(curl -fsS --max-time 120 "$url/api/info" | node -e "process.stdin.on('data',d=>console.log(JSON.parse(d).commit))")"
-echo "Answering after:  $after"
-az containerapp revision list --subscription "$subscription" -g "$group" -n "$app" --query "[].{name:name,active:properties.active,health:properties.healthState,traffic:properties.trafficWeight}" -o table
-[[ "$before" == "$after" ]] || { echo "FAIL The commit changed, so the bad revision got traffic"; exit 1; }
-echo "ok The old version kept answering. Now put the true settings back with release.sh"
+
+after_json="$(revisions)"
+table "$after_json"
+
+failed=0
+verdict="$(BEFORE="$before_revision" NEW="$new_revision" REVISIONS="$after_json" node -e '
+  const rows = JSON.parse(process.env.REVISIONS);
+  const fresh = rows.find((r) => r.name === process.env.NEW);
+  const old = rows.find((r) => r.name === process.env.BEFORE);
+  const problems = [];
+  if (process.env.NEW === process.env.BEFORE) problems.push("no new revision was made");
+  if (!fresh) problems.push("the new revision is not in the list");
+  else {
+    if (fresh.healthState === "Healthy" && fresh.runningState === "Running") problems.push("(a) the new revision is healthy and running, so the bad release did not fail");
+    if (fresh.trafficWeight) problems.push("(a) the new revision has traffic: " + fresh.trafficWeight);
+  }
+  if (!old || !old.active || old.trafficWeight !== 100) problems.push("(b) the old revision is not active with 100 traffic");
+  console.log(JSON.stringify(problems));')"
+if [[ "$verdict" != "[]" ]]; then echo "FAIL $verdict"; failed=1; else echo "ok (a) the new revision is not healthy or not running, and has no traffic"; echo "ok (b) $before_revision is still active with 100 traffic"; fi
+if node deploy/smoke.mjs "$environment" --wait 180; then echo "ok (c) smoke passed: the old revision serves, and it reaches the database"; else echo "FAIL (c) smoke did not pass"; failed=1; fi
+
+echo "Now answering: $(curl -fsS --max-time 120 "$url/api/info" | node -e "process.stdin.on('data',d=>console.log(JSON.parse(d).commit.slice(0,7)))") (information only, the same image runs in both)"
+echo "To put the true settings back, run:"
+echo "  bash deploy/release.sh $environment $before_image $before_commit"
+exit "$failed"
