@@ -623,11 +623,12 @@ The documents for Gayashan's answers to the findings 2.2, 2.6, 2.7 and 3.7, befo
 
 docs/api.yaml lists 503 BUSY for POST /api/records/{id}/notes, which waits for the company lock in demo mode since VM-32.
 
-- **Who and where:** lead, on `docs/VM-65-list-the-busy-answer-of-notes`, in `docs/api.yaml`, `frontend/src/api/schema.d.ts`
+- **Who and where:** lead, on `docs/VM-65-list-the-busy-answer-of-notes`, in `docs/api.yaml`, `docs/design.md`, `frontend/src/api/schema.d.ts`
 - **Read first:** [findings.md](../status/findings.md)
 - **Checked with:** `node scripts/check-docs.mjs`, `npm ci --no-audit --no-fund && npm run check`
 - **Accepted when:**
   - docs/api.yaml lists 503 BUSY for POST /api/records/{id}/notes
+  - docs/design.md says that a note in demo mode takes the company lock too
   - frontend/src/api/schema.d.ts was made again from docs/api.yaml by the frontend engineer, so the frontend check passes
 
 ## VM-32 Fix what the review found

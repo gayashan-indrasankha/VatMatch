@@ -576,11 +576,12 @@
     {
       "id": "VM-65", "title": "List the busy answer of notes", "kind": "docs", "epic": "Release", "day": 6,
       "agent": "lead", "size": "S", "after": ["VM-64"], "covers": [],
-      "files": ["docs/api.yaml", "frontend/src/api/schema.d.ts"],
+      "files": ["docs/api.yaml", "docs/design.md", "frontend/src/api/schema.d.ts"],
       "read": ["docs/status/findings.md"],
       "deliver": "docs/api.yaml lists 503 BUSY for POST /api/records/{id}/notes, which waits for the company lock in demo mode since VM-32",
       "accept": [
         "docs/api.yaml lists 503 BUSY for POST /api/records/{id}/notes",
+        "docs/design.md says that a note in demo mode takes the company lock too",
         "frontend/src/api/schema.d.ts was made again from docs/api.yaml by the frontend engineer, so the frontend check passes"
       ],
       "tests": [], "verify": ["docs", "frontend"]
