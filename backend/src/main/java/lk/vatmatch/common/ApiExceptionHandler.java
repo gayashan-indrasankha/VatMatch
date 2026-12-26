@@ -8,6 +8,7 @@ import org.springframework.http.HttpStatusCode;
 import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.web.ErrorResponse;
@@ -43,6 +44,27 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     ProblemDetail problem =
         Problems.of(status, Problems.codeFor(status), Problems.sentenceFor(status));
     return super.handleExceptionInternal(exception, problem, headers, status, request);
+  }
+
+  /** A body that the filter stopped reading is too large, not just badly written. */
+  @Override
+  protected ResponseEntity<Object> handleHttpMessageNotReadable(
+      HttpMessageNotReadableException exception,
+      HttpHeaders headers,
+      HttpStatusCode status,
+      WebRequest request) {
+    for (Throwable cause = exception; cause != null; cause = cause.getCause()) {
+      if (cause instanceof BodyLimitFilter.BodyTooLarge) {
+        ProblemDetail problem =
+            Problems.of(HttpStatus.CONTENT_TOO_LARGE, "TOO_LARGE", BodyLimitFilter.SENTENCE);
+        return super.handleExceptionInternal(
+            exception, problem, headers, HttpStatus.CONTENT_TOO_LARGE, request);
+      }
+      if (cause.getCause() == cause) {
+        break;
+      }
+    }
+    return super.handleHttpMessageNotReadable(exception, headers, status, request);
   }
 
   /** The body says nothing but that something broke. The log has the cause, without the request. */
