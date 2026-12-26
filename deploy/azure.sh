@@ -90,7 +90,7 @@ case "$phase" in
   app)
     image="${2:?Give the image as ghcr.io/<owner>/<name>@sha256:<digest>}"
     [[ "$image" =~ ^ghcr\.io/[a-z0-9._/-]+@sha256:[0-9a-f]{64}$ ]] || { echo "FAIL The image must carry its digest"; exit 1; }
-    scratch="$(mktemp -d)"; trap 'rm -rf "$scratch"' EXIT
+    scratch="$(native_path "$(mktemp -d)")"; trap 'rm -rf "$scratch"' EXIT
     ENVIRONMENT_ID="$(az containerapp env show -n "$env_name" -g "$group" --query id -o tsv)" \
       node deploy/config.mjs render "$environment" "$image" > "$scratch/app.yaml"
     az containerapp create -n "$app" -g "$group" --yaml "$(native_path "$scratch/app.yaml")" -o none
@@ -108,11 +108,19 @@ case "$phase" in
     az identity create -n "$identity" -g "$group" -l "$location" -o none
     client_id="$(az identity show -n "$identity" -g "$group" --query clientId -o tsv)"
     principal_id="$(az identity show -n "$identity" -g "$group" --query principalId -o tsv)"
-    az identity federated-credential create --name "github-$environment" --identity-name "$identity" -g "$group" \
-      --issuer "https://token.actions.githubusercontent.com" --subject "$subject" --audiences "api://AzureADTokenExchange" -o none
+    # A rerun creates only what is missing and deletes nothing. An existing credential with another subject stops the script.
+    existing_subject="$(az identity federated-credential list --identity-name "$identity" -g "$group" --query "[?name=='github-$environment'].subject | [0]" -o tsv)"
+    if [[ -z "$existing_subject" ]]; then
+      az identity federated-credential create --name "github-$environment" --identity-name "$identity" -g "$group" \
+        --issuer "https://token.actions.githubusercontent.com" --subject "$subject" --audiences "api://AzureADTokenExchange" -o none
+    elif [[ "$existing_subject" != "$subject" ]]; then
+      echo "FAIL The credential github-$environment exists with another subject: $existing_subject"; exit 1
+    else
+      echo "The credential github-$environment already exists with the right subject"
+    fi
     # A custom role, not the built-in Container Apps Contributor: that one can delete the application and, through its
     # */action right, read its secrets. The role is in deploy/deployer-role.json, and its scope is this resource group only.
-    scratch="$(mktemp -d)"; trap 'rm -rf "$scratch"' EXIT
+    scratch="$(native_path "$(mktemp -d)")"; trap 'rm -rf "$scratch"' EXIT
     group_scope="$(az group show -n "$group" --query id -o tsv)"
     role_name="$(node -e 'console.log(JSON.parse(require("fs").readFileSync("deploy/deployer-role.json", "utf8")).Name)')"
     role_id="$(az role definition list --name "$role_name" --custom-role-only true --query "[0].name" -o tsv)"
@@ -131,8 +139,10 @@ case "$phase" in
     app_id="$(az containerapp show -n "$app" -g "$group" --query id -o tsv)"
     env_id="$(az containerapp env show -n "$env_name" -g "$group" --query id -o tsv)"
     for scope in "$app_id" "$env_id"; do
-      az role assignment create --assignee-object-id "$principal_id" --assignee-principal-type ServicePrincipal \
-        --role "$role_name" --scope "$scope" -o none
+      if [[ -z "$(az role assignment list --assignee "$principal_id" --scope "$scope" --role "$role_name" --query "[0].id" -o tsv)" ]]; then
+        az role assignment create --assignee-object-id "$principal_id" --assignee-principal-type ServicePrincipal \
+          --role "$role_name" --scope "$scope" -o none
+      fi
     done
     # These three are identifiers, not secrets. They are variables of the repository, not secrets.
     gh variable set AZURE_CLIENT_ID --repo "$repository" --body "$client_id"
