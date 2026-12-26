@@ -4,7 +4,7 @@
 # trial). The new revision cannot start, so it must never get traffic. Because both revisions run the same image, /api/info
 # shows the same commit whichever one answers, so the commit is printed as information and is NOT the proof.
 # The proof is three facts, each a FAIL if untrue:
-#   (a) the new revision is not Healthy, or its runningState is Failed or not Running
+#   (a) the new revision is not Healthy (its runningState is printed as information: "not running" alone is no proof, because a healthy revision can be asleep)
 #   (b) the revision that was active before is still active, Healthy, and Running (or RunningAtMaxScale)
 #   (c) node deploy/smoke.mjs staging passes: it signs in, which needs the database, and only the old revision can reach it
 # trafficWeight is printed as information and is not a check. On 26 December 2026 Azure showed trafficWeight 100 on the failed new
@@ -55,10 +55,10 @@ verdict="$(BEFORE="$before_revision" NEW="$new_revision" REVISIONS="$after_json"
   const problems = [];
   if (process.env.NEW === process.env.BEFORE) problems.push("no new revision was made");
   if (!fresh) problems.push("the new revision is not in the list");
-  else if (fresh.healthState === "Healthy" && fresh.runningState === "Running") problems.push("(a) the new revision is healthy and running, so the bad release did not fail");
+  else if (fresh.healthState === "Healthy") problems.push("(a) the new revision is Healthy (runningState " + fresh.runningState + "), so the bad release did not fail");
   if (!old || !old.active || old.healthState !== "Healthy" || !["Running", "RunningAtMaxScale"].includes(old.runningState)) problems.push("(b) the old revision is not active, healthy and running");
   console.log(JSON.stringify(problems));')"
-if [[ "$verdict" != "[]" ]]; then echo "FAIL $verdict"; failed=1; else echo "ok (a) the new revision $new_revision is not healthy or not running"; echo "ok (b) $before_revision is still active, healthy and running"; fi
+if [[ "$verdict" != "[]" ]]; then echo "FAIL $verdict"; failed=1; else echo "ok (a) the new revision $new_revision is not Healthy"; echo "ok (b) $before_revision is still active, healthy and running"; fi
 if node deploy/smoke.mjs "$environment" --wait 180; then echo "ok (c) smoke passed: the old revision serves, and it reaches the database"; else echo "FAIL (c) smoke did not pass"; failed=1; fi
 
 echo "Now answering: $(curl -fsS --max-time 120 "$url/api/info" | node -e "process.stdin.on('data',d=>console.log(JSON.parse(d).commit.slice(0,7)))") (information only, the same image runs in both)"
