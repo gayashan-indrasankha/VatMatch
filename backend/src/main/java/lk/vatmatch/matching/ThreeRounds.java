@@ -2,6 +2,7 @@ package lk.vatmatch.matching;
 
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
@@ -14,6 +15,10 @@ final class ThreeRounds {
 
   private final MatchState state;
   private final InvoiceIndex index;
+  // Records with the same supplier, number and amounts find the same invoices, so they share one
+  // list. Without this, 20,000 records that fit 20,000 invoices would hold 400 million places. The
+  // lists are never changed afterwards, and a round only reads what was used before it started.
+  private final Map<String, List<Known>> found = new HashMap<>();
 
   ThreeRounds(MatchState state) {
     this.state = state;
@@ -54,10 +59,25 @@ final class ThreeRounds {
 
   private List<Known> findByNumberAndAmount(Entry entry, Kind kind) {
     PurchaseLine line = entry.line();
+    String key =
+        kind
+            + "/"
+            + line.supplierTin()
+            + "/"
+            + InvoiceIndex.wholeNumber(entry.number())
+            + "/"
+            + line.net().toPlainString()
+            + "/"
+            + line.vat().toPlainString();
+    return found.computeIfAbsent(key, k -> walk(entry, kind));
+  }
+
+  private List<Known> walk(Entry entry, Kind kind) {
+    PurchaseLine line = entry.line();
     String last = entry.number().lastGroup();
-    List<Known> found = new ArrayList<>();
+    List<Known> result = new ArrayList<>();
     if (last == null) {
-      return found;
+      return result;
     }
     // The invoices whose number is this one or a short form of it. Both rounds look at these only,
     // so invoices that share just the last group are never compared with the record.
@@ -70,10 +90,10 @@ final class ThreeRounds {
         walkAmounts ? index.agreeing(line.supplierTin(), line.net(), line.vat()) : numberFits;
     for (Known known : walked) {
       if (entry.number().kindAgainst(known.number()) == kind && agrees(line, known)) {
-        found.add(known);
+        result.add(known);
       }
     }
-    return found;
+    return result;
   }
 
   private static boolean agrees(PurchaseLine line, Known invoice) {
