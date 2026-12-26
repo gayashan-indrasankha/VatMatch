@@ -161,6 +161,60 @@ class DemoFullIT extends DatabaseTestBase {
   }
 
   @Test
+  void aUsedKeyWithAnotherBodyIsRefusedWithoutAnEventAtTheLimit() throws Exception {
+    List<Long> ids = matchedIds();
+    UUID key = UUID.randomUUID();
+    assertThat(api.approve(approver, key, run(), ids).status()).isEqualTo(201);
+    fillTheHistory();
+
+    Answer other = api.approve(approver, key, run(), ids.subList(0, ids.size() - 1));
+
+    assertThat(other.status()).isEqualTo(507);
+    assertThat(other.code()).isEqualTo("DEMO_FULL");
+    assertThat(events()).isEqualTo(200);
+  }
+
+  @Test
+  void answers507InsteadOfARefusalThatWouldOnlyWriteAnEventAtTheLimit() throws Exception {
+    List<Long> ids = matchedIds();
+    fillTheHistory();
+
+    Answer outdated = api.approve(approver, UUID.randomUUID(), 1, ids);
+    Answer wrongRole = api.approve(preparer, UUID.randomUUID(), run(), ids);
+    Answer invalid = api.approve(approver, UUID.randomUUID(), 0, ids);
+
+    for (Answer refused : List.of(outdated, wrongRole, invalid)) {
+      assertThat(refused.status()).isEqualTo(507);
+      assertThat(refused.code()).isEqualTo("DEMO_FULL");
+    }
+    assertThat(events()).isEqualTo(200);
+  }
+
+  @Test
+  void belowTheLimitEveryRefusalForAnotherReasonKeepsItsEvent() throws Exception {
+    List<Long> ids = matchedIds();
+    long before = events();
+
+    Answer outdated = api.approve(approver, UUID.randomUUID(), 1, ids);
+    Answer wrongRole = api.approve(preparer, UUID.randomUUID(), run(), ids);
+    Answer badFile =
+        api.upload(
+            preparer,
+            "/api/supplier-documents",
+            "x.xml",
+            "not xml".getBytes(StandardCharsets.UTF_8));
+
+    assertThat(outdated.status()).isEqualTo(409);
+    assertThat(wrongRole.status()).isEqualTo(403);
+    assertThat(badFile.status()).isEqualTo(201);
+    assertThat(events() - before).isEqualTo(2 + 1);
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT count(*) FROM audit_event WHERE action = 'APPROVAL_REFUSED'", Long.class))
+        .isEqualTo(2);
+  }
+
+  @Test
   void theResetStillWorksWhenTheHistoryIsFull() throws Exception {
     fillTheHistory();
 
