@@ -52,7 +52,17 @@ describe('Reset the demo', () => {
   });
 
   it('[R10] forgets an older chosen month at the reset, and shows the newest month in the menu', async () => {
-    server.use(http.post('/api/demo/reset', () => new HttpResponse(null, { status: 204 })), ...signedInHandlers(true));
+    // The list of months fails once right after the reset, so the visitor lands on / and the screen must choose the month itself.
+    let reset = false;
+    let failed = false;
+    server.use(
+      http.post('/api/demo/reset', () => { reset = true; return new HttpResponse(null, { status: 204 }); }),
+      http.get('/api/months', () => {
+        if (reset && !failed) { failed = true; return new HttpResponse(null, { status: 500 }); }
+        return HttpResponse.json([{ month: '2026-10', records: 12 }, { month: '2026-09', records: 2000 }]);
+      }),
+      ...signedInHandlers(true),
+    );
     const user = userEvent.setup();
     renderApp('/months/2026-09');
     await screen.findByRole('heading', { level: 1, name: 'Month, September 2026' });
