@@ -4,7 +4,7 @@ Draft 2, 24 December 2026. **Approved by Gayashan on 24 December 2026.** How it 
 
 VatMatch is a web app that checks a company's purchase records against the VAT invoices its suppliers have reported. It explains every mismatch, and lets an approver approve the safe records in bulk.
 
-Everything in it is made up. It is not connected to the Inland Revenue Department (IRD) or to any other tax system, and it is not affiliated with the IRD, Thomson Reuters or Pagero.
+Everything in it is made up. It is not connected to the Inland Revenue Department (IRD) or to any other tax system, and it is not affiliated with the IRD or any company.
 
 ## The problem
 
@@ -121,7 +121,7 @@ Each person has only one of these roles, so nobody approves records they uploade
 | Q6 | Numbers anyone can check | One command repeats the matching comparison from fixed seeds and gives the same counts. Speed numbers say which computer they came from |
 | Q7 | Security tests | Every threat marked High in [security.md](security.md) has at least one automatic test that fails without its protection |
 
-None of these has been measured on the real application, because it does not exist yet. The rules met Q1 and Q2 in small trials with throwaway scripts, which is a reason to build them and not a result to quote.
+Q1 and Q2 were measured on the real matching rules, and both were met: [the matching evaluation](benchmarks/matching.md). The results for Q3 are in [the speed measurement](benchmarks/speed.md).
 
 ## What it leaves out
 

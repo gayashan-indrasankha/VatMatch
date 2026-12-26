@@ -58,6 +58,7 @@ Sizes are estimates of the agents' time from start to merge, with checks, review
 | [VM-48](#vm-48-match-the-worst-one-supplier-month-in-under-a-second) | Match the worst one-supplier month in under a second | matching-engineer | M | 5 | VM-30 | Q3, T21 |
 | [VM-49](#vm-49-check-exact-answers-in-the-speed-test-and-measure-again) | Check exact answers in the speed test and measure again | qa-engineer | S | 5 | VM-48 | Q3 |
 | [VM-50](#vm-50-close-the-test-gaps-that-the-reviews-found) | Close the test gaps that the reviews found | qa-engineer | M | 5 | VM-27, VM-28, VM-42, VM-43, VM-47 | R17, T9, T13, T18, T21, Q5 |
+| [VM-51](#vm-51-bring-the-readme-up-to-date-with-the-application) | Bring the README up to date with the application | lead | S | 6 | VM-25 | - |
 | [VM-55](#vm-55-name-the-matcher-fix-by-its-new-number-on-the-speed-page) | Name the matcher fix by its new number on the speed page | qa-engineer | S | 5 | VM-49 | Q3 |
 | [VM-53](#vm-53-match-many-invoices-with-one-tidied-number-in-under-a-second) | Match many invoices with one tidied number in under a second | matching-engineer | M | 5 | VM-49, VM-55 | Q3 |
 | [VM-54](#vm-54-measure-the-speed-after-the-last-matching-fix) | Measure the speed after the last matching fix | qa-engineer | S | 5 | VM-53 | Q3 |
@@ -730,6 +731,19 @@ Tests for the answers and rules that the reviews of VM-27, VM-28, VM-42 and VM-4
   - SupplierListCsvTest has a cell with a semicolon, and the suggestions test in ReviewApiIT also has the tag T21
   - The browser test of the focus after an approval is added, and the keyboard test no longer tabs to Close to get round it
   - Each new test was seen failing without what it checks
+
+## VM-51 Bring the README up to date with the application
+
+A README that says what the application does today, how well the matching works and how to start it. VM-33 finishes it for the release.
+
+- **Who and where:** lead, on `docs/VM-51-bring-the-readme-up-to-date-with-the-application`, in `README.md`, `docs/README.md`, `docs/requirements.md`, `docs/plan/interview.md`
+- **Read first:** [matching.md](../benchmarks/matching.md), [quality.md, matching evaluation q1 q2 q6](../quality.md#matching-evaluation-q1-q2-q6)
+- **Checked with:** `node scripts/check-docs.mjs`
+- **Accepted when:**
+  - It says what works and what is not there yet, and promises nothing else
+  - Every number comes from docs/benchmarks and names its commit
+  - It says that AI coding agents wrote most of the code
+  - The planning documents describe kinds of jobs and not single adverts, and no longer say that the application does not exist
 
 ## VM-55 Name the matcher fix by its new number on the speed page
 
