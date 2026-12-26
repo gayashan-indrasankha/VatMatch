@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
-import { Link, NavLink, Navigate, Outlet, useLocation, useNavigate } from 'react-router';
+import { Link, NavLink, Navigate, Outlet, useLocation, useMatch, useNavigate } from 'react-router';
 import { ApiError, logout } from '../api/client';
 import { DemoReset } from '../features/demo/DemoReset';
 import { HonestyLine } from '../ui/HonestyLine';
@@ -42,6 +42,7 @@ function Frame({ name, role }: { name: string; role: string }) {
   const info = useInfo();
   const months = useMonths();
   const { month, choose } = useMonthChoice();
+  const onMonthScreen = useMatch('/months/:month/*') !== null;
   const list = months.data ?? [];
   const options = month && !list.some((item) => item.month === month) ? [...list, { month, records: 0 }].sort((a, b) => b.month.localeCompare(a.month)) : list;
 
@@ -83,8 +84,9 @@ function Frame({ name, role }: { name: string; role: string }) {
               value={month}
               onChange={(event) => {
                 choose(event.target.value);
-                // Arrow keys on the closed list can fire a change for every month they pass. Replacing keeps those out of the history, so Back is one step.
-                void navigate(`/months/${event.target.value}`, { replace: true });
+                // Arrow keys on the closed list can fire a change for every month they pass. On a Month screen the next month replaces
+                // the entry, so Back is one step. From any other screen the first month is a new entry, so Back returns to that screen.
+                void navigate(`/months/${event.target.value}`, { replace: onMonthScreen });
               }}
               className="rounded border border-slate-500 bg-white px-2 py-1"
             >

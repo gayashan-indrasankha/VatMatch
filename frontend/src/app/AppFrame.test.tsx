@@ -86,14 +86,14 @@ describe('AppFrame', () => {
       expect(screen.getByRole('link', { name: 'Suppliers' })).toHaveAttribute('href', '/months/2026-12/suppliers');
     });
 
-    it('[R10] puts two changes in a row of the list in one history entry, so Back is one step', async () => {
+    it('[R10] puts two changes in a row of the list in one history entry, and Back from the first one returns to the screen it was picked on', async () => {
       server.use(...signedInHandlers());
       const user = userEvent.setup();
       const router = renderApp('/history');
-      await user.click(within(await screen.findByRole('navigation', { name: 'Screens' })).getByRole('link', { name: 'Imports' }));
-      const list = screen.getByRole('combobox', { name: 'Month' });
+      const list = await screen.findByRole('combobox', { name: 'Month' });
       await user.selectOptions(list, '2026-09');
       await user.selectOptions(list, '2026-10');
+      expect(router.state.location.pathname).toBe('/months/2026-10');
       await router.navigate(-1);
       expect(router.state.location.pathname).toBe('/history');
     });
