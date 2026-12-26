@@ -19,6 +19,9 @@ export MSYS2_ENV_CONV_EXCL='*'
 
 phase="${1:?Use: azure.sh <check|foundation|app|restart|identity|cleanup>}"
 environment="${ENVIRONMENT:-staging}"
+# az on Windows is a Windows program and cannot read the Unix path that mktemp gives in Git Bash (/tmp/...).
+# cygpath -m turns it into C:/Users/.../Temp/..., which az reads. On Linux there is no cygpath and the path stays as it is.
+native_path() { if command -v cygpath > /dev/null; then cygpath -m "$1"; else printf '%s\n' "$1"; fi; }
 cfg() { node deploy/config.mjs get "$environment" "$1"; }
 group="$(cfg resourceGroup)"; location="$(cfg location)"; env_name="$(cfg environment)"; app="$(cfg app)"
 subscription="$(az account show --query id -o tsv)"
@@ -90,7 +93,7 @@ case "$phase" in
     scratch="$(mktemp -d)"; trap 'rm -rf "$scratch"' EXIT
     ENVIRONMENT_ID="$(az containerapp env show -n "$env_name" -g "$group" --query id -o tsv)" \
       node deploy/config.mjs render "$environment" "$image" > "$scratch/app.yaml"
-    az containerapp create -n "$app" -g "$group" --yaml "$scratch/app.yaml" -o none
+    az containerapp create -n "$app" -g "$group" --yaml "$(native_path "$scratch/app.yaml")" -o none
     fqdn="$(az containerapp show -n "$app" -g "$group" --query properties.configuration.ingress.fqdn -o tsv)"
     echo "Address: https://$fqdn"
     echo "Write it as url in deploy/environments.json. The secret still has a placeholder: Gayashan types the password in the portal, then run: bash deploy/azure.sh restart"
