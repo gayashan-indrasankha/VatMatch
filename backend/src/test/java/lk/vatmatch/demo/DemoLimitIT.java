@@ -35,6 +35,7 @@ class DemoLimitIT extends DatabaseTestBase {
 
   private static final int ROOM_FOR_RECORDS = 20;
   private static final int ROOM_FOR_DOCUMENTS = 5;
+  private static final int PROBLEM_LIMIT = 100;
   private static final Path SAMPLES = Path.of("..", "docs", "samples");
 
   @DynamicPropertySource
@@ -42,6 +43,7 @@ class DemoLimitIT extends DatabaseTestBase {
     var month = SampleMonth.make(COMPANY_TIN);
     registry.add("vatmatch.limit.records", () -> month.records().size() + ROOM_FOR_RECORDS);
     registry.add("vatmatch.limit.documents", () -> month.documents().size() + ROOM_FOR_DOCUMENTS);
+    registry.add("vatmatch.limit.problems", () -> PROBLEM_LIMIT);
   }
 
   @LocalServerPort int port;
@@ -146,6 +148,52 @@ class DemoLimitIT extends DatabaseTestBase {
             Files.readAllBytes(SAMPLES.resolve("invoice.xml")));
     assertThat(one.status()).isEqualTo(201);
     assertThat(count("supplier_invoice") + count("credit_note")).isEqualTo(documentsBefore + 1);
+  }
+
+  @Test
+  void refusesAFileOfBadRowsThatWouldFillTheProblemListAboveTheLimit() throws Exception {
+    long importsBefore = count("file_import");
+    long problemsBefore = count("import_problem");
+    var csv =
+        new StringBuilder(
+            "record_ref,supplier_tin,supplier_name,invoice_number,invoice_date,net_amount,vat_amount\n");
+    for (int i = 1; i <= PROBLEM_LIMIT + 20; i++) {
+      csv.append("BAD-%d,12,Sample,INV-%d,2026-10-05,100.00,18.00\n".formatted(i, i));
+    }
+
+    Answer answer =
+        api.upload(
+            preparer,
+            "/api/months/2026-10/purchases",
+            "bad.csv",
+            csv.toString().getBytes(StandardCharsets.UTF_8));
+
+    assertThat(answer.status()).isEqualTo(400);
+    assertThat(answer.code()).isEqualTo("FILE_REFUSED");
+    assertThat(answer.body().path("detail").asString())
+        .startsWith("The demo keeps at most 100 uploads and rejected rows");
+    assertThat(count("file_import")).isEqualTo(importsBefore);
+    assertThat(count("import_problem")).isEqualTo(problemsBefore);
+  }
+
+  @Test
+  void refusesAnUploadOfBrokenZipEntriesAboveTheProblemLimitToo() throws Exception {
+    long problemsBefore = count("import_problem");
+    var zip = new java.io.ByteArrayOutputStream();
+    try (var out = new java.util.zip.ZipOutputStream(zip)) {
+      for (int i = 0; i < PROBLEM_LIMIT + 20; i++) {
+        out.putNextEntry(new java.util.zip.ZipEntry("broken-" + i + ".xml"));
+        out.write('x');
+        out.closeEntry();
+      }
+    }
+
+    Answer answer =
+        api.upload(preparer, "/api/supplier-documents", "broken.zip", zip.toByteArray());
+
+    assertThat(answer.status()).isEqualTo(400);
+    assertThat(answer.code()).isEqualTo("FILE_REFUSED");
+    assertThat(count("import_problem")).isEqualTo(problemsBefore);
   }
 
   @Test

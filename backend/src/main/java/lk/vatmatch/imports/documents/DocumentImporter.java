@@ -61,6 +61,7 @@ public class DocumentImporter {
 
     DocumentPlan plan = DocumentPlan.of(upload, writer.existing(upload.documents()));
     limits.checkDocuments(plan.added().size());
+    limits.checkUploads(plan.rejected().size());
     writer.saveSupplierNames(plan.supplierNames());
 
     // Only a new document can change a result. Without one, no run starts and an approver's open

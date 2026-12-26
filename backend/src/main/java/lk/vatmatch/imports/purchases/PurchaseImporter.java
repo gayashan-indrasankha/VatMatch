@@ -73,6 +73,7 @@ public class PurchaseImporter {
     }
 
     limits.checkPurchases(removals, plan.added().size());
+    limits.checkUploads(plan.rejected().size());
     writer.saveSupplierNames(plan.supplierNames());
 
     // An upload that changes no record starts no run, so an approver's open list stays valid.
