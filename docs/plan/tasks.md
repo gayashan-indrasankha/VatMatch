@@ -43,7 +43,9 @@ Sizes are estimates of the agents' time from start to merge, with checks, review
 | [VM-44](#vm-44-ignore-the-made-up-key-in-the-first-browser-tests) | Ignore the made-up key in the first browser tests | lead | S | 5 | VM-01 | - |
 | [VM-29](#vm-29-set-up-staging-on-azure) | Set up staging on Azure | platform-engineer | M | 5 | VM-19 | - |
 | [VM-30](#vm-30-measure-the-speed) | Measure the speed | qa-engineer | S | 5 | VM-20, VM-25 | Q3 |
-| [VM-31](#vm-31-review-the-whole-code-base) | Review the whole code base | reviewer | L | 6 | VM-22, VM-25, VM-27, VM-28, VM-30 | - |
+| [VM-58](#vm-58-let-a-visitor-switch-months-and-start-the-sample-in-october) | Let a visitor switch months and start the sample in October | frontend-engineer | S | 6 | VM-29 | R10, R19 |
+| [VM-59](#vm-59-describe-the-month-list-in-the-design) | Describe the month list in the design | lead | S | 6 | VM-58 | R10 |
+| [VM-31](#vm-31-review-the-whole-code-base) | Review the whole code base | reviewer | L | 6 | VM-22, VM-25, VM-27, VM-28, VM-30, VM-58, VM-59 | - |
 | [VM-32](#vm-32-fix-what-the-review-found) | Fix what the review found | backend-engineer | M | 6 | VM-31 | - |
 | [VM-33](#vm-33-write-the-readme-and-the-runbook) | Write the README and the runbook | lead | M | 6 | VM-29, VM-31 | - |
 | [VM-34](#vm-34-go-live) | Go live | platform-engineer | M | 6 | VM-29, VM-32, VM-33 | R19 |
@@ -539,6 +541,37 @@ Measured times on the development PC, with the computer and the commit.
   - Nothing else ran on the PC at the time
   - The numbers are medians of five runs after two to warm up
   - A missed target is reported as missed
+
+## VM-58 Let a visitor switch months and start the sample in October
+
+The month in the header is a list of the months to choose from, the chosen month stays across the screens, and the sample purchase file sets its own month, October 2026.
+
+- **Who and where:** frontend-engineer, on `fix/VM-58-let-a-visitor-switch-months-and-start-the-sample-in-october`, in `frontend/src/**`
+- **Read first:** [design.md, screens](../design.md#screens), [api.yaml](../api.yaml)
+- **Checked with:** `npm ci --no-audit --no-fund && npm run check`
+- **Accepted when:**
+  - The line Month: October 2026 in the header is a labelled list of the months from GET /api/months, newest first, and it works with the keyboard
+  - Choosing a month opens its Month screen
+  - The chosen month stays when Not in your records, Imports or History is opened and then Month, Records or Suppliers again
+  - After an upload of purchase records the list shows the month of that upload. After a reset, or if the chosen month no longer exists, it shows the newest month. Signing out forgets the choice
+  - An address with a month in it still decides which month is shown
+  - Choosing purchases.csv with the sample button sets the month to 2026-10, and the text under the field says October 2026. It can still be changed
+  - A file from the visitor's own computer does not change the month
+  - Uploading the sample after a reset adds 12 records and shows no warning
+  - Each fix has a test that fails without it
+  - docs/api.yaml and the backend do not change. If they would have to, the engineer stops and reports why
+
+## VM-59 Describe the month list in the design
+
+The Screens part of docs/design.md describes the month list in the header, as VM-58 built it.
+
+- **Who and where:** lead, on `docs/VM-59-describe-the-month-list-in-the-design`, in `docs/design.md`
+- **Read first:** [design.md, screens](../design.md#screens)
+- **Checked with:** `node scripts/check-docs.mjs`
+- **Accepted when:**
+  - Only the Screens part changes
+  - It says what the list shows, in which order, and when the chosen month changes
+  - node scripts/check-docs.mjs passes
 
 ## VM-31 Review the whole code base
 

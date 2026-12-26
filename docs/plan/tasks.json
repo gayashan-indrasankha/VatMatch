@@ -502,8 +502,37 @@
       "tests": [], "verify": ["docs"]
     },
     {
+      "id": "VM-58", "title": "Let a visitor switch months and start the sample in October", "kind": "fix", "epic": "Screens", "day": 6,
+      "agent": "frontend-engineer", "size": "S", "after": ["VM-29"], "covers": ["R10", "R19"],
+      "files": ["frontend/src/**"],
+      "read": ["docs/design.md#screens", "docs/api.yaml"],
+      "deliver": "The month in the header is a list of the months to choose from, the chosen month stays across the screens, and the sample purchase file sets its own month, October 2026",
+      "accept": [
+        "The line Month: October 2026 in the header is a labelled list of the months from GET /api/months, newest first, and it works with the keyboard",
+        "Choosing a month opens its Month screen",
+        "The chosen month stays when Not in your records, Imports or History is opened and then Month, Records or Suppliers again",
+        "After an upload of purchase records the list shows the month of that upload. After a reset, or if the chosen month no longer exists, it shows the newest month. Signing out forgets the choice",
+        "An address with a month in it still decides which month is shown",
+        "Choosing purchases.csv with the sample button sets the month to 2026-10, and the text under the field says October 2026. It can still be changed",
+        "A file from the visitor's own computer does not change the month",
+        "Uploading the sample after a reset adds 12 records and shows no warning",
+        "Each fix has a test that fails without it",
+        "docs/api.yaml and the backend do not change. If they would have to, the engineer stops and reports why"
+      ],
+      "tests": [], "verify": ["frontend"]
+    },
+    {
+      "id": "VM-59", "title": "Describe the month list in the design", "kind": "docs", "epic": "Screens", "day": 6,
+      "agent": "lead", "size": "S", "after": ["VM-58"], "covers": ["R10"],
+      "files": ["docs/design.md"],
+      "read": ["docs/design.md#screens"],
+      "deliver": "The Screens part of docs/design.md describes the month list in the header, as VM-58 built it",
+      "accept": ["Only the Screens part changes", "It says what the list shows, in which order, and when the chosen month changes", "node scripts/check-docs.mjs passes"],
+      "tests": [], "verify": ["docs"]
+    },
+    {
       "id": "VM-31", "title": "Review the whole code base", "kind": "docs", "epic": "Release", "day": 6,
-      "agent": "reviewer", "size": "L", "after": ["VM-22", "VM-25", "VM-27", "VM-28", "VM-30"], "covers": [],
+      "agent": "reviewer", "size": "L", "after": ["VM-22", "VM-25", "VM-27", "VM-28", "VM-30", "VM-58", "VM-59"], "covers": [],
       "files": ["docs/status/findings.md"],
       "read": ["docs/security.md", "docs/design.md", "docs/quality.md"],
       "deliver": "A list of findings with file, line, level and an example of what goes wrong",
