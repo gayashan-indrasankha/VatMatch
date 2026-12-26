@@ -11,7 +11,7 @@ They only read the code. No build, test, browser or Azure command was run, so ev
 | High | 1 | 1.1 |
 | Medium | 6 | 1.2, 1.3, 1.4, 2.1, 2.2, 3.1 |
 | Low | 21 | 1.5 to 1.9, 2.3 to 2.6, 3.2 to 3.6, 3.8 to 3.14 |
-| Question | 3 | 2.7, and 3.7 and 3.15, which are also Low |
+| Question | 3 | 2.7, 3.7 and 3.15. The reviewers gave 3.7 and 3.15 the level Low as well |
 
 The one High finding: a purchase file of about 320 KB, with 10,000 rows that share one `record_ref`, makes the server write a sentence for each row that lists all the other lines. That is about 590 MB of text, so the public server runs out of memory and stops (1.1). The lead read `PurchaseFileReader.java:167-177` and agrees.
 
@@ -19,18 +19,18 @@ The one High finding: a purchase file of about 320 KB, with 10,000 rows that sha
 
 | Task | Agent | Findings |
 |---|---|---|
-| VM-32 | backend-engineer | 1.1, 1.2, 2.1, 2.2 (must be fixed or accepted). 1.6 to 1.9, 2.3 to 2.5 and 3.13 where the fix is small |
+| VM-32 | backend-engineer | 1.1, 1.2 and 2.1, which must be fixed. 2.2 after the answer of Gayashan. 1.6 to 1.9, 2.3 to 2.5 and 3.13 where the fix is small |
 | VM-63 | matching-engineer | 1.3, 1.4. The matching code belongs only to this agent |
 | VM-61 | frontend-engineer | 3.2 to 3.6 |
-| VM-62 | platform-engineer | 3.8 to 3.12 |
+| VM-62 | platform-engineer | 3.8 to 3.12, and 3.15 in the Dockerfile, so that the version can change before VM-34 and staging tests the image |
 | VM-33 | lead | 3.14, the runbook. The table of accepted risks for every Medium finding that stays open |
-| VM-37 | lead | 3.15, the version in the image |
-| Gayashan | | 3.1, switching on the Dependabot alerts of the repository. The questions 2.6, 2.7 and 3.7 |
+| Gayashan | | 3.1, switching on the Dependabot alerts of the repository. The questions 2.2, 2.6, 2.7 and 3.7 |
 
 A Low finding that no task fixes stays open and stays in this list: 1.5, and any Low that VM-32 leaves.
 
 ## Open questions for Gayashan
 
+- **2.2:** the sign-in, approval and note requests accept JSON bodies of any size, so one very large request can make the server run out of memory. A limit is a new protection that docs/security.md does not name yet. Add it in VM-32, or accept the risk? Until the answer, VM-32 leaves 2.2 open.
 - **2.6:** notes and history events have no limit in the demo. Accept it as a risk of the demo, or let VM-32 count them in the demo limits like 1.2?
 - **2.7:** a note says "result changed since" even when only the number of possible invoices grew. Is that what R21 means?
 - **3.7:** R19 asks for "sample files to download", but the screens only offer "Use purchases.csv". Add download links to the screens, which changes the Screens part of docs/design.md?

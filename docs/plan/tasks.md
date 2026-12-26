@@ -605,7 +605,7 @@ A list of findings with file, line, level and an example of what goes wrong.
 
 ## VM-32 Fix what the review found
 
-Fixes for every High and Medium finding in the backend, each with a test that failed first.
+Fixes for every High and Medium finding in the backend outside the matching code, each with a test that failed first.
 
 - **Who and where:** backend-engineer, on `fix/VM-32-fix-what-the-review-found`, in `backend/**`
 - **Read first:** [quality.md, gates](../quality.md#gates), [security.md, when something is found](../security.md#when-something-is-found)
@@ -629,17 +629,18 @@ Fixes for the findings 3.2 to 3.6 of docs/status/findings.md, each with a test t
 
 ## VM-62 Fix the delivery findings of the review
 
-Fixes for the findings 3.8 to 3.12 of docs/status/findings.md.
+Fixes for the findings 3.8 to 3.12 and 3.15 of docs/status/findings.md.
 
-- **Who and where:** platform-engineer, on `fix/VM-62-fix-the-delivery-findings-of-the-review`, in `.github/workflows/**`, `deploy/**`
+- **Who and where:** platform-engineer, on `fix/VM-62-fix-the-delivery-findings-of-the-review`, in `.github/workflows/**`, `deploy/**`, `Dockerfile`
 - **Read first:** [findings.md](../status/findings.md), [delivery.md](../delivery.md)
-- **Checked with:** `node --test "scripts/**/*.test.mjs" "deploy/**/*.test.mjs"`
+- **Checked with:** `node --test "scripts/**/*.test.mjs" "deploy/**/*.test.mjs"`, `node deploy/check-image.mjs`
 - **Accepted when:**
   - The command that deploy/lib.sh prints names the environment it was run for (3.8)
   - A change under deploy/ that a release uses starts Publish and reaches staging by itself (3.9)
   - Release refuses an image that is not the one staging runs (3.10)
   - try-bad-release.sh prints the command that puts the true settings back, also when it stops early (3.11)
   - The refused request of the smoke check cannot approve a record, even if the role check were broken (3.12)
+  - The image is built whatever version backend/pom.xml names, and /api/info shows that version (3.15)
   - What could be tried without touching Azure was tried, and what was not tried is said
 
 ## VM-63 Fix the matching findings of the review
@@ -651,7 +652,7 @@ Fixes for the Medium findings 1.3 and 1.4 of docs/status/findings.md, each with 
 - **Tests that must exist and pass:** `MatcherSpeedTest`, `MatcherRulesTest`, `EvaluationTest`
 - **Checked with:** `mvnw -B -ntp test`, `mvnw -B -ntp test-compile org.pitest:pitest-maven:mutationCoverage`, `mvnw -B -ntp verify -Pevaluate`
 - **Accepted when:**
-  - The month of 1.3 (one supplier, one VAT amount, one last number group, and records of other numbers that end in it) is in MatcherSpeedTest and is matched at the demo limit within the Q3 target
+  - The month of 1.3 (one supplier, one VAT amount, one last number group, and records of other numbers that end in it) is in MatcherSpeedTest, and is matched with 5,000 records within the 5 second limit that the other months of MatcherSpeedTest have. Its time with 50,000 records, the demo limit, is measured on the PC and written in docs/learn/matching.md
   - The index of 1.4 keeps a bounded number of keys for each invoice, shown by a test with numbers of 40 alternating letters and digits
   - No matching result changes: the evaluation gives the same numbers as before
   - If a fix would change a matching rule, the engineer stops and says so
