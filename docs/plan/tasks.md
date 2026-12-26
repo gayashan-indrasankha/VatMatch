@@ -61,7 +61,9 @@ Sizes are estimates of the agents' time from start to merge, with checks, review
 | [VM-51](#vm-51-bring-the-readme-up-to-date-with-the-application) | Bring the README up to date with the application | lead | S | 6 | VM-25 | - |
 | [VM-55](#vm-55-name-the-matcher-fix-by-its-new-number-on-the-speed-page) | Name the matcher fix by its new number on the speed page | qa-engineer | S | 5 | VM-49 | Q3 |
 | [VM-53](#vm-53-match-many-invoices-with-one-tidied-number-in-under-a-second) | Match many invoices with one tidied number in under a second | matching-engineer | M | 5 | VM-49, VM-55 | Q3 |
-| [VM-54](#vm-54-measure-the-speed-after-the-last-matching-fix) | Measure the speed after the last matching fix | qa-engineer | S | 5 | VM-53 | Q3 |
+| [VM-54](#vm-54-measure-the-speed-after-the-last-matching-fix) | Measure the speed after the last matching fix (optional) | qa-engineer | S | 5 | VM-53 | Q3 |
+| [VM-56](#vm-56-land-the-speed-page-after-the-matcher-fix) | Land the speed page after the matcher fix | qa-engineer | S | 5 | VM-53 | Q3 |
+| [VM-57](#vm-57-check-pull-request-44-before-the-repository-is-public) | Check pull request 44 before the repository is public | lead | S | 6 | VM-56 | - |
 | [VM-38](#vm-38-simulate-a-tax-portal) | Simulate a tax portal (optional) | backend-engineer | L | 8 | VM-37 | - |
 
 ## VM-01 Add the development plan
@@ -783,6 +785,29 @@ docs/benchmarks/speed.md has the numbers of the matcher after VM-53, and names V
   - Nothing else ran on the PC at the time, shown by the load of every process before and during the run
   - The numbers are medians of five runs after two to warm up, with the raw times on the page
   - A missed target is reported as missed
+
+## VM-56 Land the speed page after the matcher fix
+
+docs/benchmarks/speed.md has the numbers that VM-54 measured on the matcher after VM-53, with the corrections of its review, on a branch whose history has no path of the measuring PC. VM-54 is cut because its first commit named such a path.
+
+- **Who and where:** qa-engineer, on `docs/VM-56-land-the-speed-page-after-the-matcher-fix`, in `docs/benchmarks/speed.md`
+- **Read first:** [quality.md, speed q3](../quality.md#speed-q3)
+- **Checked with:** `node scripts/check-docs.mjs`
+- **Accepted when:**
+  - The page is the reviewed page of VM-54, with the load of the PC before and during the run taken from the saved samples
+  - The numbers are medians of five runs after two to warm up, with the raw times on the page
+  - No commit, file or message on the branch contains a path of a PC or a user name of a PC
+
+## VM-57 Check pull request 44 before the repository is public
+
+The G5 row of docs/plan/roadmap.md says that pull request 44 still shows a path of a PC in its first commit, and that Gayashan decides what to do about it before the repository is public.
+
+- **Who and where:** lead, on `docs/VM-57-check-pull-request-44-before-the-repository-is-public`, in `docs/plan/roadmap.md`
+- **Read first:** [roadmap.md, gates](roadmap.md#gates)
+- **Checked with:** `node scripts/check-docs.mjs`
+- **Accepted when:**
+  - Only the G5 row changes
+  - node scripts/check-docs.mjs passes
 
 ## VM-38 Simulate a tax portal
 
