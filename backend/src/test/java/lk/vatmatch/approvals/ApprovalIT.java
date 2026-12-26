@@ -14,6 +14,7 @@ import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
+import java.util.stream.LongStream;
 import javax.sql.DataSource;
 import lk.vatmatch.DatabaseTestBase;
 import org.junit.jupiter.api.BeforeEach;
@@ -127,6 +128,28 @@ class ApprovalIT extends DatabaseTestBase {
     assertThat(details.path("code").asString()).isEqualTo("RECORDS_CHANGED");
     assertThat(details.path("records").asInt()).isEqualTo(3);
     assertThat(details.path("refused").size()).isEqualTo(1);
+  }
+
+  @Test
+  @Tag("R18")
+  void keepsOnlyTheFirstTwentyRefusedRecordsInTheHistory() throws Exception {
+    seed(25);
+    jdbc.update("UPDATE company SET current_run = 6");
+    jdbc.update("UPDATE match_result SET changed_in_run = 6");
+    List<Long> ids = LongStream.rangeClosed(1001, 1025).boxed().toList();
+
+    Answer answer = approve(UUID.randomUUID(), 5, ids);
+
+    assertThat(answer.status()).isEqualTo(409);
+    // The answer to the approver still names every record, the history keeps only the first 20.
+    assertThat(answer.body().path("records").size()).isEqualTo(25);
+    String details =
+        jdbc.queryForObject(
+            "SELECT details::text FROM audit_event WHERE action = 'APPROVAL_REFUSED'",
+            String.class);
+    JsonNode event = json.readTree(details);
+    assertThat(event.path("records").asInt()).isEqualTo(25);
+    assertThat(event.path("refused").size()).isEqualTo(20);
   }
 
   @Test

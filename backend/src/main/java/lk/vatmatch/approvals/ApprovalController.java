@@ -103,6 +103,9 @@ class ApprovalController {
     }
   }
 
+  /** The contract keeps the first 20 refused records in the history, however many were refused. */
+  private static final int HISTORY_REFUSED = 20;
+
   /** Written after the approval's transaction has ended, so it holds no lock and survives it. */
   private void refuse(ApprovalRefused refused, Integer viewedRun, int selected) {
     try {
@@ -128,7 +131,11 @@ class ApprovalController {
               selected,
               null,
               null,
-              refused.records().isEmpty() ? null : refused.records(),
+              refused.records().isEmpty()
+                  ? null
+                  : refused
+                      .records()
+                      .subList(0, Math.min(refused.records().size(), HISTORY_REFUSED)),
               null));
     } catch (RuntimeException e) {
       log.error("The history event of a refused approval could not be saved", e);
