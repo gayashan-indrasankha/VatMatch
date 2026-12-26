@@ -27,6 +27,8 @@ class Jar {
 }
 
 export async function smoke({ base, commit, wait = 120, say = console.log }) {
+  // A wait that is not a positive number (NaN) would make the loop below ask for ever.
+  if (typeof wait !== 'number' || !Number.isFinite(wait) || wait < 0) throw new Error(`--wait must be a number of seconds, 0 or more, not ${JSON.stringify(wait)}`);
   const problems = [];
   const fail = (text) => { problems.push(text); say(`FAIL ${text}`); };
   const ok = (text) => say(`ok   ${text}`);
@@ -136,7 +138,9 @@ async function main() {
     base = url;
   }
   base = base.replace(/\/+$/, '');
-  const problems = await smoke({ base, commit: option('--commit'), wait: Number(option('--wait') ?? 120) });
+  const wait = option('--wait') === undefined ? 120 : Number(option('--wait'));
+  if (!Number.isFinite(wait) || wait < 0) { console.error(`FAIL --wait must be a number of seconds, 0 or more, not "${option('--wait')}"`); return 2; }
+  const problems = await smoke({ base, commit: option('--commit'), wait });
   if (problems.length) { console.error(`${problems.length} problem(s) at ${base}`); return 1; }
   console.log(`All checks passed at ${base}`);
   return 0;

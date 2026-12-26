@@ -115,3 +115,9 @@ test('a copy that does not answer fails after the wait', async () => {
   const problems = await smoke({ base: 'http://127.0.0.1:9', wait: 0, say: () => {} });
   assert.match(problems.join('\n'), /did not answer within 0 seconds/);
 });
+
+test('a wait that is not a number is refused, so smoke cannot ask for ever', async () => {
+  for (const wait of [NaN, 'soon', -1, Infinity]) {
+    await assert.rejects(smoke({ base: 'http://127.0.0.1:9', wait, say: () => {} }), /--wait must be a number/, String(wait));
+  }
+});
