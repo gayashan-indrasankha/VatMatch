@@ -1,6 +1,6 @@
 # VatMatch: runbook
 
-Draft 1, 26 December 2026, written for VM-29 (staging). VM-33 completes it and VM-34 adds production. Everything marked "not tried yet" was written without a cloud to try it on, and says so.
+Draft 1, 26 December 2026, written for VM-29 (staging). VM-33 completes it and VM-34 adds production. Staging exists and has been tried, except what is marked "not tried yet" below.
 
 ## What exists
 
@@ -14,7 +14,9 @@ Draft 1, 26 December 2026, written for VM-29 (staging). VM-33 completes it and V
 
 ## Free limits, read on 26 December 2026
 
-None of this is created yet. The pages below were read on 26 December 2026. Pages without a date of their own are marked. Gayashan reads the same limits again in the portal (step 16) before the cost alert is accepted.
+The pages below were read on 26 December 2026, before anything was created. Pages without a date of their own are marked. Staging, the Neon project and the image exist now.
+
+**What Gayashan read again in the portal.** The credit of the Azure for Students subscription is 100 of 100 US dollars, valid until 14 June 2027, and the cost of December was 0.00 at that time (new costs can show later). The free grant of Container Apps (180,000 vCPU-seconds, 360,000 GiB-seconds, 2 million requests) was **not** read in the portal. It comes from the Azure pricing page and from Learn, as the table says. The budget below is the check that something costs money.
 
 | Resource | Limit that applies | Source and its date | With 0 to 1 copies, 0.5 core and 1 GB | What would cost money |
 |---|---|---|---|---|
@@ -32,7 +34,7 @@ None of this is created yet. The pages below were read on 26 December 2026. Page
 
 **Stop rule.** If the portal shows a price for anything on this list, or the Azure CLI asks for a payment method, nothing more is created and Gayashan is told. `bash deploy/azure.sh cleanup` deletes the resource group with everything in it.
 
-**The identity for GitHub.** It gets a custom role, "VatMatch staging deployer" (`deploy/deployer-role.json`), assigned on the one application and on its environment, and nowhere else. Its rights are `containerApps/read`, `containerApps/write`, `containerApps/revisions/read`, `managedEnvironments/read` and `managedEnvironments/join/action`. It has no delete, no `listSecrets`, no wildcard and no `Microsoft.Authorization` action, so it cannot remove the application, read the database password or change roles. The built-in role Container Apps Contributor was not used, because it allows `containerApps/*/delete` and `*/action`, which includes `listSecrets`. `azure.sh identity` prints the assignments and fails if any other role is assigned to the identity. **Not tried yet:** whether `az containerapp update --image` works without `listSecrets` (the command may want to read the secrets before it writes them). Step 17 shows it. If it fails, the error names the missing right and the plan changes before anything is widened.
+**The identity for GitHub.** It gets a custom role, "VatMatch staging deployer" (`deploy/deployer-role.json`), assigned on the one application and on its environment, and nowhere else. Its rights are `containerApps/read`, `containerApps/write`, `containerApps/revisions/read`, `managedEnvironments/read` and `managedEnvironments/join/action`. It has no delete, no `listSecrets`, no wildcard and no `Microsoft.Authorization` action, so it cannot remove the application, read the database password or change roles. The built-in role Container Apps Contributor was not used, because it allows `containerApps/*/delete` and `*/action`, which includes `listSecrets`. `azure.sh identity` reads the role and its assignments back from Azure, and fails unless the actions are exactly those of `deploy/deployer-role.json` (held to the list of five by `deploy/deployer-role.test.mjs`), no other role is assigned, and the assignments are on exactly the application and its environment. The identity phase has been run once; the strict comparison was added after that run and has not been run yet. **Not tried yet:** whether `az containerapp update --image` works with this role, without `listSecrets` (the command may want to read the secrets before it writes them). It cannot be shown with Gayashan's own sign-in. The first run of the job "Staging" in GitHub after VM-29 is merged and DELIVERY is on shows it. If it fails, the error names the missing right, and nothing is added without Gayashan's yes.
 
 ## Staging: the steps in order
 
@@ -45,7 +47,7 @@ Who does each step: **Gayashan** (a sign-in, the browser, a password) or **agent
 | 3 | agent | Look at the account and the providers | `bash deploy/azure.sh check` | Nothing |
 | 4 | Gayashan | Neon: sign in at console.neon.com, make a project in region AWS Asia Pacific (Singapore), Postgres 18 if offered, a database called `vatmatch` and a role called `vatmatch_app`. Rename the first branch to `staging`. Check that the plan says Free. Open Connect, switch off connection pooling, and tell the agent the host name, database and role (the password is not told to anyone) | Browser | The Neon project, free |
 | 5 | agent | Write the host name, database and role into `deploy/environments.json`, as `SPRING_DATASOURCE_URL` (`jdbc:postgresql://<host>/vatmatch?sslmode=require`) and `SPRING_DATASOURCE_USERNAME`, and commit | Edit and commit | Nothing |
-| 6 | lead | Merge VM-29. The workflow cannot start from a branch, because it only stores the image of `main`. Nothing starts on this merge: the variable `DELIVERY` is not set yet | `node scripts/task.mjs merge VM-29` | Nothing |
+| 6 | lead | Merge VM-29 (after staging passed `verify` and the review). The workflow cannot start from a branch, because it only stores the image of `main`. Nothing starts on this merge: the variable `DELIVERY` is not set yet | `node scripts/task.mjs merge VM-29` | Nothing |
 | 7 | agent | Store the image once | `gh workflow run publish.yml --ref main`, then `gh run watch`. The digest is the last line of the step "Store it" | A private package on GHCR, free |
 | 8 | Gayashan | Make the package public. **This cannot be undone**, and shows the compiled application. GitHub, your profile, Packages, `vatmatch`, Package settings, Danger Zone, Change visibility, Public | Browser | Free |
 | 9 | agent | Show that the image loads without signing in | `docker logout ghcr.io`, then `docker pull ghcr.io/gayashan-indrasankha/vatmatch@sha256:<digest>` | Nothing |
@@ -57,9 +59,20 @@ Who does each step: **Gayashan** (a sign-in, the browser, a password) or **agent
 | 15 | agent | Switch the delivery on. From now on every merge that changes the image reaches staging | `gh variable set DELIVERY --body on` | GitHub minutes |
 | 16 | Gayashan | Cost alert and the second reading of the limits. Azure portal, Cost Management, Budgets, Add: scope the subscription, amount 5 US dollars, monthly, alerts at 80% and 100% of the actual cost, your e-mail. Then, in the same portal, open the container app environment and the pricing calculator for Container Apps and read the free grant again | Browser | Nothing. An alert tells, it does not stop anything |
 | 17 | agent | The trial of a bad release, then back to the good one, timed | `bash deploy/try-bad-release.sh`, then `bash deploy/release.sh staging <image>` | Free, see the table |
-| 18 | lead | The first merge after step 15 shows whether the sign-in name for GitHub is right. Look at the job "Staging" of that run, and at `/api/info` | `gh run list --workflow publish.yml` | GitHub minutes |
+| 18 | lead | The first run of the job "Staging" after the merge and step 15 shows whether the sign-in name for GitHub is right **and whether the role is enough**. Look at that run, and at `/api/info` | `gh run list --workflow publish.yml` | GitHub minutes |
 
 If step 18 fails with "AADSTS70021" or a subject that does not match, read the subject in the message and compare it with `oidcSubject` in `deploy/environments.json`. The federated credential is changed with `az identity federated-credential update`.
+
+## State of staging
+
+| Step | Result |
+|---|---|
+| 9, the image without a sign-in | Gayashan made the package public after the checks in the pull request. The image was pulled without signing in to ghcr.io, as it must be |
+| 13, restart and check | After the password was typed, the restart and `node deploy/smoke.mjs staging --commit 961d64da596317d65c74cf33421cb979f0ebdba1` passed 13 of 13 checks, with both sign-ins |
+| 14, the identity | The first attempt stopped at a file path error after the identity and the federated credential were made, and before the role. It was run again after the fix. Its read-back is described above |
+| 16, the budget | `vatmatch-monthly-5`: 5 US dollars a month, alerts at 80 and 100 percent of the actual cost. It was read back with `az consumption budget list` |
+| 17, the trial of a bad release | Two runs, below |
+| 15 and 18, delivery on and the first staging job | Not done yet. They wait for the merge of VM-29 |
 
 ## Why the environment is made in WorkloadProfiles mode
 
@@ -85,15 +98,16 @@ A release starts one image, given by its digest, and waits until `/api/info` sho
 bash deploy/release.sh staging ghcr.io/gayashan-indrasankha/vatmatch@sha256:<digest> [commit]
 ```
 
-Going back is the same command with the digest that was running before. `release.sh` prints that digest first, and prints the full command to go back when it ends. Azure Container Apps runs one revision at a time and moves traffic to a new revision only when its probes pass, so a revision that does not start leaves the old one answering. This is **not tried yet**: step 17 shows it, and the time going back took is written here afterwards.
+Going back is the same command with the digest that was running before. `release.sh` takes that digest from the revision that is answering now (not from the template, which holds a failed image after a failed release), prints it first, and prints the full command to go back when it ends, also when the update itself fails. Azure Container Apps runs one revision at a time and moves traffic to a new revision only when its probes pass, so a revision that does not start does not get the traffic of the old one. The trial below showed that the old revision kept answering while it was awake, within about five minutes of the bad release. **Not tried:** what a visitor gets after the old revision has scaled to zero while the failed revision is the newest one. Staging sleeps most of the time, so after a failed merge the printed image to go back to is the answer, not waiting.
 
 | Measured | Result |
 |---|---|
 | First run of the trial, 26 December 2026 | Checks (a) and (b) failed, and the cause was the checks, not staging. They judged `trafficWeight`, which showed 100 on the failed new revision (`vatmatch-staging--0000001`, active, Unhealthy, Failed) and 0 on the old one (`vatmatch-staging--drajg7q`, active, Healthy, RunningAtMaxScale). In single revision mode that number names the target. Azure keeps sending requests to the existing revision until the new one is ready (Learn, container-apps/revisions, zero downtime deployment). The smoke check passed 13 of 13, with both sign-ins, which need the database that only the old revision could reach. Going back took 151 seconds, by `release.sh` with the accepted image to a passing smoke check |
 | Change after the first run | The checks were changed and the step is run again. (a) is now: the new revision is not Healthy, whatever its runningState, because a healthy revision can be asleep. (b) is: the old revision is active, Healthy, and Running or RunningAtMaxScale. `trafficWeight` is printed only as information |
 | Second run, 26 December 2026, at 2148fb5 | All three checks passed. The revision `vatmatch-staging--0000003` (bad database address) was Unhealthy and Failed after 120 s, with `trafficWeight` 100 (information only). The revision `vatmatch-staging--0000002` stayed active, Healthy and RunningAtMaxScale. Smoke passed 13 of 13. The restore with `release.sh` and the same image passed smoke after 104 s, but with the same image that smoke may have been answered by the old revision. The new revision `vatmatch-staging--0000004` was Healthy at 07:20:28 UTC and was the only revision from 07:21:12 UTC, and smoke passed again then. A release of a new commit is judged by `smoke --commit`, which can tell the versions apart |
+| Limit of check (a) | It also passes for a revision that was never started (a health state of None or Unknown). The recorded runs show Unhealthy and Failed, so Azure did start the bad revision. The check was not changed again |
 
-Production is not created. `.github/workflows/release.yml` is written for it and waits for VM-34: it needs the GitHub environment `production`, a second federated credential (`...:environment:production`), and a `production` entry in `deploy/environments.json`. The copy of the production database with `pg_dump` before a release (delivery.md, releasing) is not written yet either.
+Production is not created. `.github/workflows/release.yml` is written for it and waits for VM-34. **Before release.yml is started once, VM-34 must limit the deployment branches of the GitHub environment `production` to `main`.** The sign-in name `...:environment:production` has no branch in it, and GitHub creates the environment with no rules if it does not exist. It also needs a second federated credential (`...:environment:production`), and a `production` entry in `deploy/environments.json`. The copy of the production database with `pg_dump` before a release (delivery.md, releasing) is not written yet either.
 
 ## Checks on a running copy
 
@@ -104,7 +118,7 @@ Production is not created. `.github/workflows/release.yml` is written for it and
 | What you see | What to do |
 |---|---|
 | The first visit takes 30 seconds or more | Normal after a pause. Both the application and the database wake up |
-| `smoke.mjs` says the old version still answers | The new revision did not become healthy. `az containerapp logs show -n vatmatch-staging -g vatmatch-staging-rg --type system` and `--type console` show why. Nothing needs to be undone |
+| `smoke.mjs` says the old version still answers, or `release.sh` prints FAIL | The new revision did not become healthy. `az containerapp logs show -n vatmatch-staging -g vatmatch-staging-rg --type system` and `--type console` show why. Go back with the command that `release.sh` printed |
 | HSTS is reported missing on the https address | Azure's front end ends TLS, so the application only sees HTTP unless it trusts `X-Forwarded-Proto`. `SERVER_FORWARD_HEADERS_STRATEGY=native` is set for that. If the header is still missing, tell the backend engineer |
 | Neon answers 402 | The free hours or transfer are used up. See [delivery.md](delivery.md#when-something-breaks) |
 | Anything costs money | `bash deploy/azure.sh cleanup` |
