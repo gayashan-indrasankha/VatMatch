@@ -312,4 +312,24 @@ class SupplierDocumentReaderTest {
 
     assertThat(document.fileName()).startsWith("a?b?c").hasSize(200);
   }
+
+  @Test
+  void readsAZipWhoseEntryNameIsNotUtf8WithoutRefusingTheWholeUpload() throws Exception {
+    // An older Windows tool writes "Fáctura.xml" in code page 437 and does not set the UTF-8 flag.
+    var bytes = new java.io.ByteArrayOutputStream();
+    try (var zip =
+        new java.util.zip.ZipOutputStream(bytes, java.nio.charset.Charset.forName("IBM437"))) {
+      zip.putNextEntry(new java.util.zip.ZipEntry("F\u00e1ctura.xml"));
+      zip.write(utf8(good()));
+      zip.closeEntry();
+    }
+
+    DocumentUpload upload =
+        reader.read(new ByteArrayInputStream(bytes.toByteArray()), "all.zip", COMPANY_TIN);
+
+    assertThat(upload.problems()).isEmpty();
+    assertThat(upload.documents())
+        .singleElement()
+        .satisfies(d -> assertThat(d.number()).isEqualTo("INV-1"));
+  }
 }

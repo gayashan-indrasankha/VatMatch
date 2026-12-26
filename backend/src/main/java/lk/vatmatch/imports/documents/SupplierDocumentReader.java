@@ -66,7 +66,11 @@ public final class SupplierDocumentReader {
     }
     int entries = 0;
     long unzipped = 0;
-    try (var zip = new ZipInputStream(new ByteArrayInputStream(upload), StandardCharsets.UTF_8)) {
+    // A name with the UTF-8 flag is read as UTF-8 whatever the charset is. A name without it comes
+    // from an older tool in some code page, and every byte is a character in ISO 8859-1, so no
+    // name can refuse the upload. The name is only displayed.
+    try (var zip =
+        new ZipInputStream(new ByteArrayInputStream(upload), StandardCharsets.ISO_8859_1)) {
       ZipEntry entry;
       while ((entry = zip.getNextEntry()) != null) {
         if (++entries > MAX_FILES) {
@@ -85,7 +89,7 @@ public final class SupplierDocumentReader {
         }
       }
     } catch (IllegalArgumentException e) {
-      // A name that is not UTF-8 makes ZipInputStream throw this.
+      // A name flagged as UTF-8 that is not valid UTF-8 makes ZipInputStream throw this.
       throw new IOException("Damaged zip", e);
     }
     // getNextEntry also returns null when the next bytes are not an entry header, so a cut or
