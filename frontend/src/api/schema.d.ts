@@ -873,7 +873,7 @@ export interface components {
             detail?: string;
             instance?: string;
             /** @enum {string} */
-            code: "INVALID_REQUEST" | "FILE_REFUSED" | "REMOVALS_NOT_CONFIRMED" | "NOT_SIGNED_IN" | "WRONG_ROLE" | "NOT_FOUND" | "CSRF_TOKEN_MISSING" | "NOT_A_MISMATCH" | "RECORDS_CHANGED" | "KEY_REUSED" | "TOO_LARGE" | "BUSY" | "UNEXPECTED_ERROR";
+            code: "INVALID_REQUEST" | "FILE_REFUSED" | "REMOVALS_NOT_CONFIRMED" | "NOT_SIGNED_IN" | "WRONG_ROLE" | "NOT_FOUND" | "CSRF_TOKEN_MISSING" | "NOT_A_MISMATCH" | "RECORDS_CHANGED" | "KEY_REUSED" | "TOO_LARGE" | "DEMO_FULL" | "BUSY" | "UNEXPECTED_ERROR";
         };
         RemovalsProblem: components["schemas"]["Problem"] & {
             /** @description Send this as confirmedRemovals to go ahead */
@@ -941,8 +941,17 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
-        /** @description The upload is larger than 20 MB (code TOO_LARGE) */
+        /** @description The upload is larger than 20 MB, or another request body is larger than 256 KB (code TOO_LARGE) */
         TooLarge: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description The demo already keeps as much as it allows, such as 50 notes for this record or 20,000 history events. Nothing was saved. A reset empties the demo (code DEMO_FULL) */
+        DemoFull: {
             headers: {
                 [name: string]: unknown;
             };
@@ -1035,6 +1044,7 @@ export interface operations {
             };
             401: components["responses"]["NotSignedIn"];
             403: components["responses"]["Forbidden"];
+            413: components["responses"]["TooLarge"];
         };
     };
     logout: {
@@ -1182,6 +1192,7 @@ export interface operations {
             };
             413: components["responses"]["TooLarge"];
             503: components["responses"]["Busy"];
+            507: components["responses"]["DemoFull"];
         };
     };
     importSupplierDocuments: {
@@ -1207,6 +1218,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             413: components["responses"]["TooLarge"];
             503: components["responses"]["Busy"];
+            507: components["responses"]["DemoFull"];
         };
     };
     listImports: {
@@ -1391,6 +1403,8 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
+            413: components["responses"]["TooLarge"];
+            507: components["responses"]["DemoFull"];
         };
     };
     getRecordHistory: {
@@ -1570,6 +1584,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ApprovalProblem"];
                 };
             };
+            413: components["responses"]["TooLarge"];
             /** @description The key was already used for a different request (code KEY_REUSED) */
             422: {
                 headers: {
@@ -1580,6 +1595,7 @@ export interface operations {
                 };
             };
             503: components["responses"]["Busy"];
+            507: components["responses"]["DemoFull"];
         };
     };
     listChangedLater: {
