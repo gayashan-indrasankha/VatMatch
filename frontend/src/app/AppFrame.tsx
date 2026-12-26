@@ -76,8 +76,8 @@ function Frame({ name, role }: { name: string; role: string }) {
         </div>
         <HonestyLine />
         {month && options.length > 0 ? (
-          <p className="text-sm font-medium">
-            <label htmlFor="month-list">Month </label>
+          <p className="flex items-center gap-2 text-sm font-medium">
+            <label htmlFor="month-list">Month</label>
             <select
               id="month-list"
               value={month}
