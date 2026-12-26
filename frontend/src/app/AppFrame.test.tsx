@@ -102,7 +102,8 @@ describe('AppFrame', () => {
       server.use(...signedInHandlers());
       const user = userEvent.setup();
       const router = renderApp('/months/2026-10/records?result=MATCHED');
-      await user.selectOptions(await screen.findByRole('combobox', { name: 'Month' }), '2026-09');
+      await screen.findByRole('option', { name: 'September 2026' });
+      await user.selectOptions(screen.getByRole('combobox', { name: 'Month' }), '2026-09');
       expect(router.state.location.pathname).toBe('/months/2026-09');
       await router.navigate(-1);
       expect(router.state.location.pathname).toBe('/months/2026-10/records');
