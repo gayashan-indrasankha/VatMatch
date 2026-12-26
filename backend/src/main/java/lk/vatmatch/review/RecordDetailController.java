@@ -170,25 +170,32 @@ class RecordDetailController {
   }
 
   /**
-   * Newest first. A note is out of date when the result changed in a later run than the note was
-   * written on. For a record that was removed, that is always so.
+   * Newest first. A note is out of date when the result itself is not the one it was written on
+   * (R21), or when the record was removed. A new difference, invoice or list of possible invoices
+   * with the same result is not a change of the result. The result of the note's run is the
+   * "before" of the first change after that run. Without one, nothing changed.
    */
   private List<Note> notes(String recordRef) {
     return jdbc.query(
-        "SELECT n.decision, n.note, u.username, n.written_at, n.on_run,"
-            + " (SELECT m.changed_in_run FROM match_result m JOIN purchase p"
-            + "   ON p.id = m.purchase_id WHERE p.record_ref = n.record_ref) AS changed_in_run"
+        "SELECT n.decision, n.note, u.username, n.written_at,"
+            + " (SELECT m.result FROM match_result m JOIN purchase p"
+            + "   ON p.id = m.purchase_id WHERE p.record_ref = n.record_ref) AS result_now,"
+            + " EXISTS (SELECT 1 FROM purchase p WHERE p.record_ref = n.record_ref) AS exists_now,"
+            + " (SELECT c.before ->> 'result' FROM record_change c JOIN file_import f"
+            + "   ON f.id = c.import_id WHERE c.record_ref = n.record_ref"
+            + "   AND f.run_number > n.on_run ORDER BY f.run_number, c.id LIMIT 1) AS result_then"
             + " FROM review_note n JOIN app_user u ON u.id = n.written_by"
             + " WHERE n.record_ref = ? ORDER BY n.id DESC",
         (rs, n) -> {
-          int changedInRun = rs.getInt("changed_in_run");
-          boolean removed = rs.wasNull();
+          String now = rs.getString("result_now");
+          String then = rs.getString("result_then");
+          boolean removed = !rs.getBoolean("exists_now");
           return new Note(
               Decision.valueOf(rs.getString("decision")),
               rs.getString("note"),
               rs.getString("username"),
               rs.getObject("written_at", OffsetDateTime.class),
-              removed || rs.getInt("on_run") < changedInRun);
+              removed || (then != null && !then.equals(now)));
         },
         recordRef);
   }

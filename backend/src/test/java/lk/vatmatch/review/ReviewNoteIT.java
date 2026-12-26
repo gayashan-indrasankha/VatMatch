@@ -88,30 +88,67 @@ class ReviewNoteIT extends ReviewTestBase {
     }
   }
 
+  /** PV-3 is Amount differs now. An import in run 4 changed it from the result that is named. */
+  private void importInRun4ChangedItFrom(String resultBefore, String reasonBefore, String diff) {
+    data.run(4);
+    data.documentImport(10, 4);
+    String version =
+        "{\"supplierTin\":\"999100002\",\"invoiceNumber\":\"B-3\",\"invoiceDate\":"
+            + "\"2026-10-04\",\"net\":\"500.00\",\"vat\":\"100.00\",\"result\":\"%s\","
+            + "\"reason\":\"%s\",\"difference\":%s,\"matchedNumber\":null,"
+            + "\"netLeft\":null,\"vatLeft\":null}";
+    String before = version.formatted(resultBefore, reasonBefore, diff);
+    String after = version.formatted("AMOUNT_DIFFERS", "AMOUNTS_DIFFER", "\"VAT\"");
+    data.change(10, "PV-3", 10, "RESULT_CHANGED", before, after);
+    jdbc.update("UPDATE match_result SET changed_in_run = 4 WHERE purchase_id = 3");
+  }
+
+  private boolean noteOfPv3SaysChanged() throws Exception {
+    return read(asPreparer("/api/records/3"))
+        .get("notes")
+        .get(0)
+        .get("resultChangedSince")
+        .asBoolean();
+  }
+
   @Test
   @Tag("R21")
   void saysThatTheResultChangedWhenAnImportChangedItAfterTheNote() throws Exception {
     data.october();
     postAsPreparer("/api/records/3/notes", body("ASKED_SUPPLIER", null))
         .andExpect(status().isCreated());
-    assertThat(
-            read(asPreparer("/api/records/3"))
-                .get("notes")
-                .get(0)
-                .get("resultChangedSince")
-                .asBoolean())
-        .isFalse();
+    assertThat(noteOfPv3SaysChanged()).isFalse();
 
+    importInRun4ChangedItFrom("UNCLEAR", "ONLY_AMOUNT_FITS", "null");
+
+    assertThat(noteOfPv3SaysChanged()).isTrue();
+  }
+
+  @Test
+  @Tag("R21")
+  void doesNotSayThatTheResultChangedWhenOnlyTheDifferenceChanged() throws Exception {
+    data.october();
+    postAsPreparer("/api/records/3/notes", body("ASKED_SUPPLIER", null))
+        .andExpect(status().isCreated());
+
+    // Amount differs before and after. Only the difference and the reason are not the same.
+    importInRun4ChangedItFrom("AMOUNT_DIFFERS", "CREDIT_NOTE_NOT_DEDUCTED", "\"BOTH\"");
+
+    assertThat(noteOfPv3SaysChanged()).isFalse();
+  }
+
+  @Test
+  @Tag("R21")
+  void doesNotSayThatTheResultChangedWhenOnlyThePossibleInvoicesChanged() throws Exception {
+    data.october();
+    postAsPreparer("/api/records/3/notes", body("ASKED_SUPPLIER", null))
+        .andExpect(status().isCreated());
+
+    // The result gets the new run number, and no record_change row is written.
     data.run(4);
     jdbc.update("UPDATE match_result SET changed_in_run = 4 WHERE purchase_id = 3");
 
-    assertThat(
-            read(asPreparer("/api/records/3"))
-                .get("notes")
-                .get(0)
-                .get("resultChangedSince")
-                .asBoolean())
-        .isTrue();
+    assertThat(noteOfPv3SaysChanged()).isFalse();
   }
 
   @Test
