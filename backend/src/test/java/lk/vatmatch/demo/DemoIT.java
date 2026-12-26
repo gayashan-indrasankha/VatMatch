@@ -385,6 +385,32 @@ class DemoIT extends DatabaseTestBase {
     assertThat(resetAs(preparer).status()).as("works again").isEqualTo(204);
   }
 
+  @Test
+  @Tag("R19")
+  void answers503BusyWhenALongReadKeepsTheTruncateWaiting() throws Exception {
+    resetAs(approver);
+    long firstId = jdbc.queryForObject("SELECT min(id) FROM purchase", Long.class);
+
+    // A read that stays open holds a lock that TRUNCATE has to wait for. PostgreSQL ends the wait
+    // after the lock-wait of the settings, and the answer is the same as for the company lock.
+    try (Connection reader = dataSource.getConnection()) {
+      reader.setAutoCommit(false);
+      reader.createStatement().execute("SELECT 1 FROM purchase LIMIT 1");
+      try {
+        Answer busy = resetAs(preparer);
+
+        assertThat(busy.status()).isEqualTo(503);
+        assertThat(busy.code()).isEqualTo("BUSY");
+        assertThat(busy.raw().headers().firstValue("Retry-After")).isPresent();
+      } finally {
+        reader.rollback();
+      }
+    }
+
+    assertThat(jdbc.queryForObject("SELECT min(id) FROM purchase", Long.class)).isEqualTo(firstId);
+    assertThat(resetAs(preparer).status()).as("works again").isEqualTo(204);
+  }
+
   // ---- the reset at start ----
 
   @Test
