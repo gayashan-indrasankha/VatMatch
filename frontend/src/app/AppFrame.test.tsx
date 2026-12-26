@@ -61,7 +61,7 @@ describe('AppFrame', () => {
   });
 
   describe('the list of months', () => {
-    it('[R10] is a labelled list of the months, newest first, and choosing one opens its Month screen with the keyboard', async () => {
+    it('[R10] is a labelled list of the months, newest first, and choosing one opens its Month screen', async () => {
       server.use(...signedInHandlers());
       const user = userEvent.setup();
       const router = renderApp('/history');
@@ -73,6 +73,29 @@ describe('AppFrame', () => {
       await user.selectOptions(list, '2026-09');
       await waitFor(() => expect(router.state.location.pathname).toBe('/months/2026-09'));
       expect(await screen.findByRole('heading', { level: 1, name: 'Month, September 2026' })).toBeVisible();
+    });
+
+    it('[R10] lets an address with a month decide, also when the month is not in the list, and puts it in order', async () => {
+      server.use(...signedInHandlers());
+      renderApp('/months/2026-12');
+      const list = await screen.findByRole('combobox', { name: 'Month' });
+      expect(list).toHaveDisplayValue('December 2026');
+      await waitFor(() => expect(within(list).getAllByRole('option').map((option) => option.textContent)).toEqual(['December 2026', 'October 2026', 'September 2026']));
+      expect(screen.getByRole('link', { name: 'Month' })).toHaveAttribute('href', '/months/2026-12');
+      expect(screen.getByRole('link', { name: 'Records' })).toHaveAttribute('href', '/months/2026-12/records');
+      expect(screen.getByRole('link', { name: 'Suppliers' })).toHaveAttribute('href', '/months/2026-12/suppliers');
+    });
+
+    it('[R10] puts two changes in a row of the list in one history entry, so Back is one step', async () => {
+      server.use(...signedInHandlers());
+      const user = userEvent.setup();
+      const router = renderApp('/history');
+      await user.click(within(await screen.findByRole('navigation', { name: 'Screens' })).getByRole('link', { name: 'Imports' }));
+      const list = screen.getByRole('combobox', { name: 'Month' });
+      await user.selectOptions(list, '2026-09');
+      await user.selectOptions(list, '2026-10');
+      await router.navigate(-1);
+      expect(router.state.location.pathname).toBe('/history');
     });
 
     it('[R10] keeps the chosen month on the screens that have no month, and uses it for Month, Records and Suppliers', async () => {

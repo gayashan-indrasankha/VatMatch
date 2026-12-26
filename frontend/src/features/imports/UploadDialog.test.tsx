@@ -248,7 +248,12 @@ describe('UploadDialog', () => {
 
     it('[R19] uploads the sample as October 2026, and the menu then shows October 2026', async () => {
       let sent = '';
-      later = sampleHandlers((month) => { sent = month; return HttpResponse.json(imp({ added: 12 }), { status: 201 }); });
+      // Like the real server: September has 2,000 records that this file does not have, so it asks for a confirmation. October does not.
+      later = sampleHandlers((month) => {
+        sent = month;
+        if (month === '2026-09') return problem(409, 'REMOVALS_NOT_CONFIRMED', 'Records would be removed', { removals: 2000, examples: [] });
+        return HttpResponse.json(imp({ added: 12 }), { status: 201 });
+      });
       const { user, dialog } = await openFromSeptember();
       await user.click(await within(dialog).findByRole('button', { name: 'Use purchases.csv' }));
       await within(dialog).findByText(/Chosen: purchases.csv/);
@@ -256,6 +261,7 @@ describe('UploadDialog', () => {
       expect(await screen.findByText('12 added')).toBeVisible();
       expect(sent).toBe('2026-10');
       expect(screen.queryByRole('alert')).toBeNull();
+      expect(screen.queryByText(/removes 2,000 records/)).toBeNull();
       await user.click(screen.getByRole('button', { name: 'Close' }));
       expect(screen.getByRole('combobox', { name: 'Month' })).toHaveDisplayValue('October 2026');
     });

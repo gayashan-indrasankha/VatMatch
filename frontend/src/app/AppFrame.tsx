@@ -43,7 +43,7 @@ function Frame({ name, role }: { name: string; role: string }) {
   const months = useMonths();
   const { month, choose } = useMonthChoice();
   const list = months.data ?? [];
-  const options = month && !list.some((item) => item.month === month) ? [...list, { month, records: 0 }] : list;
+  const options = month && !list.some((item) => item.month === month) ? [...list, { month, records: 0 }].sort((a, b) => b.month.localeCompare(a.month)) : list;
 
   async function signOut() {
     try {
@@ -83,7 +83,8 @@ function Frame({ name, role }: { name: string; role: string }) {
               value={month}
               onChange={(event) => {
                 choose(event.target.value);
-                void navigate(`/months/${event.target.value}`);
+                // Arrow keys on the closed list can fire a change for every month they pass. Replacing keeps those out of the history, so Back is one step.
+                void navigate(`/months/${event.target.value}`, { replace: true });
               }}
               className="rounded border border-slate-500 bg-white px-2 py-1"
             >
