@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test, type Locator, type Page } from '@playwright/test';
-import { changedPurchases, openRecords, resetDemo, upload, uploadOctoberSamples, visitor } from './helpers';
+import { expect, test, type Page } from '@playwright/test';
+import { changedPurchases, openRecords, resetDemo, tabTo, upload, uploadOctoberSamples, visitor } from './helpers';
 
 const RULES = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 
@@ -8,15 +8,6 @@ async function expectNoViolations(page: Page, where: string) {
   const result = await new AxeBuilder({ page }).withTags(RULES).analyze();
   const summary = result.violations.map((v) => `${v.id}: ${v.help} (${v.nodes.slice(0, 3).map((n) => n.target.join(' ')).join(' | ')})`);
   expect(summary, `Accessibility problems on ${where}`).toEqual([]);
-}
-
-/** Presses Tab until the wanted element has the focus. A page where it never gets there fails the test. */
-async function tabTo(page: Page, wanted: Locator, what: string, limit = 150) {
-  for (let i = 0; i < limit; i++) {
-    await page.keyboard.press('Tab');
-    if (await wanted.evaluate((element) => element === document.activeElement).catch(() => false)) return;
-  }
-  throw new Error(`Tab did not reach ${what} within ${limit} presses`);
 }
 
 test.beforeEach(async ({ browser, baseURL }) => {

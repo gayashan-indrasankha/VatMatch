@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { nav, openImports, resetDemo, visitor } from './helpers';
+import { nav, openImports, resetDemo, tabTo, upload, visitor } from './helpers';
 
 test.describe('The month list and the sample file [R10, R19]', () => {
   test.beforeEach(async ({ browser, baseURL }) => {
@@ -24,8 +24,8 @@ test.describe('The month list and the sample file [R10, R19]', () => {
     const answer = dialog.getByRole('status').filter({ hasText: /^Saved / });
     await expect(answer).toBeVisible();
     await expect(answer).toContainText('purchases.csv for October 2026');
-    await expect(answer.getByText('12 added')).toBeVisible();
-    await expect(answer.getByText('0 removed')).toBeVisible();
+    await expect(answer.getByText(/(^|\D)12 added/)).toBeVisible();
+    await expect(answer.getByText(/(^|\D)0 removed/)).toBeVisible();
     await expect(dialog.getByRole('heading', { name: /This file removes/ })).toHaveCount(0);
     await expect(dialog.getByLabel(/To confirm, type the number/)).toHaveCount(0);
     await expect(dialog.getByRole('alert')).toHaveCount(0);
@@ -34,22 +34,15 @@ test.describe('The month list and the sample file [R10, R19]', () => {
 
   test('[R10] the month list of the header is chosen with the keyboard alone and opens that Month screen', async ({ browser, baseURL }) => {
     const { page, context } = await visitor(browser, baseURL, 'Preparer');
-    await openImports(page);
-    await page.getByRole('button', { name: 'Upload purchase records' }).click();
-    const dialog = page.getByRole('dialog');
-    await dialog.getByRole('button', { name: 'Use purchases.csv' }).click();
-    await dialog.getByRole('button', { name: 'Upload', exact: true }).click();
-    await expect(dialog.getByRole('status').filter({ hasText: /^Saved / })).toBeVisible();
-    await dialog.getByRole('button', { name: 'Close' }).click();
-    await expect(dialog).toHaveCount(0);
+    await upload(page, 'purchases', { sample: 'purchases.csv' }, '2026-10');
 
     // After the upload the list shows October, the month of that upload, and September is below it.
     const months = page.getByLabel('Month', { exact: true });
     await expect(months).toHaveValue('2026-10');
     await expect(months.locator('option')).toHaveText(['October 2026', 'September 2026']);
 
-    // Tab to the list, then the arrow key moves to the next month. No mouse click on an option.
-    await months.focus();
+    // Tab reaches the list, then the arrow key moves to the next month. No mouse click on an option.
+    await tabTo(page, months, 'the month list');
     await page.keyboard.press('ArrowDown');
     await expect(page).toHaveURL(/\/months\/2026-09$/);
     await expect(page.getByRole('heading', { level: 1, name: 'Month, September 2026' })).toBeVisible();
@@ -59,7 +52,7 @@ test.describe('The month list and the sample file [R10, R19]', () => {
     await expect(page.getByRole('heading', { level: 1, name: 'Imports' })).toBeVisible();
     await expect(months).toHaveValue('2026-09');
 
-    await months.focus();
+    await tabTo(page, months, 'the month list');
     await page.keyboard.press('ArrowUp');
     await expect(page).toHaveURL(/\/months\/2026-10$/);
     await expect(page.getByRole('heading', { level: 1, name: 'Month, October 2026' })).toBeVisible();
