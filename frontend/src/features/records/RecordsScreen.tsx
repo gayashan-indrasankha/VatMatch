@@ -472,11 +472,9 @@ function RecordsLoaded({ month }: { month: string }) {
             setSelection(null);
             setNotice(null);
             setRefusal(problem);
-            // The refusal wrote a history event, and the chips and supplier counts came from the same old list.
-            void client.invalidateQueries({ queryKey: ['records', month] });
-            void client.invalidateQueries({ queryKey: ['overview', month] });
-            void client.invalidateQueries({ queryKey: ['suppliers', month] });
-            void client.invalidateQueries({ queryKey: ['history'] });
+            // Like a saved approval, a refusal marks all server data old: it wrote a history event, and the chips, the
+            // supplier counts, an open record and the uploads came from the same old list.
+            void client.invalidateQueries();
           }}
         />
       ) : null}

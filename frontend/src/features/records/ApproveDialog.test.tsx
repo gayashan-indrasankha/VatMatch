@@ -206,11 +206,16 @@ describe('Approving', () => {
     const suppliersBefore = supplierReads;
     // A History page that was opened before is in the cache. The refusal wrote a history event, so it must be marked old.
     queryClientOf().setQueryData(['history', 0, 25], { page: 0, size: 25, total: 0, items: [] });
+    queryClientOf().setQueryData(['imports', 0, 25], { page: 0, size: 25, total: 0, items: [] });
+    queryClientOf().setQueryData(['record', 1], {});
     await user.click(within(dialog).getByRole('button', { name: 'Approve 3 records' }));
     expect(await screen.findByRole('button', { name: 'Matched, 3 waiting' })).toBeVisible();
     expect(screen.queryByRole('button', { name: 'Matched, 4 waiting' })).toBeNull();
     await waitFor(() => expect(supplierReads).toBeGreaterThan(suppliersBefore));
     expect(queryClientOf().getQueryState(['history', 0, 25])?.isInvalidated).toBe(true);
+    // Like a saved approval, a refusal marks everything old: an open record and the list of uploads too.
+    expect(queryClientOf().getQueryState(['imports', 0, 25])?.isInvalidated).toBe(true);
+    expect(queryClientOf().getQueryState(['record', 1])?.isInvalidated).toBe(true);
   });
 
   it('[R19] a full demo shows the message of the server in the dialog and says that a reset empties it', async () => {

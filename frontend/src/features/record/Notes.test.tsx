@@ -167,6 +167,20 @@ describe('Notes on the Record screen', () => {
     expect(await screen.findByRole('status')).toHaveTextContent('The note was saved.');
   });
 
+  it('[R21] a busy server without a waiting time says to try again in a moment', async () => {
+    server.use(
+      http.get('/api/records/2', () => HttpResponse.json(detail([]))),
+      http.post('/api/records/2/notes', () => problemJson({ title: 'Busy', status: 503, code: 'BUSY' }, 503)),
+      ...signedInHandlers(),
+    );
+    const user = userEvent.setup();
+    renderApp('/months/2026-10/records/2');
+    const form = await screen.findByRole('form', { name: 'Write a note' });
+    await user.click(within(form).getByRole('radio', { name: 'No action' }));
+    await user.click(within(form).getByRole('button', { name: 'Save the note' }));
+    expect(await within(form).findByRole('alert')).toHaveTextContent('Another change is running. The note was not saved. Try again in a moment.');
+  });
+
   it('[R19] a full demo shows the message of the server and says that a reset empties it', async () => {
     server.use(
       http.get('/api/records/2', () => HttpResponse.json(detail([]))),

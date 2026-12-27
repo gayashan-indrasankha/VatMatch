@@ -214,6 +214,20 @@ describe('UploadDialog', () => {
     await waitFor(() => expect(posted).toBe(true));
   });
 
+  it('[R19] the supplier invoices dialog links the zip and not the CSV', async () => {
+    later = [
+      http.get('/api/demo/samples', () => HttpResponse.json([
+        { name: 'purchases.csv', description: 'Purchase records for October 2026', bytes: 5000 },
+        { name: 'supplier-documents.zip', description: 'Invoices and credit notes', bytes: 9000 },
+      ])),
+    ];
+    const { dialog } = await open('Upload supplier invoices', true);
+    const download = await within(dialog).findByRole('link', { name: 'Download supplier-documents.zip' });
+    expect(download).toHaveAttribute('href', '/api/demo/samples/supplier-documents.zip');
+    expect(download).toHaveAttribute('download', 'supplier-documents.zip');
+    expect(within(dialog).queryByRole('link', { name: /purchases.csv/ })).toBeNull();
+  });
+
   describe('the month of the sample', () => {
     const sampleHandlers = (onPost: (month: string) => Response) => [
       http.get('/api/demo/samples', () => HttpResponse.json([{ name: 'purchases.csv', description: 'Purchase records for October 2026', bytes: 5000 }])),
