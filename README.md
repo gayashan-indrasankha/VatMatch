@@ -2,7 +2,7 @@
 
 Before a company can claim back the VAT on a purchase, its own records and the invoices its suppliers reported have to agree. VatMatch compares the two, explains every mismatch, and lets an approver approve up to 5,000 safe records in one step.
 
-**Status: in development.** The application runs on a development PC, and the features of version 1 are built and tested. It has no public address yet. A review of the whole code and the first release are still to come.
+**Status: in development.** The features of version 1 are built and tested, and a copy for testing runs in Azure. It has no public address yet. A review of the whole code was done on 26 December 2026, and its fixes are being finished. The first release is still to come.
 
 ## What it does
 
@@ -26,9 +26,23 @@ Four ways of matching were compared on 320,000 made-up purchase records with kno
 
 These are the results of commit `661af7a`. They compare the methods and do not predict any real company, because the data is made up. In some records the number no longer shows which invoice is meant. VatMatch leaves those to a person, and the table does not count them as missed. If they are counted, VatMatch finds 95.49%. [All results](docs/benchmarks/matching.md) and [how they were measured](docs/quality.md#matching-evaluation-q1-q2-q6) are in the documents.
 
+## How fast it is
+
+Measured by hand on a development PC at commit `1e7c3ce`, with the median of five runs ([all numbers](docs/benchmarks/speed.md)):
+
+| What | Median |
+|---|---|
+| Match 5,000 purchase records against 4,861 invoices | 47 ms |
+| Import a zip of 5,000 supplier files and match them | 2,359 ms |
+| Approve 5,000 matched records in one request | 177 ms |
+
+**Not measured again yet:** the fixes of the code review changed the matching code after `1e7c3ce`, so these numbers are measured again before the first release.
+
 ## Start it on your own computer
 
 You need Java 21, Node 24 and Docker.
+
+**Not tried on a clean copy yet.** These steps are tried on a fresh clone before the first release, and this note is removed then.
 
 1. Start the database, in the main folder:
 
@@ -54,6 +68,8 @@ You need Java 21, Node 24 and Docker.
 ## How it was made
 
 VatMatch is a portfolio project by Gayashan Indrasankha. AI coding agents wrote most of the code. Gayashan decided what it does, how it is built and when it is good enough.
+
+Each task had its own branch and pull request. A script checked that its tests ran and that it changed only its own files, and a separate reviewer agent read every pull request before it was merged. At the end, three reviewers read the whole code base. They found 1 High, 6 Medium and 21 Low findings, which are listed with their fixes in [the findings](docs/status/findings.md).
 
 It is one application with a Java 21 and Spring Boot server, a PostgreSQL database, and screens in React and TypeScript. GitHub Actions checks every pull request before it is merged. Depending on what changed, it runs the server, screen and browser tests, and it looks for secrets and for libraries with known security holes.
 
