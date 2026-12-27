@@ -11,7 +11,7 @@ on:
         description: Also put this image on staging
         type: boolean
         default: false
-  # Only changes that reach the image start it, so a change of a document does not use minutes.
+  # Only changes that reach the image or the way it is released start it, so a change of a document does not use minutes.
   push:
     branches: [main]
     paths:
@@ -19,6 +19,13 @@ on:
       - frontend/**
       - Dockerfile
       - .dockerignore
+      - deploy/check-image.mjs
+      - deploy/config.mjs
+      - deploy/environments.json
+      - deploy/guard.mjs
+      - deploy/lib.sh
+      - deploy/release.sh
+      - deploy/smoke.mjs
       - .github/workflows/publish.yml
 
 concurrency:
