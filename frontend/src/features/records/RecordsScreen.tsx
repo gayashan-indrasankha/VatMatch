@@ -384,7 +384,7 @@ function RecordsLoaded({ month }: { month: string }) {
           {filtered ? (
             <p>No record fits these filters. Clear the filters to see all records of this month.</p>
           ) : (
-            <p>There are no records in this month yet. Upload purchase records on the <Link to="/imports" className={link}>Imports</Link> screen to start.</p>
+            <p>{approver ? <>There are no records in this month yet. A preparer uploads them on the <Link to="/imports" className={link}>Imports</Link> screen.</> : <>There are no records in this month yet. Upload purchase records on the <Link to="/imports" className={link}>Imports</Link> screen to start.</>}</p>
           )}
         </div>
       ) : null}

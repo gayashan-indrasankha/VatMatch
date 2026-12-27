@@ -175,6 +175,14 @@ describe('AppFrame', () => {
     expect(screen.getByText('Month: none yet')).toBeVisible();
   });
 
+  it('does not tell an approver to upload when there are no records yet', async () => {
+    server.use(...signedInHandlers());
+    server.use(http.get('/api/months', () => HttpResponse.json([])), http.get('/api/me', () => HttpResponse.json({ username: 'kamala', displayName: 'Kamala', role: 'APPROVER' })));
+    renderApp('/');
+    expect(await screen.findByText(/There are no records yet. A preparer uploads the purchase records./)).toBeVisible();
+    expect(screen.queryByText(/Upload purchase records/)).toBeNull();
+  });
+
   it('[R20] shows the honesty line and a title while the session loads', async () => {
     server.use(...signedInHandlers());
     renderApp('/history');
