@@ -115,6 +115,17 @@ Production is not created. `.github/workflows/release.yml` is written for it and
 
 `node deploy/smoke.mjs staging` signs in with both demo accounts, checks that each is refused what the other role may do, looks at the security headers, and shows the commit. It writes two refusals into the history of the demo, as every refusal is. Its own tests (`node --test deploy/smoke.test.mjs`) run against a fake of the application, and each check has been shown a bad example.
 
+## The upload of the High finding, with the limits of staging
+
+Finding 1.1 of the review (docs/status/findings.md) was a purchase file in which every row has the same record number. It was repeated on 27 December 2026 on the PC, in a container started as `deploy/check-image.mjs` starts it: 0.5 CPU, 1 GB of memory and no swap, demo mode, its own PostgreSQL. The file had 10,000 rows with the record number PV-1 and was 560,088 bytes. The preparer uploaded it twice through the API.
+
+| Commit | First upload | Second upload | Afterwards |
+|---|---|---|---|
+| 65c5482, main before VM-32 | No answer after 36.2 s. The memory rose from 250 MiB to 831 MiB, then the JVM stopped with exit code 3 (`-XX:+ExitOnOutOfMemoryError`) | Connection refused | The server was down |
+| 3628816, the branch of VM-32 | 201 in 0.7 s, 10,000 rows refused | 201 in 0.4 s, 10,000 rows refused | Still running, 252 MiB, no restart, `/api/info` answered 200 and a new sign-in worked |
+
+So VM-32 is what keeps the server up. **Not proven yet:** the same upload on staging itself, which happens only after VM-32 is merged.
+
 ## When something goes wrong
 
 | What you see | What to do |
