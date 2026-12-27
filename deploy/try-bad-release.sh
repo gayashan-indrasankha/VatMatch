@@ -37,6 +37,14 @@ before_image="$(az containerapp show --subscription "$subscription" -g "$group" 
 before_commit="$(curl -fsS --max-time 120 "$url/api/info" | node -e "process.stdin.on('data',d=>console.log(JSON.parse(d).commit))")"
 echo "Before: revision $before_revision, commit ${before_commit:0:7} (information only)"
 
+# From here on the application may hold the broken address, so the way back is printed whatever happens: a failed az or curl
+# command (set -e), a sign-in that ends, or Ctrl+C. It is the last thing that this script says.
+say_way_back() {
+  echo "To put the true settings back, run:"
+  echo "  bash deploy/release.sh $environment $before_image $before_commit"
+}
+trap say_way_back EXIT
+
 echo "Starting a revision that cannot reach its database. An error from the update is expected."
 az containerapp update --subscription "$subscription" -g "$group" -n "$app" \
   --set-env-vars "SPRING_DATASOURCE_URL=jdbc:postgresql://does-not-exist.invalid:5432/none" --only-show-errors -o none || echo "The update reported a failure, as it may."
@@ -63,6 +71,4 @@ if [[ "$verdict" != "[]" ]]; then echo "FAIL $verdict"; failed=1; else echo "ok 
 if node deploy/smoke.mjs "$environment" --wait 180; then echo "ok (c) smoke passed: the old revision serves, and it reaches the database"; else echo "FAIL (c) smoke did not pass"; failed=1; fi
 
 echo "Now answering: $(curl -fsS --max-time 120 "$url/api/info" | node -e "process.stdin.on('data',d=>console.log(JSON.parse(d).commit.slice(0,7)))") (information only, the same image runs in both)"
-echo "To put the true settings back, run:"
-echo "  bash deploy/release.sh $environment $before_image $before_commit"
 exit "$failed"
