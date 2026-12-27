@@ -102,8 +102,9 @@ export async function smoke({ base, commit, wait = 120, say = console.log }) {
     return problems;
   }
   const refused = {
-    PREPARER: ['POST', '/api/approvals', { viewedRun: 1, recordIds: [1] }, { 'idempotency-key': '00000000-0000-4000-8000-000000000001' }],
-    APPROVER: ['POST', '/api/records/1/notes', { text: 'smoke' }, {}],
+    // A run and a record that cannot exist: if the role check were ever broken, the answer is a refusal of the content and nothing is approved.
+    PREPARER: ['POST', '/api/approvals', { viewedRun: 2147483647, recordIds: [2147483647] }, { 'idempotency-key': '00000000-0000-4000-8000-000000000001' }],
+    APPROVER: ['POST', '/api/records/2147483647/notes', { text: 'smoke' }, {}],
   };
   for (const role of ['PREPARER', 'APPROVER']) {
     const account = info.demoAccounts.find((a) => a.role === role);
