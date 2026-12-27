@@ -2,6 +2,7 @@ import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { HttpResponse, http } from 'msw';
 import { describe, expect, it } from 'vitest';
+import { problemJson } from '../test/approving';
 import { HONESTY_LINE } from '../ui/HonestyLine';
 import { months, notSignedIn, server, signedInHandlers, unexpected } from '../test/server';
 import { queryClientOf, renderApp } from '../test/render';
@@ -212,6 +213,14 @@ describe('AppFrame', () => {
     await waitFor(() => expect(loggedOut).toBe(true));
     server.use(http.get('/api/me', notSignedIn));
     expect(await screen.findByRole('heading', { level: 1, name: 'Sign in' })).toBeVisible();
+  });
+
+  it('says that sign out failed, and that the person is still signed in', async () => {
+    server.use(...signedInHandlers(), http.post('/api/logout', () => problemJson({ title: 'No', status: 403, code: 'CSRF_TOKEN_MISSING' }, 403)));
+    renderApp('/history');
+    await userEvent.click(await screen.findByRole('button', { name: 'Sign out' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Sign out did not work. You are still signed in. Reload the page and try again.');
+    expect(screen.getByRole('heading', { level: 1, name: 'History' })).toBeVisible();
   });
 
 });
