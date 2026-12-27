@@ -69,4 +69,43 @@ class InvoiceListTest {
     assertThat(list.agreeing(d("1000.25"), d("180.25"))).isSameAs(list);
     assertThat(list.agreeing(d("1000.25"), d("185.00"))).isEmpty();
   }
+
+  /** Two invoices with these amounts. A record that agrees with one only must get that one. */
+  private static List<Known> answer(
+      String net1, String vat1, String net2, String vat2, String recordNet, String recordVat) {
+    InvoiceIndex index =
+        new InvoiceIndex(
+            List.of(invoice(1, A, "INV-1", net1, vat1), invoice(2, A, "INV-2", net2, vat2)));
+    InvoiceList list = index.newList();
+    list.addAll(index.all());
+    return list.agreeing(d(recordNet), d(recordVat));
+  }
+
+  @Test
+  void doesNotAnswerWithTheWholeListWhenTheSmallestNetIsMoreThanARupeeAway() {
+    assertThat(answer("1000.00", "180.00", "1001.50", "180.00", "1002.00", "180.00"))
+        .extracting(k -> k.line().id())
+        .containsExactly(2L);
+  }
+
+  @Test
+  void doesNotAnswerWithTheWholeListWhenTheLargestNetIsMoreThanARupeeAway() {
+    assertThat(answer("1000.00", "180.00", "1001.50", "180.00", "999.50", "180.00"))
+        .extracting(k -> k.line().id())
+        .containsExactly(1L);
+  }
+
+  @Test
+  void doesNotAnswerWithTheWholeListWhenTheSmallestVatIsMoreThanARupeeAway() {
+    assertThat(answer("1000.00", "180.00", "1000.00", "181.50", "1000.00", "182.00"))
+        .extracting(k -> k.line().id())
+        .containsExactly(2L);
+  }
+
+  @Test
+  void doesNotAnswerWithTheWholeListWhenTheLargestVatIsMoreThanARupeeAway() {
+    assertThat(answer("1000.00", "180.00", "1000.00", "181.90", "1000.00", "180.10"))
+        .extracting(k -> k.line().id())
+        .containsExactly(1L);
+  }
 }
