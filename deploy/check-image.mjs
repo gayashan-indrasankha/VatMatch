@@ -4,6 +4,7 @@
 // as long as this script, and its password is made up.
 import { execFileSync, spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 
 const POSTGRES = 'postgres:18@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579';
 const START_LIMIT_SECONDS = 60;
@@ -83,6 +84,13 @@ async function main() {
   const info = await (await fetch(`${base}/api/info`)).json();
   if (info.commit !== commit) problems.push(`/api/info says commit "${info.commit}", not ${commit}`);
   else say(`/api/info shows commit ${info.commit.slice(0, 7)}`);
+
+  // The version of the image is the one that backend/pom.xml names (the project version is the first <version> after the parent).
+  const pom = readFileSync('backend/pom.xml', 'utf8');
+  const expected = pom.slice(pom.indexOf('</parent>')).match(/<version>([^<]+)<\/version>/)?.[1];
+  if (!expected) problems.push('The version could not be read from backend/pom.xml');
+  else if (info.version !== expected) problems.push(`/api/info says version "${info.version}", but backend/pom.xml names "${expected}"`);
+  else say(`/api/info shows version ${info.version}`);
 
   const page = await fetch(`${base}/`);
   const html = await page.text();
