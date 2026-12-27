@@ -4,8 +4,8 @@ import { HttpResponse, http } from 'msw';
 import { describe, expect, it } from 'vitest';
 import type { ApprovalRequest } from '../../api/types';
 import { approval, matched, problemJson, refusal, serveApprover } from '../../test/approving';
-import { renderApp } from '../../test/render';
-import { server } from '../../test/server';
+import { queryClientOf, renderApp } from '../../test/render';
+import { emptyOverview, server } from '../../test/server';
 
 type Sent = { key: string | null; body: ApprovalRequest };
 
@@ -187,6 +187,30 @@ describe('Approving', () => {
     // A refused record that is on the page is shown in the panel and not twice.
     expect(screen.queryByRole('checkbox', { name: 'Select PV-1002' })).toBeNull();
     expect(await screen.findByText('List from run 18')).toBeVisible();
+  });
+
+  it('[R14] after a refusal the counts on the chips, the suppliers and the history are loaded again', async () => {
+    let refused = false;
+    let supplierReads = 0;
+    serveApprover(rows());
+    server.use(
+      http.get('/api/months/2026-10/overview', () => HttpResponse.json({
+        ...emptyOverview('2026-10'),
+        results: [{ result: 'MATCHED', records: refused ? 3 : 4, vat: '0.00' }],
+      })),
+      http.get('/api/months/2026-10/suppliers', () => { supplierReads++; return HttpResponse.json([]); }),
+    );
+    approvals(() => { refused = true; return problemJson(refusal(), 409); });
+    const { user, dialog } = await openDialog();
+    expect(await screen.findByRole('button', { name: 'Matched, 4 waiting' })).toBeVisible();
+    const suppliersBefore = supplierReads;
+    // A History page that was opened before is in the cache. The refusal wrote a history event, so it must be marked old.
+    queryClientOf().setQueryData(['history', 0, 25], { page: 0, size: 25, total: 0, items: [] });
+    await user.click(within(dialog).getByRole('button', { name: 'Approve 3 records' }));
+    expect(await screen.findByRole('button', { name: 'Matched, 3 waiting' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Matched, 4 waiting' })).toBeNull();
+    await waitFor(() => expect(supplierReads).toBeGreaterThan(suppliersBefore));
+    expect(queryClientOf().getQueryState(['history', 0, 25])?.isInvalidated).toBe(true);
   });
 
   it('[R14] the message about the role is not shown for a missing security token', async () => {
