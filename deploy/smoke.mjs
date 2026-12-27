@@ -3,7 +3,7 @@
 //   --commit  /api/info must show exactly this commit. Without it, any full commit hash is accepted.
 //   --wait    How long to keep asking while the copy wakes up or the new version is starting (default 120).
 // It signs in with the demo accounts that /api/info publishes on purpose (R19). It changes nothing,
-// except that the two refused requests are written to the history, as every refusal is (security.md).
+// except that the refused approval is written to the history, as every refused approval is (security.md). The refused note is not.
 import { fileURLToPath } from 'node:url';
 import { load } from './config.mjs';
 
