@@ -16,6 +16,10 @@ on:
         description: The 40-digit commit of that image, as staging shows it in /api/info
         type: string
         required: true
+      going_back:
+        description: Start an older image on purpose. Only then does production not have to run what staging runs now
+        type: boolean
+        default: false
 
 concurrency:
   group: release
@@ -52,9 +56,14 @@ jobs:
           subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
           allow-no-subscriptions: true
       # The inputs are text that somebody typed. They go through the environment, and release.sh checks their shape first.
+      # GITHUB_REPOSITORY, which the runner sets, tells deploy/guard.mjs whose image is allowed.
       - name: Start this image on production and wait for it
         env:
           IMAGE: ${{ inputs.image }}
           COMMIT: ${{ inputs.commit }}
+          GOING_BACK: ${{ inputs.going_back }}
           AZURE_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
-        run: bash deploy/release.sh production "$IMAGE" "$COMMIT"
+        run: |
+          extra=()
+          if [[ "$GOING_BACK" == "true" ]]; then extra=(--going-back); fi
+          bash deploy/release.sh production "$IMAGE" "$COMMIT" "${extra[@]}"
