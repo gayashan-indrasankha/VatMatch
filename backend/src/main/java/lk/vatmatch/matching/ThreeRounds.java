@@ -85,13 +85,15 @@ final class ThreeRounds {
     return ofKind.computeIfAbsent(
         key,
         k -> {
+          InvoiceList fits = index.numberFits(supplierTin, entry.number());
           InvoiceList list = index.newList();
-          for (Known known : index.numberFits(supplierTin, entry.number())) {
+          for (Known known : fits) {
             if (entry.number().kindAgainst(known.number()) == kind) {
               list.add(known);
             }
           }
-          return list;
+          // Often every invoice of the list is of this kind. Then no second copy is kept.
+          return list.size() == fits.size() ? fits : list;
         });
   }
 
