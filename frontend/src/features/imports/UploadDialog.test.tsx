@@ -179,6 +179,7 @@ describe('UploadDialog', () => {
   it.each([
     ['[R2] says that nothing was saved when the file is too large', () => problem(413, 'TOO_LARGE', 'Too large'), /larger than 20 MB. Nothing was saved/],
     ['[R2] says how long to wait when another upload, approval or reset is running', () => problem(503, 'BUSY', 'Busy', {}, { 'Retry-After': '10' }), /The server is busy with another upload, approval or reset.*Nothing was saved. Try again in 10 seconds/],
+    ['[R19] shows the message of the server when the demo is full, and says that a reset empties it', () => problem(507, 'DEMO_FULL', 'The demo is full', { detail: 'The demo keeps at most 200 uploads.' }), /The demo keeps at most 200 uploads. Nothing was saved. A reset of the demo empties it./],
     ['[R1] shows the reason when the whole file is refused', () => problem(400, 'FILE_REFUSED', 'Refused', { detail: 'The header is missing the column vat.' }), /The header is missing the column vat. Nothing was saved/],
   ])('%s', async (_name, answer, words) => {
     server.use(http.post('/api/months/:month/purchases', answer));
@@ -201,6 +202,10 @@ describe('UploadDialog', () => {
     const { user, dialog } = await open('Upload purchase records', true);
     expect(await within(dialog).findByRole('button', { name: 'Use purchases.csv' })).toBeVisible();
     expect(within(dialog).queryByRole('button', { name: 'Use supplier-documents.zip' })).toBeNull();
+    const download = within(dialog).getByRole('link', { name: 'Download purchases.csv' });
+    expect(download).toHaveAttribute('href', '/api/demo/samples/purchases.csv');
+    expect(download).toHaveAttribute('download', 'purchases.csv');
+    expect(within(dialog).queryByRole('link', { name: /supplier-documents.zip/ })).toBeNull();
     await user.click(within(dialog).getByRole('button', { name: 'Use purchases.csv' }));
     expect(await within(dialog).findByText(/Chosen: purchases.csv/)).toBeVisible();
     await user.clear(within(dialog).getByLabelText(/Month of these records/));

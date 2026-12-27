@@ -36,6 +36,7 @@ function failure(error: unknown): { text: string; signIn?: boolean } {
       return { text: `The server is busy with another upload, approval or reset, so this upload did not start. Nothing was saved.${wait}` };
     }
     if (error.status === 400) return { text: `${error.problem?.detail ?? 'The file was refused.'} Nothing was saved.` };
+    if (error.status === 507) return { text: `${error.problem?.detail ?? 'The demo is full.'} Nothing was saved. A reset of the demo empties it.` };
     if (error.status === 403) return { text: error.problem?.detail ?? 'Only a preparer can upload files.' };
     return { text: 'The server could not finish the upload. Look at the Imports screen before you try again, to see if it was saved.' };
   }
@@ -63,6 +64,7 @@ function Samples({ kind, onPick }: { kind: UploadKind; onPick: (file: File, name
             >
               Use {sample.name}
             </button>
+            <a className={link} href={`/api/demo/samples/${encodeURIComponent(sample.name)}`} download={sample.name}>Download {sample.name}</a>
             <span>{sample.description}</span>
           </li>
         ))}

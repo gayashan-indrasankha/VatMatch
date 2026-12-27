@@ -213,6 +213,17 @@ describe('Approving', () => {
     expect(queryClientOf().getQueryState(['history', 0, 25])?.isInvalidated).toBe(true);
   });
 
+  it('[R19] a full demo shows the message of the server in the dialog and says that a reset empties it', async () => {
+    serveApprover(rows());
+    approvals(() => problemJson({ title: 'The demo is full', status: 507, code: 'DEMO_FULL', detail: 'The demo keeps at most 20,000 history events.' }, 507));
+    const { user, dialog } = await openDialog();
+    await user.click(within(dialog).getByRole('button', { name: 'Approve 3 records' }));
+    const alert = await within(dialog).findByRole('alert');
+    expect(alert).toHaveTextContent('The demo keeps at most 20,000 history events.');
+    expect(alert).toHaveTextContent('Nothing was approved.');
+    expect(alert).toHaveTextContent('A reset of the demo empties it.');
+  });
+
   it('[R14] the message about the role is not shown for a missing security token', async () => {
     serveApprover(rows());
     approvals(() => problemJson({ title: 'No', status: 403, code: 'CSRF_TOKEN_MISSING' }, 403));
