@@ -21,10 +21,10 @@ import org.springframework.web.server.ResponseStatusException;
 
 /**
  * POST /api/records/{id}/notes (operationId addNote, R21). A note records what a person decided and
- * never touches match_result or purchase. It takes no company lock, because design.md gives that
- * lock to imports, approvals and resets only. One INSERT ... SELECT reads the run, the record and
- * its result in a single statement, so they come from one moment, and the note is saved only for a
- * record that is not Matched.
+ * never touches match_result or purchase. It takes the company lock only in demo mode, so that the
+ * limits can be counted ({@link NoteRoom}). One INSERT ... SELECT reads the run, the record and its
+ * result in a single statement, so they come from one moment, with or without that lock, and the
+ * note is saved only for a record that is not Matched.
  */
 @RestController
 class NoteController {
@@ -55,7 +55,7 @@ class NoteController {
       produces = MediaType.APPLICATION_JSON_VALUE)
   @ResponseStatus(HttpStatus.CREATED)
   RecordDetailController.Note add(@PathVariable long id, @RequestBody NewNote request) {
-    // The company lock comes first, as for an import, and then the limits of the demo.
+    // Before anything is judged: in demo mode the company lock and then the limits.
     capacity.lockAndRequireRoom(id);
     Decision decision = request.decision();
     if (decision == null) {
@@ -67,8 +67,8 @@ class NoteController {
     }
     String user = signedIn.require().username();
 
-    // on_run is the run that the writer could see. If an import changes the result later, the
-    // result's changed_in_run is higher, and the note says that the result changed since.
+    // on_run is the run that the writer could see. The note says that the result changed since
+    // when record_change shows another result, or a removal, in a run after that one.
     List<Saved> written =
         jdbc.query(
             "INSERT INTO review_note (record_ref, decision, note, on_run, written_by)"
