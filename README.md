@@ -67,7 +67,7 @@ You need Java 21, Node 24 and Docker.
 
 VatMatch is a portfolio project by Gayashan Indrasankha. AI coding agents wrote most of the code. Gayashan decided what it does, how it is built and when it is good enough.
 
-Each task had its own branch and pull request. A script checked that its tests ran and that it changed only its own files, and a separate reviewer agent read every pull request before it was merged. At the end, three reviewers read the whole code base. They found 1 High, 6 Medium and 21 Low findings, which are listed with their fixes in [the findings](docs/status/findings.md).
+Each task had its own branch and pull request. A script checked that its tests ran and that it changed only its own files, and a separate reviewer agent read the pull requests before they were merged. One, which changed only documents, was merged without that review. At the end, three reviewers read the whole code base. They found 1 High, 6 Medium and 21 Low findings, which are listed with their fixes in [the findings](docs/status/findings.md).
 
 It is one application with a Java 21 and Spring Boot server, a PostgreSQL database, and screens in React and TypeScript. GitHub Actions checks every pull request before it is merged. Depending on what changed, it runs the server, screen and browser tests, and it looks for secrets and for libraries with known security holes.
 
