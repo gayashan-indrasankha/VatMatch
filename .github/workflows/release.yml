@@ -55,7 +55,8 @@ jobs:
           tenant-id: ${{ vars.AZURE_TENANT_ID }}
           subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
           allow-no-subscriptions: true
-      # The inputs are text that somebody typed. They go through the environment, and release.sh checks their shape first.
+      # The inputs are text that somebody typed. They go through the environment, and their shape is checked before use:
+      # the commit here, the image in release.sh.
       # GITHUB_REPOSITORY, which the runner sets, tells deploy/guard.mjs whose image is allowed.
       - name: Start this image on production and wait for it
         env:
@@ -64,6 +65,7 @@ jobs:
           GOING_BACK: ${{ inputs.going_back }}
           AZURE_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
         run: |
+          [[ "$COMMIT" =~ ^[0-9a-f]{40}$ ]] || { echo "FAIL The commit must be 40 hex digits"; exit 1; }
           extra=()
           if [[ "$GOING_BACK" == "true" ]]; then extra=(--going-back); fi
           bash deploy/release.sh production "$IMAGE" "$COMMIT" "${extra[@]}"

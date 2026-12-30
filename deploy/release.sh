@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Starts one image on one environment and waits until that version answers. Going back is the same command with an older image.
 # Use:  bash deploy/release.sh <staging|production> <ghcr.io/owner/name@sha256:...> [commit] [--going-back]
+# --going-back is the fourth word. Without a commit, give "" as the third one.
 # Production only starts an image of this repository that staging runs now (deploy/guard.mjs). --going-back starts an older image
 # on purpose: the owner and the label are still checked, only the question about staging is skipped.
 # Without a commit, the image is pulled once and the commit is read from its label (the image is public, so no sign-in).
@@ -13,12 +14,10 @@ cd "$(dirname "$0")/.."
 environment="${1:?Use: release.sh <staging|production> <image@sha256:digest> [commit]}"
 image="${2:?Give the image with its digest, such as ghcr.io/owner/name@sha256:...}"
 commit="${3:-}"
-going_back=()
-for word in "${commit:-}" "${4:-}"; do
-  [[ "$word" == --going-back ]] && going_back=(--going-back)
-done
-[[ "$commit" != --going-back ]] || commit=""
+# Only the fourth word is the switch, so --going-back typed in the place of the commit is refused as a commit.
 [[ -z "${4:-}" || "${4:-}" == --going-back ]] || { echo "FAIL The fourth word can only be --going-back"; exit 1; }
+going_back=()
+[[ -z "${4:-}" ]] || going_back=(--going-back)
 
 [[ "$image" =~ ^ghcr\.io/[a-z0-9._/-]+@sha256:[0-9a-f]{64}$ ]] || { echo "FAIL The image must be written as ghcr.io/<owner>/<name>@sha256:<64 hex digits>"; exit 1; }
 [[ -z "$commit" || "$commit" =~ ^[0-9a-f]{40}$ ]] || { echo "FAIL The commit must be 40 hex digits"; exit 1; }

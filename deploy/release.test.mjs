@@ -70,3 +70,37 @@ test('production: an image that the guard accepts reaches the update, so the ref
   const r = release(`production ${IMAGE} ${LABEL} --going-back`);
   assert.ok(updated(r), r.stdout + r.stderr);
 });
+
+test('--going-back typed in the place of the commit does not act as the switch', () => {
+  const r = release(`production ${IMAGE} --going-back`);
+  assert.equal(r.status, 1, r.stdout + r.stderr);
+  assert.match(r.stdout, /commit must be 40 hex digits/);
+  assert.ok(!updated(r), r.log);
+});
+
+// The run block of the Release workflow, started with a release.sh that only prints its words, one in each pair of brackets.
+function workflowStep(env) {
+  const workflow = readFileSync(new URL('../.github/workflows/release.yml', import.meta.url), 'utf8').replace(/\r/g, '');
+  const block = workflow.match(/\n {8}run: \|\n((?: {10}.*\n?)+)/)[1].replace(/^ {10}/gm, '');
+  const dir = mkdtempSync(join(tmpdir(), 'fake-step-'));
+  try {
+    mkdirSync(join(dir, 'deploy'));
+    writeFileSync(join(dir, 'deploy', 'release.sh'), 'printf "[%s]" "$@"\n');
+    return spawnSync('bash', ['-eo', 'pipefail', '-c', block], { cwd: dir, encoding: 'utf8', env: { ...process.env, IMAGE, ...env } });
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+test('the Release workflow refuses a commit that is not 40 hex digits before it starts release.sh', () => {
+  for (const commit of ['--going-back', '', LABEL.slice(1), `${LABEL} x`]) {
+    const r = workflowStep({ COMMIT: commit, GOING_BACK: 'false' });
+    assert.equal(r.status, 1, `"${commit}": ${r.stdout}${r.stderr}`);
+    assert.doesNotMatch(r.stdout, /\[production\]/);
+  }
+});
+
+test('the Release workflow hands "going back" to release.sh as the fourth word', () => {
+  assert.equal(workflowStep({ COMMIT: LABEL, GOING_BACK: 'true' }).stdout, `[production][${IMAGE}][${LABEL}][--going-back]`);
+  assert.equal(workflowStep({ COMMIT: LABEL, GOING_BACK: 'false' }).stdout, `[production][${IMAGE}][${LABEL}]`);
+});
