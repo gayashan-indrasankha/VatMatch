@@ -34,6 +34,8 @@ final class InvoiceIndex {
 
   // In a key of the one-slip lookup, the value is the position left out and then the number.
   private static final int POSITION_SHIFT = 24;
+  // PurchaseFileReader and DocumentContract allow at most 40 characters, which is at most 79 with
+  // separators, so 127 is enough. Raising that limit far enough would need this one raised too.
   private static final int LAST_POSITION = 127;
 
   private static final Comparator<InvoiceLine> BY_NUMBER_THEN_TIN =
