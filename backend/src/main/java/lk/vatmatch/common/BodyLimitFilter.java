@@ -11,6 +11,7 @@ import java.io.IOException;
 import java.util.regex.Pattern;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
@@ -27,6 +28,8 @@ class BodyLimitFilter extends OncePerRequestFilter {
 
   static final long LIMIT = 262_144;
   static final String SENTENCE = "The request is larger than 256 KB, so it was not read.";
+  private static final String NO_LENGTH =
+      "The request does not say its length, so it was not read.";
 
   private static final Pattern UPLOAD_OF_A_MONTH = Pattern.compile("/api/months/[^/]+/purchases");
 
@@ -41,20 +44,23 @@ class BodyLimitFilter extends OncePerRequestFilter {
       HttpServletRequest request, HttpServletResponse response, FilterChain chain)
       throws ServletException, IOException {
     String type = request.getContentType();
+    boolean multipart = type != null && type.regionMatches(true, 0, "multipart/", 0, 10);
     boolean form =
-        type != null
-            && (type.regionMatches(true, 0, "multipart/", 0, 10)
-                || type.regionMatches(true, 0, "application/x-www-form-urlencoded", 0, 33));
-    if (form && isUpload(request)) {
+        multipart
+            || type != null
+                && type.regionMatches(true, 0, "application/x-www-form-urlencoded", 0, 33);
+    // Only multipart is an upload. A form body at the same address is held to the limit.
+    if (multipart && isUpload(request)) {
       chain.doFilter(request, response);
       return;
     }
     // Tomcat reads a form or multipart body itself, through getParameter, and not through the
     // stream below. Their size can be held to the limit only by the length that is stated, so a
     // body of this kind without one is refused. No address except the two uploads takes such a
-    // body.
-    if (form && request.getContentLengthLong() < 0) {
-      problems.write(response, HttpStatus.CONTENT_TOO_LARGE, "TOO_LARGE", SENTENCE);
+    // body. In HTTP/1.1, which is all this server speaks, a body without a stated length has a
+    // Transfer-Encoding header, and a request with neither has no body.
+    if (form && request.getHeader(HttpHeaders.TRANSFER_ENCODING) != null) {
+      problems.write(response, HttpStatus.CONTENT_TOO_LARGE, "TOO_LARGE", NO_LENGTH);
       return;
     }
     if (request.getContentLengthLong() > LIMIT) {

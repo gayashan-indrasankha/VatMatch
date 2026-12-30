@@ -132,15 +132,51 @@ class BodyLimitIT extends ImportTestBase {
     assertThat(answer.body()).contains("\"code\":\"TOO_LARGE\"");
   }
 
+  /** No session and no X-XSRF-TOKEN header, so the CSRF check looks for the token in the form. */
   @Test
-  void refusesAMultipartBodyOfFiveMegabytesAtAnAddressThatIsNotAnUpload() throws Exception {
+  void holdsAFormBodyToTheLimitAtTheUploadAddressesBecauseAFormIsNotAnUpload() throws Exception {
+    byte[] form = ("note=" + "x".repeat(1_000_000)).getBytes(StandardCharsets.UTF_8);
+
+    for (String path : List.of("/api/supplier-documents", "/api/months/2026-10/purchases")) {
+      var answer =
+          client.send(
+              HttpRequest.newBuilder(URI.create("http://localhost:" + port + path))
+                  .header("Content-Type", "application/x-www-form-urlencoded")
+                  .POST(
+                      HttpRequest.BodyPublishers.ofInputStream(
+                          () -> new ByteArrayInputStream(form)))
+                  .build(),
+              HttpResponse.BodyHandlers.ofString());
+
+      assertThat(answer.statusCode()).as(path).isEqualTo(413);
+      assertThat(answer.body()).contains("\"code\":\"TOO_LARGE\"");
+    }
+  }
+
+  @Test
+  void doesNotRefuseARequestThatOnlyNamesAFormTypeAndHasNoBody() throws Exception {
+    for (String type :
+        List.of("application/x-www-form-urlencoded", "multipart/form-data; boundary=x")) {
+      var answer =
+          client.send(
+              HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/info"))
+                  .header("Content-Type", type)
+                  .build(),
+              HttpResponse.BodyHandlers.ofString());
+
+      assertThat(answer.statusCode()).as(type).isEqualTo(200);
+    }
+  }
+
+  @Test
+  void refusesAMultipartBodyOverTheLimitAtAnAddressThatIsNotAnUpload() throws Exception {
     String boundary = "----limit";
     byte[] part =
         ("--"
                 + boundary
                 + "\r\nContent-Disposition: form-data; name=\"file\"; filename=\"a.txt\""
                 + "\r\n\r\n"
-                + "x".repeat(5_000_000)
+                + "x".repeat(300_000)
                 + "\r\n--"
                 + boundary
                 + "--\r\n")
@@ -173,8 +209,13 @@ class BodyLimitIT extends ImportTestBase {
             HttpRequest.BodyPublishers.ofInputStream(() -> new ByteArrayInputStream(part)),
             "multipart/form-data; boundary=" + boundary);
 
-    // The length is not known, so it cannot be held to the limit before Spring reads it.
+    // The length is not known, so it cannot be held to the limit before Tomcat reads it. The
+    // body is small, so the answer must not say that it is too large.
     assertThat(answer.statusCode()).isEqualTo(413);
+    assertThat(answer.body())
+        .contains("\"code\":\"TOO_LARGE\"")
+        .contains("does not say its length")
+        .doesNotContain("larger than");
   }
 
   @Test
