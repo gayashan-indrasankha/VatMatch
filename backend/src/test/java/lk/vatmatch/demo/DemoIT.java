@@ -411,6 +411,54 @@ class DemoIT extends DatabaseTestBase {
     assertThat(resetAs(preparer).status()).as("works again").isEqualTo(204);
   }
 
+  // ---- a note takes the company lock, because only the demo has limits ----
+
+  private long aMismatchId() {
+    return jdbc.queryForObject(
+        "SELECT min(purchase_id) FROM match_result WHERE result <> 'MATCHED'", Long.class);
+  }
+
+  private Answer writeANote(long id) throws Exception {
+    return api.postJson(
+        preparer, "/api/records/" + id + "/notes", null, "{\"decision\":\"NO_ACTION\"}");
+  }
+
+  @Test
+  @Tag("T21")
+  void aNoteWaitsForTheCompanyLockBeforeItIsCounted() throws Exception {
+    resetAs(approver);
+    long id = aMismatchId();
+
+    try (CompanyLock lock = CompanyLock.hold(dataSource)) {
+      var note = async(() -> writeANote(id));
+      waitUntilWaiting(jdbc, 1);
+      assertThat(count("review_note")).isZero();
+      lock.commit();
+      assertThat(note.get(60, TimeUnit.SECONDS).status()).isEqualTo(201);
+    }
+
+    assertThat(count("review_note")).isEqualTo(1);
+  }
+
+  @Test
+  @Tag("T21")
+  void answers503BusyWithRetryAfterWhenANoteCannotGetTheLockInTime() throws Exception {
+    resetAs(approver);
+    long id = aMismatchId();
+    long events = count("audit_event");
+
+    try (CompanyLock lock = CompanyLock.hold(dataSource)) {
+      Answer busy = writeANote(id);
+
+      assertThat(busy.status()).isEqualTo(503);
+      assertThat(busy.code()).isEqualTo("BUSY");
+      assertThat(busy.raw().headers().firstValue("Retry-After")).isPresent();
+    }
+
+    assertThat(count("review_note")).isZero();
+    assertThat(count("audit_event")).isEqualTo(events);
+  }
+
   // ---- the reset at start ----
 
   @Test

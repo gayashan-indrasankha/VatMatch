@@ -1,13 +1,18 @@
 package lk.vatmatch.review;
 
+import static lk.vatmatch.support.CompanyLock.async;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.TimeUnit;
+import javax.sql.DataSource;
+import lk.vatmatch.support.CompanyLock;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
@@ -18,6 +23,8 @@ import tools.jackson.databind.JsonNode;
 @AutoConfigureMockMvc
 @Import(StatementLog.class)
 class ReviewNoteIT extends ReviewTestBase {
+
+  @Autowired DataSource dataSource;
 
   private long count(String table) {
     return jdbc.queryForObject("SELECT count(*) FROM " + table, Long.class);
@@ -57,6 +64,21 @@ class ReviewNoteIT extends ReviewTestBase {
     Map<String, Object> row = jdbc.queryForMap("SELECT record_ref, on_run FROM review_note");
     assertThat(row.get("record_ref")).isEqualTo("PV-3");
     assertThat(row.get("on_run")).isEqualTo(3);
+  }
+
+  /** Only the demo has limits to count, so only there does a note take the company lock. */
+  @Test
+  @Tag("R21")
+  void doesNotWaitForTheCompanyLockWithoutDemoMode() throws Exception {
+    data.october();
+
+    try (CompanyLock lock = CompanyLock.hold(dataSource)) {
+      var note =
+          async(() -> postAsPreparer("/api/records/3/notes", body("NO_ACTION", null)).andReturn());
+
+      // Ends long before a wait for the lock would, because the lock is held until then.
+      assertThat(note.get(30, TimeUnit.SECONDS).getResponse().getStatus()).isEqualTo(201);
+    }
   }
 
   @Test
