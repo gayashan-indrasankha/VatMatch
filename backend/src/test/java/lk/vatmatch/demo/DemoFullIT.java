@@ -133,8 +133,7 @@ class DemoFullIT extends DatabaseTestBase {
     for (Answer refused : List.of(aNote, anApproval, anImport, aBadFile)) {
       assertThat(refused.status()).isEqualTo(507);
       assertThat(refused.code()).isEqualTo("DEMO_FULL");
-      assertThat(refused.body().path("detail").asString())
-          .contains("20,000".isEmpty() ? "" : "200");
+      assertThat(refused.body().path("detail").asString()).contains("200 history events");
     }
     assertThat(events()).isEqualTo(200);
     assertThat(notes()).isZero();
