@@ -48,7 +48,9 @@ answering="$(az containerapp show --subscription "$subscription" -g "$group" -n 
 [[ -n "$answering" ]] || { echo "FAIL The application has no ready revision, so there is nothing to go back to"; exit 1; }
 before="$(az containerapp revision show --subscription "$subscription" -g "$group" -n "$app" --revision "$answering" --query "properties.template.containers[0].image" -o tsv)"
 back="bash deploy/release.sh $environment $before"
-[[ "$environment" != production ]] || back="$back --going-back"
+# For production the command must also run on a PC, where nothing sets GITHUB_REPOSITORY for deploy/guard.mjs. The guard has
+# just accepted this repository, so it is written into the command. The "" stands for the commit, which is read from the label.
+[[ "$environment" != production ]] || back="GITHUB_REPOSITORY=${GITHUB_REPOSITORY,,} $back \"\" --going-back"
 echo "Now running: $before (revision $answering)"
 echo "Starting:    $image (commit ${commit:0:7})"
 

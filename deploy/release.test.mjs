@@ -104,3 +104,12 @@ test('the Release workflow hands "going back" to release.sh as the fourth word',
   assert.equal(workflowStep({ COMMIT: LABEL, GOING_BACK: 'true' }).stdout, `[production][${IMAGE}][${LABEL}][--going-back]`);
   assert.equal(workflowStep({ COMMIT: LABEL, GOING_BACK: 'false' }).stdout, `[production][${IMAGE}][${LABEL}]`);
 });
+
+test('the way back that is printed for production runs as printed on a PC: it names the repository and goes back on purpose', () => {
+  const r = release(`production ${IMAGE} ${LABEL} --going-back`);
+  const printed = r.stdout.match(/To go back, if anything changed: (.*)/)?.[1];
+  assert.equal(printed, `GITHUB_REPOSITORY=owner/vatmatch bash deploy/release.sh production ${OLD} "" --going-back`, r.stdout);
+  // The printed words, given back to the script from a shell that does not know the repository, get as far as the update again.
+  const again = release(printed.replace(/^.*?release\.sh /, ''), { repository: printed.match(/^GITHUB_REPOSITORY=(\S+)/)[1] });
+  assert.ok(updated(again), again.stdout + again.stderr);
+});
