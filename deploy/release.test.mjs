@@ -1,0 +1,72 @@
+// release.sh against a fake docker, az and curl (small shell scripts first on the PATH), on a temporary copy of deploy/
+// that has a production entry. The names and addresses in the copy are made up, so nothing here can touch the cloud.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync, mkdirSync, writeFileSync, chmodSync, cpSync, readFileSync, existsSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { spawnSync } from 'node:child_process';
+
+const IMAGE = `ghcr.io/owner/vatmatch@sha256:${'a'.repeat(64)}`;
+const OLD = `ghcr.io/owner/vatmatch@sha256:${'b'.repeat(64)}`;
+const TYPED = 'c'.repeat(40);
+const LABEL = 'd'.repeat(40);
+
+function release(args, { repository = 'Owner/VatMatch' } = {}) {
+  const dir = mkdtempSync(join(tmpdir(), 'fake-release-')).replace(/\\/g, '/');
+  try {
+    cpSync(new URL('./', import.meta.url), `${dir}/deploy`, { recursive: true });
+    const all = JSON.parse(readFileSync(`${dir}/deploy/environments.json`, 'utf8'));
+    all.staging = { ...all.staging, resourceGroup: 'fake-rg', app: 'fake-staging', url: 'http://127.0.0.1:9' };
+    all.production = { ...all.staging, app: 'fake-prod' };
+    writeFileSync(`${dir}/deploy/environments.json`, JSON.stringify(all));
+
+    mkdirSync(`${dir}/bin`);
+    const put = (name, body) => {
+      writeFileSync(`${dir}/bin/${name}`, `#!/usr/bin/env bash\n${body}\n`);
+      chmodSync(`${dir}/bin/${name}`, 0o755);
+    };
+    put('docker', `case "$1" in pull) exit 0;; inspect) echo ${LABEL};; esac`);
+    put('curl', 'exit 1');
+    // Every update is refused, so the script never goes on to the smoke check.
+    put('az', `
+echo "$*" >> "${dir}/az.log"
+case "$*" in
+  *"extension show"*) echo 1.3.0b6 ;;
+  *" update "*) exit 1 ;;
+  *latestReadyRevisionName*) echo r1 ;;
+  *"containers[0].image"*) echo ${OLD} ;;
+esac`);
+
+    const script = `d="${dir}/bin"; if command -v cygpath >/dev/null; then d="$(cygpath -u "$d")"; fi; export PATH="$d:$PATH"
+export AZURE_SUBSCRIPTION_ID=fake GITHUB_REPOSITORY=${repository}
+bash "${dir}/deploy/release.sh" ${args}`;
+    const result = spawnSync('bash', ['-c', script], { encoding: 'utf8' });
+    const log = existsSync(`${dir}/az.log`) ? readFileSync(`${dir}/az.log`, 'utf8') : '';
+    return { ...result, log };
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+const updated = (r) => /containerapp update /.test(r.log);
+
+test('production: the guard gets the label of the image, not the typed commit, and its refusal ends the script before any update', () => {
+  // Going back skips the question to staging, so only the owner and the label decide.
+  const r = release(`production ${IMAGE} ${TYPED} --going-back`);
+  assert.equal(r.status, 1, r.stdout + r.stderr);
+  assert.match(r.stderr, new RegExp(`label of the image names ${LABEL}, not the commit that was given \\(${TYPED}\\)`));
+  assert.ok(!updated(r), r.log);
+});
+
+test('production: an image of another owner is refused before any update', () => {
+  const r = release(`production ${IMAGE} ${LABEL} --going-back`, { repository: 'someone/else' });
+  assert.equal(r.status, 1, r.stdout + r.stderr);
+  assert.match(r.stderr, /not an image of someone\/else/);
+  assert.ok(!updated(r), r.log);
+});
+
+test('production: an image that the guard accepts reaches the update, so the refusals above are the guard', () => {
+  const r = release(`production ${IMAGE} ${LABEL} --going-back`);
+  assert.ok(updated(r), r.stdout + r.stderr);
+});
