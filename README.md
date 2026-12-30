@@ -42,8 +42,6 @@ Measured by hand on a development PC at commit `1e7c3ce`, with the median of fiv
 
 You need Java 21, Node 24 and Docker.
 
-**Not tried on a clean copy yet.** These steps are tried on a fresh clone before the first release, and this note is removed then.
-
 1. Start the database, in the main folder:
 
    ```text
