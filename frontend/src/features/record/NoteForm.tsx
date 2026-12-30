@@ -17,7 +17,6 @@ function failure(error: unknown): string {
       return 'The note was not saved. The server refused it.';
     }
     if (error.status === 404) return 'The note was not saved. This record was removed by a later upload.';
-    // The generated types do not list a 503 for notes yet, so it is read by the status of the error and not by a type.
     if (error.status === 503) return `Another change is running. The note was not saved. Try again ${error.retryAfter ? `in ${error.retryAfter} seconds` : 'in a moment'}.`;
     if (error.status === 507) return `The note was not saved. ${error.problem?.detail ?? 'The demo is full.'} A reset of the demo empties it.`;
     if (error.status === 400) return 'The note was not saved. The server did not accept the decision or the comment. Check both and save again.';
