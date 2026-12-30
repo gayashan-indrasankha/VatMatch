@@ -46,9 +46,14 @@ final class ShortForms {
   long[] having(long[] all, List<String> earlier) {
     long[][] matched = new long[earlier.size() + 1][words];
     matched[0] = all;
-    for (Map<String, InvoiceSet> here : atPosition) {
+    for (int position = 0; position < atPosition.size(); position++) {
+      Map<String, InvoiceSet> here = atPosition.get(position);
+      // Only so many groups can have been found by here, and with fewer than this the positions
+      // that are left are not enough for the rest.
+      int most = Math.min(earlier.size(), position + 1);
+      int fewest = Math.max(1, earlier.size() - (atPosition.size() - 1 - position));
       // From the last group down, so that one position of an invoice is used for one group only.
-      for (int j = earlier.size(); j > 0; j--) {
+      for (int j = most; j >= fewest; j--) {
         InvoiceSet invoices = here.get(earlier.get(j - 1));
         if (invoices != null) {
           invoices.addCommon(matched[j - 1], matched[j]);

@@ -4,10 +4,8 @@ import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 
 /**
  * The invoices, looked up by key so that no record is compared with every invoice ("Keeping it
@@ -27,8 +25,16 @@ final class InvoiceIndex {
   /** A shelf an invoice is on, and where on it. */
   private record Place(Shelf shelf, int place) {}
 
-  /** One tidied number of one supplier, and its invoices on the shelf of the last group. */
-  private record Numbered(String supplierTin, InvoiceNumber number, Shelf shelf, InvoiceSet set) {}
+  /**
+   * One tidied number of one supplier: where its invoices are on the shelf of the supplier and on
+   * the shelf of the last group.
+   */
+  private record Numbered(
+      String supplierTin, InvoiceNumber number, InvoiceSet ofSupplier, InvoiceSet ofLastGroup) {}
+
+  // In a key of the one-slip lookup, the value is the position left out and then the number.
+  private static final int POSITION_SHIFT = 24;
+  private static final int LAST_POSITION = 127;
 
   private static final Comparator<InvoiceLine> BY_NUMBER_THEN_TIN =
       Comparator.comparing(InvoiceLine::number).thenComparing(InvoiceLine::supplierTin);
@@ -41,8 +47,6 @@ final class InvoiceIndex {
   private final Map<String, Shelf> bySupplier = new HashMap<>();
   private final Map<Key, Shelf> byLastGroup = new HashMap<>();
   private final Map<String, Shelf> byWholeNumber = new HashMap<>();
-  // The invoices of one supplier among those on the shelf of one whole number.
-  private final Map<Key, InvoiceSet> ownOfNumber = new HashMap<>();
   private final Map<Key, Numbered> byTinAndNumber = new HashMap<>();
   private final List<Numbered> numbers = new ArrayList<>();
   // Keys are hashed into one sorted array, see KeyTable.
@@ -62,27 +66,44 @@ final class InvoiceIndex {
     String tin = known.line().supplierTin();
     List<Place> on = new ArrayList<>(3);
     places.add(on);
-    put(bySupplier.computeIfAbsent(tin, k -> new Shelf()), known, on);
+    int onSupplier = put(bySupplier.computeIfAbsent(tin, k -> new Shelf()), known, on);
     String last = known.number().lastGroup();
     if (last == null) {
       return; // a number without groups is found by its amounts only
     }
     String whole = wholeNumber(known.number());
-    Shelf withLast = byLastGroup.computeIfAbsent(new Key(tin, last), k -> new Shelf());
-    int onLast = put(withLast, known, on);
-    Shelf withNumber = byWholeNumber.computeIfAbsent(whole, k -> new Shelf());
-    int onNumber = put(withNumber, known, on);
-    ownOfNumber.computeIfAbsent(new Key(tin, whole), k -> new InvoiceSet()).add(onNumber);
+    int onLast = put(byLastGroup.computeIfAbsent(new Key(tin, last), k -> new Shelf()), known, on);
+    put(byWholeNumber.computeIfAbsent(whole, k -> new Shelf()), known, on);
     Numbered numbered = byTinAndNumber.get(new Key(tin, whole));
     if (numbered == null) {
-      numbered = new Numbered(tin, known.number(), withLast, new InvoiceSet());
+      numbered = new Numbered(tin, known.number(), new InvoiceSet(), new InvoiceSet());
       byTinAndNumber.put(new Key(tin, whole), numbered);
-      for (String variant : oneDeletionVariants(whole)) {
-        oneSlipKeys.add(tin + "/" + variant, numbers.size());
-      }
+      addOneSlipKeys(tin, whole, numbers.size());
       numbers.add(numbered);
     }
-    numbered.set().add(onLast);
+    numbered.ofSupplier().add(onSupplier);
+    numbered.ofLastGroup().add(onLast);
+  }
+
+  /**
+   * One key for each character of the number: the number without it, with its position. The
+   * separator between groups is never left out, because a slip is inside one group and keeps the
+   * count of groups. So a number with 40 characters has at most 40 keys.
+   */
+  private void addOneSlipKeys(String tin, String whole, int number) {
+    for (int i = 0; i < whole.length(); i++) {
+      if (whole.charAt(i) != SEPARATOR) {
+        oneSlipKeys.add(tin + "/" + without(whole, i), atPosition(i) + number);
+      }
+    }
+  }
+
+  private static int atPosition(int position) {
+    return Math.min(position, LAST_POSITION) << POSITION_SHIFT;
+  }
+
+  private static String without(String text, int position) {
+    return text.substring(0, position) + text.substring(position + 1);
   }
 
   private static int put(Shelf shelf, Known known, List<Place> on) {
@@ -111,35 +132,14 @@ final class InvoiceIndex {
     for (Shelf shelf : byWholeNumber.values()) {
       kept += shelf.placesKept();
     }
-    for (InvoiceSet set : ownOfNumber.values()) {
-      kept += set.placesKept();
-    }
     for (Numbered numbered : numbers) {
-      kept += numbered.set().placesKept();
+      kept += numbered.ofSupplier().placesKept() + numbered.ofLastGroup().placesKept();
     }
     return kept;
   }
 
   static String wholeNumber(InvoiceNumber number) {
     return String.join(String.valueOf(SEPARATOR), number.groups());
-  }
-
-  /**
-   * The text itself and the text with one character left out, each once. Two numbers that are one
-   * slip apart (one character changed, missing, extra, or two neighbours swapped) always share one
-   * of these, so the lookup finds every possible one-slip invoice without comparing with them all.
-   * The separator between groups is never left out: a slip is inside one group and keeps the count
-   * of groups, so a number with 40 characters has at most 41 keys and not 80.
-   */
-  private static Set<String> oneDeletionVariants(String text) {
-    Set<String> variants = new LinkedHashSet<>();
-    variants.add(text);
-    for (int i = 0; i < text.length(); i++) {
-      if (text.charAt(i) != SEPARATOR) {
-        variants.add(text.substring(0, i) + text.substring(i + 1));
-      }
-    }
-    return variants;
   }
 
   List<Known> all() {
@@ -175,7 +175,7 @@ final class InvoiceIndex {
   Selection sameNumber(String supplierTin, InvoiceNumber number) {
     Shelf shelf = withLastGroup(supplierTin, number);
     Numbered numbered = byTinAndNumber.get(new Key(supplierTin, wholeNumber(number)));
-    return numbered == null ? shelf.nothing() : shelf.of(numbered.set());
+    return numbered == null ? shelf.nothing() : shelf.of(numbered.ofLastGroup());
   }
 
   /**
@@ -198,43 +198,68 @@ final class InvoiceIndex {
         : byLastGroup.getOrDefault(new Key(supplierTin, last), noInvoices);
   }
 
-  /** The invoices of every other supplier with this very number. */
-  Selection otherSuppliers(String supplierTin, InvoiceNumber number) {
-    String whole = wholeNumber(number);
-    Shelf shelf = number.groups().isEmpty() ? null : byWholeNumber.get(whole);
-    if (shelf == null) {
-      return noInvoices.nothing();
-    }
-    InvoiceSet own = ownOfNumber.get(new Key(supplierTin, whole));
-    return own == null ? shelf.all() : shelf.all().without(shelf.of(own));
+  /** The invoices of every supplier with this very number. */
+  Selection sameNumberOfAnySupplier(InvoiceNumber number) {
+    Shelf shelf =
+        number.groups().isEmpty()
+            ? noInvoices
+            : byWholeNumber.getOrDefault(wholeNumber(number), noInvoices);
+    return shelf.all();
   }
 
   /**
-   * The first invoice, in order, of this supplier whose amounts agree with these and whose number
-   * is one slip from this number. Null if there is none. Same answer as walking all the invoices,
-   * but only the numbers that share a key with this one are looked at. There are only so many of
-   * them, because they all are one character away.
+   * The invoices of one supplier whose number is one slip from this number, whatever the amounts.
+   *
+   * <p>Only numbers that are one slip away are looked up, never all that look similar. There are a
+   * few thousand such numbers at most, because each is one character away.
    */
-  Known firstMistyped(String supplierTin, InvoiceNumber number, BigDecimal net, BigDecimal vat) {
-    if (number.groups().isEmpty() || agreeing(supplierTin, net, vat).isEmpty()) {
-      return null;
-    }
-    Known first = null;
-    for (String variant : oneDeletionVariants(wholeNumber(number))) {
-      String key = supplierTin + "/" + variant;
-      int count = oneSlipKeys.count(key);
-      for (int i = 0; i < count; i++) {
-        Numbered other = numbers.get(oneSlipKeys.rank(key, i));
-        // A key can be shared by chance (a hash), so supplier and number are checked here.
-        if (other.supplierTin().equals(supplierTin)
-            && number.kindAgainst(other.number()) == InvoiceNumber.Kind.MISTYPED) {
-          Known known = other.shelf().firstAgreeing(other.set(), net, vat);
-          if (known != null && (first == null || known.rank() < first.rank())) {
-            first = known;
-          }
+  Selection mistyped(String supplierTin, InvoiceNumber number) {
+    Shelf shelf = bySupplier.getOrDefault(supplierTin, noInvoices);
+    List<Numbered> found = new ArrayList<>();
+    if (!number.groups().isEmpty()) {
+      String text = wholeNumber(number);
+      // The invoice has one character more: without it, it is this number.
+      addUnder(found, supplierTin + "/" + text, 0, Integer.MAX_VALUE);
+      for (int i = 0; i < text.length(); i++) {
+        if (text.charAt(i) == SEPARATOR) {
+          continue;
+        }
+        String shorter = without(text, i);
+        // One character changed: both are the same without the character at this position.
+        addUnder(found, supplierTin + "/" + shorter, atPosition(i), atPosition(i + 1) - 1);
+        // The record has one character more.
+        add(found, supplierTin, shorter);
+        // Two neighbours swapped.
+        if (i + 1 < text.length()
+            && text.charAt(i + 1) != SEPARATOR
+            && text.charAt(i + 1) != text.charAt(i)) {
+          String swapped =
+              text.substring(0, i) + text.charAt(i + 1) + text.charAt(i) + text.substring(i + 2);
+          add(found, supplierTin, swapped);
         }
       }
     }
-    return first;
+    // A key can be shared by chance (a hash), so every number is checked with the real rule.
+    return shelf.of(
+        found.stream()
+            .distinct()
+            .filter(other ->
+                other.supplierTin().equals(supplierTin)
+                    && number.kindAgainst(other.number()) == InvoiceNumber.Kind.MISTYPED)
+            .map(Numbered::ofSupplier)
+            .toList());
+  }
+
+  private void add(List<Numbered> found, String supplierTin, String whole) {
+    Numbered numbered = byTinAndNumber.get(new Key(supplierTin, whole));
+    if (numbered != null) {
+      found.add(numbered);
+    }
+  }
+
+  private void addUnder(List<Numbered> found, String key, int from, int to) {
+    for (int value : oneSlipKeys.between(key, from, to)) {
+      found.add(numbers.get(value & ((1 << POSITION_SHIFT) - 1)));
+    }
   }
 }

@@ -7,7 +7,10 @@ import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import java.math.BigDecimal;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Random;
+import java.util.Set;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
@@ -347,5 +350,119 @@ class MatcherSpeedTest {
         .allSatisfy(o ->
             assertThat(o.couldBeIds()).hasSize(20).isEqualTo(m.outcomes().get(0).couldBeIds()));
     assertThat(m.unrecordedInvoiceIds()).isEmpty();
+  }
+
+  /** The text with some of its letters small, a different spelling for each number. */
+  private static String spelled(String text, int spelling) {
+    char[] characters = text.toCharArray();
+    for (int i = 0, rest = spelling; i < characters.length && rest > 0; i++) {
+      if (Character.isLetter(characters[i])) {
+        if ((rest & 1) == 1) {
+          characters[i] = Character.toLowerCase(characters[i]);
+        }
+        rest >>= 1;
+      }
+    }
+    return new String(characters);
+  }
+
+  private static final String FORTY_LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZABCDEFGHIJKLMN";
+
+  /** Numbers with one letter of the forty left out and another put in somewhere. */
+  private static List<String> nearTheFortyLetters(int count) {
+    Set<String> numbers = new LinkedHashSet<>();
+    Random random = new Random(1);
+    while (numbers.size() < count) {
+      int out = random.nextInt(40);
+      int in = random.nextInt(40);
+      String shorter = FORTY_LETTERS.substring(0, out) + FORTY_LETTERS.substring(out + 1);
+      String number =
+          shorter.substring(0, in) + (char) ('A' + random.nextInt(26)) + shorter.substring(in);
+      if (!number.equals(FORTY_LETTERS)) {
+        numbers.add(number);
+      }
+    }
+    return List.copyOf(numbers);
+  }
+
+  private static List<PurchaseLine> sameRecordManyTimes(
+      int count, String number, String net, String vat) {
+    List<PurchaseLine> records = new ArrayList<>();
+    for (int i = 1; i <= count; i++) {
+      records.add(record("PV-" + i, A, number, net, vat));
+    }
+    return records;
+  }
+
+  private static Matching matchInTime(List<PurchaseLine> records, List<InvoiceLine> invoices) {
+    return assertTimeoutPreemptively(Duration.ofSeconds(5), () -> Matcher.match(records, invoices));
+  }
+
+  @Test
+  void endsInTimeWhenThousandsOfNumbersShareAKeyWithTheRecordButNoneOfThemAgrees() {
+    List<InvoiceLine> invoices = new ArrayList<>();
+    for (String number : nearTheFortyLetters(20000)) {
+      invoices.add(invoice(invoices.size() + 1, A, number, "3000.00", "540.00"));
+    }
+    invoices.add(invoice(20001, A, "ZZ9", "1000.00", "180.00"));
+
+    Matching m =
+        matchInTime(sameRecordManyTimes(20000, FORTY_LETTERS, "1000.00", "180.00"), invoices);
+
+    assertThat(m.outcomes())
+        .allMatch(o -> o.reason() == Reason.ONLY_AMOUNT_FITS && o.couldBe() == 1);
+    assertThat(m.unrecordedInvoiceIds()).hasSize(20000);
+  }
+
+  @Test
+  void endsInTimeWhenThousandsOfNumbersShareAKeyWithTheRecordAndAllOfThemAgree() {
+    List<InvoiceLine> invoices = new ArrayList<>();
+    for (String number : nearTheFortyLetters(20000)) {
+      invoices.add(invoice(invoices.size() + 1, A, number, "1000.00", "180.00"));
+    }
+
+    Matching m =
+        matchInTime(sameRecordManyTimes(20000, FORTY_LETTERS, "1000.00", "180.00"), invoices);
+
+    assertThat(m.outcomes())
+        .allMatch(o -> o.reason() == Reason.SEVERAL_INVOICES_FIT && o.couldBe() == 20000);
+    assertThat(m.unrecordedInvoiceIds()).isEmpty();
+  }
+
+  /** About 32 numbers one slip from the record's, each written in hundreds of ways. */
+  @Test
+  void endsInTimeWhenTheNumbersOneSlipAwayHaveHundredsOfSpellingsAndNoneAgrees() {
+    int count = 20000;
+    int spellings = 2 * ((count + 63) / 64) - 1;
+    List<InvoiceLine> invoices = new ArrayList<>();
+    for (int k = 0; invoices.size() < count - 1; k++) {
+      String number = "" + (char) ('A' + k % 26) + (char) ('A' + k / 26) + "-ABCDEFGHIJKLMNOPQ-7";
+      for (int j = 0; j < spellings && invoices.size() < count - 1; j++) {
+        invoices.add(invoice(invoices.size() + 1, A, spelled(number, j), "3000.00", "540.00"));
+      }
+    }
+    invoices.add(invoice(count, A, "QQQQQQ-7", "1000.00", "180.00"));
+
+    Matching m =
+        matchInTime(
+            sameRecordManyTimes(count, "A-ABCDEFGHIJKLMNOPQ-7", "1000.00", "180.00"), invoices);
+
+    assertThat(m.outcomes())
+        .allMatch(o -> o.reason() == Reason.ONLY_AMOUNT_FITS && o.couldBe() == 1);
+  }
+
+  @Test
+  void endsInTimeWhenEveryRecordIsAShortFormWithManyRepeatedGroups() {
+    int count = 20000;
+    List<InvoiceLine> invoices = new ArrayList<>();
+    for (int i = 0; i < count; i++) {
+      invoices.add(invoice(i + 1, A, spelled("A1".repeat(20), i), "1000.00", "180.00"));
+    }
+
+    Matching m =
+        matchInTime(sameRecordManyTimes(count, "A1".repeat(19), "5000.00", "900.00"), invoices);
+
+    assertThat(m.outcomes())
+        .allMatch(o -> o.reason() == Reason.SEVERAL_INVOICES_FIT && o.couldBe() == count);
   }
 }

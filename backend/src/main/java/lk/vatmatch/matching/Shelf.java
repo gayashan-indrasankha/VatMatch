@@ -60,8 +60,16 @@ final class Shelf {
   }
 
   Selection of(InvoiceSet set) {
+    return of(List.of(set));
+  }
+
+  /** The invoices that are in one of these sets. */
+  Selection of(List<InvoiceSet> sets) {
+    long[] all = allBits();
     long[] bits = new long[words()];
-    set.addCommon(allBits(), bits);
+    for (InvoiceSet set : sets) {
+      set.addCommon(all, bits);
+    }
     return new Selection(this, bits);
   }
 
@@ -92,21 +100,6 @@ final class Shelf {
   private boolean agrees(int place, BigDecimal net, BigDecimal vat) {
     InvoiceLine line = invoices.get(place).line();
     return Amounts.agree(net, vat, line.netLeft(), line.vatLeft());
-  }
-
-  /** The first invoice of the set whose amounts agree with these, or null. */
-  Known firstAgreeing(InvoiceSet set, BigDecimal net, BigDecimal vat) {
-    // A short list is walked. A long one is narrowed down as bits, see InvoiceSet.
-    if (set.size() > 2 * words()) {
-      List<Known> first = of(set).agreeing(net, vat).first(1);
-      return first.isEmpty() ? null : first.get(0);
-    }
-    for (int i = 0; i < set.size(); i++) {
-      if (agrees(set.place(i), net, vat)) {
-        return invoices.get(set.place(i));
-      }
-    }
-    return null;
   }
 
   /** The invoices that have these groups, in order, before their last group. */

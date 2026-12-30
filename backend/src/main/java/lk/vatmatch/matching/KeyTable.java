@@ -60,6 +60,17 @@ final class KeyTable {
     return (int) entries[lowerBound((long) hash(key) << 32) + place];
   }
 
+  /** The values under the key from {@code from} to {@code to}, both included, smallest first. */
+  int[] between(String key, int from, int to) {
+    long start = (long) hash(key) << 32;
+    int first = lowerBound(start + from);
+    int[] values = new int[lowerBound(start + to + 1L) - first];
+    for (int i = 0; i < values.length; i++) {
+      values[i] = (int) entries[first + i];
+    }
+    return values;
+  }
+
   /** The place of the first entry that is not smaller than the wanted value. */
   private int lowerBound(long wanted) {
     int low = 0;

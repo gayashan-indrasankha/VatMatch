@@ -1,5 +1,6 @@
 package lk.vatmatch.matching;
 
+import java.util.List;
 import lk.vatmatch.matching.InvoiceIndex.Known;
 import lk.vatmatch.matching.MatchState.Entry;
 
@@ -15,53 +16,62 @@ final class LeftoverCheck {
   }
 
   void run() {
-    for (Entry entry : state.entries()) {
-      if (state.isOpen(entry)) {
-        decide(entry);
-      }
+    for (List<Entry> sameNumber : state.openByNumber()) {
+      decide(sameNumber);
     }
   }
 
-  private void decide(Entry entry) {
-    PurchaseLine line = entry.line();
-    String tin = line.supplierTin();
+  /**
+   * The records of one supplier with one tidied number. Nothing is marked used in this check, so
+   * what depends only on the number is the same for all of them.
+   */
+  private void decide(List<Entry> sameNumber) {
+    String tin = sameNumber.get(0).line().supplierTin();
+    InvoiceNumber number = sameNumber.get(0).number();
 
     // Line 1. The invoices are in plain character order, so the first one is the one to name.
-    Selection usedSame = index.sameNumber(tin, entry.number()).used();
+    Selection usedSame = index.sameNumber(tin, number).used();
     if (!usedSame.isEmpty()) {
-      state.possibleDuplicate(entry, usedSame.first(1).get(0));
+      Known first = usedSame.first(1).get(0);
+      sameNumber.forEach(entry -> state.possibleDuplicate(entry, first));
       return;
     }
 
-    // Line 2
-    Selection otherSupplier =
-        index.otherSuppliers(tin, entry.number()).agreeing(line.net(), line.vat()).unused();
-    if (!otherSupplier.isEmpty()) {
-      state.unclear(entry, Reason.OTHER_SUPPLIER_FITS, otherSupplier);
-      return;
-    }
-
-    // Lines 3 and 4
-    Selection unusedFits = index.numberFits(tin, entry.number()).unused();
+    // None of these is the supplier's own when amounts agree: round 1 has then decided the record.
+    Selection unusedSameAnywhere = index.sameNumberOfAnySupplier(number).unused();
+    Selection unusedFits = index.numberFits(tin, number).unused();
     int fits = unusedFits.count();
-    if (fits == 1) {
-      amountDiffers(entry, unusedFits.first(1).get(0));
-      return;
-    }
-    if (fits > 1) {
-      state.unclear(entry, Reason.SEVERAL_INVOICES_FIT, unusedFits);
-      return;
-    }
 
-    // Line 5
-    Selection unusedAmountFits = index.agreeing(tin, line.net(), line.vat()).unused();
-    if (!unusedAmountFits.isEmpty()) {
-      state.unclear(entry, Reason.ONLY_AMOUNT_FITS, unusedAmountFits);
-      return;
-    }
+    for (Entry entry : sameNumber) {
+      PurchaseLine line = entry.line();
 
-    // Line 6
-    state.notFound(entry);
+      // Line 2
+      Selection otherSupplier = unusedSameAnywhere.agreeing(line.net(), line.vat());
+      if (!otherSupplier.isEmpty()) {
+        state.unclear(entry, Reason.OTHER_SUPPLIER_FITS, otherSupplier);
+        continue;
+      }
+
+      // Lines 3 and 4
+      if (fits == 1) {
+        amountDiffers(entry, unusedFits.first(1).get(0));
+        continue;
+      }
+      if (fits > 1) {
+        state.unclear(entry, Reason.SEVERAL_INVOICES_FIT, unusedFits);
+        continue;
+      }
+
+      // Line 5
+      Selection unusedAmountFits = index.agreeing(tin, line.net(), line.vat()).unused();
+      if (!unusedAmountFits.isEmpty()) {
+        state.unclear(entry, Reason.ONLY_AMOUNT_FITS, unusedAmountFits);
+        continue;
+      }
+
+      // Line 6
+      state.notFound(entry);
+    }
   }
 
   /**

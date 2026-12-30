@@ -20,6 +20,11 @@ final class Selection {
     this.bits = bits;
   }
 
+  /** Those of them that are also in the other answer about the same shelf. */
+  Selection also(Selection other) {
+    return and(other.bits);
+  }
+
   /** Those of them whose amounts agree with these. */
   Selection agreeing(java.math.BigDecimal net, java.math.BigDecimal vat) {
     return isEmpty() ? this : and(shelf.agreeing(net, vat).bits);

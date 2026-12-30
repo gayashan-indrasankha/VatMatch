@@ -2,7 +2,6 @@ package lk.vatmatch.matching;
 
 import static lk.vatmatch.matching.Lines.A;
 import static lk.vatmatch.matching.Lines.B;
-import static lk.vatmatch.matching.Lines.d;
 import static lk.vatmatch.matching.Lines.invoice;
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -34,32 +33,29 @@ class InvoiceIndexTest {
   }
 
   @Test
-  void findsTheSameFirstMistypedInvoiceAsAWalkOverAllInvoicesOfTheSupplier() {
+  void findsTheSameMistypedInvoicesAsAWalkOverAllInvoicesOfTheSupplier() {
     Random random = new Random(21);
     for (int month = 0; month < 300; month++) {
       List<InvoiceLine> invoices = new ArrayList<>();
       for (int i = 0; i < 40; i++) {
-        String net = random.nextInt(3) == 0 ? "1500.00" : "1000.00";
         invoices.add(
-            invoice(i + 1, random.nextBoolean() ? A : B, randomNumber(random), net, "180.00"));
+            invoice(
+                i + 1, random.nextBoolean() ? A : B, randomNumber(random), "1000.00", "180.00"));
       }
       InvoiceIndex index = new InvoiceIndex(invoices);
       for (int probe = 0; probe < 40; probe++) {
         InvoiceNumber typed = InvoiceNumber.tidy(randomNumber(random));
         String tin = random.nextBoolean() ? A : B;
 
-        Known expected = null;
+        List<Known> expected = new ArrayList<>();
         for (Known known : index.all()) {
           if (known.line().supplierTin().equals(tin)
-              && typed.kindAgainst(known.number()) == InvoiceNumber.Kind.MISTYPED
-              && Amounts.agree(
-                  d("1000.00"), d("180.00"), known.line().netLeft(), known.line().vatLeft())) {
-            expected = known;
-            break;
+              && typed.kindAgainst(known.number()) == InvoiceNumber.Kind.MISTYPED) {
+            expected.add(known);
           }
         }
 
-        assertThat(index.firstMistyped(tin, typed, d("1000.00"), d("180.00")))
+        assertThat(index.mistyped(tin, typed).first(Integer.MAX_VALUE))
             .as("number %s of %s", typed, tin)
             .isEqualTo(expected);
       }
@@ -138,7 +134,6 @@ class InvoiceIndexTest {
                 invoice(2, tins[0], "ZZZ-9", "1000.00", "180.00"),
                 invoice(3, tins[0], "YYY-8", "1000.00", "180.00")));
 
-    assertThat(index.firstMistyped(tins[0], InvoiceNumber.tidy("X-1"), d("1000.00"), d("180.00")))
-        .isNull();
+    assertThat(index.mistyped(tins[0], InvoiceNumber.tidy("X-1")).isEmpty()).isTrue();
   }
 }

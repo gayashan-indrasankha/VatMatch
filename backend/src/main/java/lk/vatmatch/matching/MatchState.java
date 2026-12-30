@@ -3,8 +3,11 @@ package lk.vatmatch.matching;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.BitSet;
+import java.util.Collection;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import lk.vatmatch.matching.InvoiceIndex.Known;
 
 /**
@@ -48,9 +51,21 @@ final class MatchState {
     return index;
   }
 
-  /** The records, the earliest first (invoice date, then reference). */
-  List<Entry> entries() {
-    return entries;
+  /**
+   * The records without a result, those of one supplier with one tidied number together. What
+   * depends only on these two is then worked out once, and dropped before the next number. Inside a
+   * group the records keep their order, the earliest first.
+   */
+  Collection<List<Entry>> openByNumber() {
+    record SupplierAndNumber(String supplierTin, InvoiceNumber number) {}
+    Map<SupplierAndNumber, List<Entry>> groups = new LinkedHashMap<>();
+    for (Entry entry : entries) {
+      if (isOpen(entry)) {
+        SupplierAndNumber key = new SupplierAndNumber(entry.line().supplierTin(), entry.number());
+        groups.computeIfAbsent(key, k -> new ArrayList<>()).add(entry);
+      }
+    }
+    return groups.values();
   }
 
   boolean isOpen(Entry entry) {

@@ -30,6 +30,11 @@ class MatcherPlainWalkTest {
 
   private static String number(Random random) {
     String[] shapes = {"INV-%d", "inv/0%d", "A-1-INV-%d", "B-1-INV-%d", "A-2-B-%d", "%d", "Q-%d-X"};
+    // Groups that repeat, so that a short form can find them in more than one place.
+    String[] repeated = {"A1-%d", "A1A1-%d", "A1A1A1-%d", "1A1A-%d", "AA-1-1-%d"};
+    if (random.nextInt(3) == 0) {
+      return repeated[random.nextInt(repeated.length)].formatted(random.nextInt(6));
+    }
     return shapes[random.nextInt(shapes.length)].formatted(random.nextInt(30));
   }
 
