@@ -17,7 +17,9 @@ final class NotInYourRecords {
     List<Long> ids = new ArrayList<>();
     for (Known known : state.index().all()) {
       InvoiceLine line = known.line();
-      if (line.vatLeft().signum() > 0 && !line.usedByApprovedRecord() && !state.isNamed(known)) {
+      if (line.vatLeft().signum() > 0
+          && !line.usedByApprovedRecord()
+          && !state.index().isNamed(known)) {
         ids.add(line.id());
       }
     }

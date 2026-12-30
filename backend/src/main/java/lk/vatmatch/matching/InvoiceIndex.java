@@ -1,8 +1,6 @@
 package lk.vatmatch.matching;
 
 import java.math.BigDecimal;
-import java.math.BigInteger;
-import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -13,8 +11,9 @@ import java.util.Set;
 
 /**
  * The invoices, looked up by key so that no record is compared with every invoice ("Keeping it
- * fast" in docs/design.md). Every list is in plain character order of the number, then by supplier
- * TIN. That order is the {@code rank} of an invoice, and no id is used anywhere.
+ * fast" in docs/design.md). The invoices under one key are a {@link Shelf}, in plain character
+ * order of the number, then by supplier TIN. That order is the {@code rank} of an invoice, and no
+ * id is used anywhere.
  */
 final class InvoiceIndex {
 
@@ -25,52 +24,71 @@ final class InvoiceIndex {
 
   private record Key(String first, String second) {}
 
+  /** A shelf an invoice is on, and where on it. */
+  private record Place(Shelf shelf, int place) {}
+
+  /** One tidied number of one supplier, and its invoices on the shelf of the last group. */
+  private record Numbered(String supplierTin, InvoiceNumber number, Shelf shelf, InvoiceSet set) {}
+
   private static final Comparator<InvoiceLine> BY_NUMBER_THEN_TIN =
       Comparator.comparing(InvoiceLine::number).thenComparing(InvoiceLine::supplierTin);
 
   private final List<Known> all = new ArrayList<>();
-  private final Map<Key, List<Known>> byLastGroup = new HashMap<>();
-  private final Map<Key, List<Known>> byVatRupee = new HashMap<>();
-  private final Map<String, List<Known>> byWholeNumber = new HashMap<>();
-  private final Map<Key, List<Known>> byTinAndWholeNumber = new HashMap<>();
-  // Keys are hashed into one sorted array each, see KeyTable.
+  // Stands for every key that has no invoice.
+  private final Shelf noInvoices = new Shelf();
+  // For each rank, every shelf the invoice is on, to mark it used and to ask whether it is named.
+  private final List<List<Place>> places = new ArrayList<>();
+  private final Map<String, Shelf> bySupplier = new HashMap<>();
+  private final Map<Key, Shelf> byLastGroup = new HashMap<>();
+  private final Map<String, Shelf> byWholeNumber = new HashMap<>();
+  // The invoices of one supplier among those on the shelf of one whole number.
+  private final Map<Key, InvoiceSet> ownOfNumber = new HashMap<>();
+  private final Map<Key, Numbered> byTinAndNumber = new HashMap<>();
+  private final List<Numbered> numbers = new ArrayList<>();
+  // Keys are hashed into one sorted array, see KeyTable.
   private final KeyTable oneSlipKeys = new KeyTable();
-  private final KeyTable earlierGroupKeys = new KeyTable();
-  // The invoices of one supplier in the three VAT buckets around one rupee, in order.
-  private final Map<Key, InvoiceList> bucketUnions = new HashMap<>();
-  private final Map<Key, InvoiceList> numberFitsCache = new HashMap<>();
-  private final InvoiceList.Budget budget;
 
   InvoiceIndex(List<InvoiceLine> invoices) {
-    budget = new InvoiceList.Budget(invoices.size());
     List<InvoiceLine> sorted = new ArrayList<>(invoices);
     sorted.sort(BY_NUMBER_THEN_TIN);
     for (InvoiceLine line : sorted) {
-      Known known = new Known(line, InvoiceNumber.tidy(line.number()), all.size());
-      all.add(known);
-      String last = known.number().lastGroup();
-      if (last != null) {
-        add(byLastGroup, new Key(line.supplierTin(), last), known);
-        byWholeNumber
-            .computeIfAbsent(wholeNumber(known.number()), k -> new ArrayList<>())
-            .add(known);
-        add(byTinAndWholeNumber, new Key(line.supplierTin(), wholeNumber(known.number())), known);
-        for (String variant : oneDeletionVariants(wholeNumber(known.number()))) {
-          oneSlipKeys.add(line.supplierTin() + "/" + variant, known.rank());
-        }
-        List<String> groups = known.number().groups();
-        for (String group : new LinkedHashSet<>(groups.subList(0, groups.size() - 1))) {
-          earlierGroupKeys.add(earlierGroupKey(line.supplierTin(), last, group), known.rank());
-        }
-      }
-      add(byVatRupee, new Key(line.supplierTin(), rupees(line.vatLeft()).toString()), known);
+      add(new Known(line, InvoiceNumber.tidy(line.number()), all.size()));
     }
     oneSlipKeys.seal();
-    earlierGroupKeys.seal();
   }
 
-  private static String earlierGroupKey(String supplierTin, String lastGroup, String group) {
-    return supplierTin + "/" + lastGroup + "/" + group;
+  private void add(Known known) {
+    all.add(known);
+    String tin = known.line().supplierTin();
+    List<Place> on = new ArrayList<>(3);
+    places.add(on);
+    put(bySupplier.computeIfAbsent(tin, k -> new Shelf()), known, on);
+    String last = known.number().lastGroup();
+    if (last == null) {
+      return; // a number without groups is found by its amounts only
+    }
+    String whole = wholeNumber(known.number());
+    Shelf withLast = byLastGroup.computeIfAbsent(new Key(tin, last), k -> new Shelf());
+    int onLast = put(withLast, known, on);
+    Shelf withNumber = byWholeNumber.computeIfAbsent(whole, k -> new Shelf());
+    int onNumber = put(withNumber, known, on);
+    ownOfNumber.computeIfAbsent(new Key(tin, whole), k -> new InvoiceSet()).add(onNumber);
+    Numbered numbered = byTinAndNumber.get(new Key(tin, whole));
+    if (numbered == null) {
+      numbered = new Numbered(tin, known.number(), withLast, new InvoiceSet());
+      byTinAndNumber.put(new Key(tin, whole), numbered);
+      for (String variant : oneDeletionVariants(whole)) {
+        oneSlipKeys.add(tin + "/" + variant, numbers.size());
+      }
+      numbers.add(numbered);
+    }
+    numbered.set().add(onLast);
+  }
+
+  private static int put(Shelf shelf, Known known, List<Place> on) {
+    int place = shelf.add(known);
+    on.add(new Place(shelf, place));
+    return place;
   }
 
   /** How many keys the lookup of a mistyped number holds, to show in a test that it stays small. */
@@ -78,8 +96,28 @@ final class InvoiceIndex {
     return oneSlipKeys.size();
   }
 
-  private static void add(Map<Key, List<Known>> map, Key key, Known known) {
-    map.computeIfAbsent(key, k -> new ArrayList<>()).add(known);
+  /**
+   * The places in all lists and bit sets the index holds now, to show in a test that they stay in
+   * step with the number of invoices.
+   */
+  long placesKept() {
+    long kept = oneSlipKeys.size();
+    for (Shelf shelf : bySupplier.values()) {
+      kept += shelf.placesKept();
+    }
+    for (Shelf shelf : byLastGroup.values()) {
+      kept += shelf.placesKept();
+    }
+    for (Shelf shelf : byWholeNumber.values()) {
+      kept += shelf.placesKept();
+    }
+    for (InvoiceSet set : ownOfNumber.values()) {
+      kept += set.placesKept();
+    }
+    for (Numbered numbered : numbers) {
+      kept += numbered.set().placesKept();
+    }
+    return kept;
   }
 
   static String wholeNumber(InvoiceNumber number) {
@@ -104,176 +142,99 @@ final class InvoiceIndex {
     return variants;
   }
 
-  private static BigInteger rupees(BigDecimal amount) {
-    return amount.setScale(0, RoundingMode.FLOOR).toBigIntegerExact();
-  }
-
-  int earlierGroupKeyCount() {
-    return earlierGroupKeys.size();
-  }
-
-  /** An empty list for a caller that builds a list to keep, such as the invoices of one kind. */
-  InvoiceList newList() {
-    return new InvoiceList(budget);
-  }
-
   List<Known> all() {
     return all;
   }
 
-  /** The invoices of one supplier whose last number group is this one. */
-  List<Known> withLastGroup(String supplierTin, String lastGroup) {
-    return byLastGroup.getOrDefault(new Key(supplierTin, lastGroup), List.of());
+  void markUsed(Known invoice) {
+    for (Place on : places.get(invoice.rank())) {
+      on.shelf().markUsed(on.place());
+    }
   }
 
-  /** The invoices of every supplier whose tidied number is this one. */
-  List<Known> withWholeNumber(InvoiceNumber number) {
-    if (number.groups().isEmpty()) {
-      return List.of();
+  void name(Known invoice) {
+    Place on = places.get(invoice.rank()).get(0);
+    on.shelf().name(on.place());
+  }
+
+  boolean isNamed(Known invoice) {
+    for (Place on : places.get(invoice.rank())) {
+      if (on.shelf().isNamed(on.place())) {
+        return true;
+      }
     }
-    return byWholeNumber.getOrDefault(wholeNumber(number), List.of());
+    return false;
+  }
+
+  /** The invoices of one supplier whose amounts agree with these, whatever their numbers. */
+  Selection agreeing(String supplierTin, BigDecimal net, BigDecimal vat) {
+    return bySupplier.getOrDefault(supplierTin, noInvoices).agreeing(net, vat);
+  }
+
+  /** The invoices of one supplier with this very number, whatever the amounts. */
+  Selection sameNumber(String supplierTin, InvoiceNumber number) {
+    Shelf shelf = withLastGroup(supplierTin, number);
+    Numbered numbered = byTinAndNumber.get(new Key(supplierTin, wholeNumber(number)));
+    return numbered == null ? shelf.nothing() : shelf.of(numbered.set());
   }
 
   /**
    * The invoices of one supplier whose number is the same as, or a short form of, this number,
    * whatever the amounts and whether used or not.
    */
-  InvoiceList numberFits(String supplierTin, InvoiceNumber number) {
-    String last = number.lastGroup();
-    if (last == null) {
-      return new InvoiceList(budget);
+  Selection numberFits(String supplierTin, InvoiceNumber number) {
+    Shelf shelf = withLastGroup(supplierTin, number);
+    if (shelf == noInvoices) {
+      return shelf.nothing();
     }
-    // Records with the same tidied number share one list, which is never changed afterwards.
-    return numberFitsCache.computeIfAbsent(
-        new Key(supplierTin, wholeNumber(number)),
-        k -> {
-          InvoiceList fits = new InvoiceList(budget);
-          fits.addAll(byTinAndWholeNumber.getOrDefault(k, List.of())); // the same number
-          for (Known known : shortFormCandidates(supplierTin, number)) {
-            // A key can be shared by chance (a hash), so supplier and number are checked here.
-            if (known.line().supplierTin().equals(supplierTin)
-                && number.isShortFormOf(known.number())) {
-              fits.add(known);
-            }
-          }
-          fits.sort(Comparator.comparingInt(Known::rank));
-          return fits;
-        });
-  }
-
-  /**
-   * The invoices that can have this number in a short form, in order. A short form keeps its last
-   * group and every other group it has, so each of its earlier groups is also an earlier group of
-   * the invoice. The invoices are looked up by the earlier group that fewest of them have, and the
-   * caller checks each one with {@code isShortFormOf}.
-   */
-  private List<Known> shortFormCandidates(String supplierTin, InvoiceNumber number) {
     List<String> groups = number.groups();
-    String last = number.lastGroup();
-    if (groups.size() < 2) {
-      return withLastGroup(supplierTin, last);
-    }
-    String rarestKey = null;
-    int rarest = Integer.MAX_VALUE;
-    for (String group : groups.subList(0, groups.size() - 1)) {
-      String key = earlierGroupKey(supplierTin, last, group);
-      int count = earlierGroupKeys.count(key);
-      if (count < rarest) {
-        rarest = count;
-        rarestKey = key;
-      }
-    }
-    List<Known> candidates = new ArrayList<>(rarest);
-    for (int place = 0; place < rarest; place++) {
-      candidates.add(all.get(earlierGroupKeys.rank(rarestKey, place)));
-    }
-    return candidates;
+    return shelf.havingInOrder(groups.subList(0, groups.size() - 1));
   }
 
-  /**
-   * The most invoices of one supplier that {@link #agreeing} could return: the size of the three
-   * VAT buckets it reads. It costs three lookups, so a caller can ask it before building a list.
-   */
-  int agreeingAtMost(String supplierTin, BigDecimal vat) {
-    BigInteger rupees = rupees(vat);
-    int count = 0;
-    for (int step = -1; step <= 1; step++) {
-      Key key = new Key(supplierTin, rupees.add(BigInteger.valueOf(step)).toString());
-      count += byVatRupee.getOrDefault(key, List.of()).size();
+  private Shelf withLastGroup(String supplierTin, InvoiceNumber number) {
+    String last = number.lastGroup();
+    return last == null
+        ? noInvoices
+        : byLastGroup.getOrDefault(new Key(supplierTin, last), noInvoices);
+  }
+
+  /** The invoices of every other supplier with this very number. */
+  Selection otherSuppliers(String supplierTin, InvoiceNumber number) {
+    String whole = wholeNumber(number);
+    Shelf shelf = number.groups().isEmpty() ? null : byWholeNumber.get(whole);
+    if (shelf == null) {
+      return noInvoices.nothing();
     }
-    return count;
+    InvoiceSet own = ownOfNumber.get(new Key(supplierTin, whole));
+    return own == null ? shelf.all() : shelf.all().without(shelf.of(own));
   }
 
   /**
    * The first invoice, in order, of this supplier whose amounts agree with these and whose number
-   * is one slip from this number. Null if there is none. Same answer as walking all the invoices
-   * whose amounts agree, but only the invoices with a nearly equal number are looked at.
+   * is one slip from this number. Null if there is none. Same answer as walking all the invoices,
+   * but only the numbers that share a key with this one are looked at. There are only so many of
+   * them, because they all are one character away.
    */
   Known firstMistyped(String supplierTin, InvoiceNumber number, BigDecimal net, BigDecimal vat) {
-    if (number.groups().isEmpty()) {
-      return null;
-    }
-    List<Known> agreeing = agreeing(supplierTin, net, vat);
-    if (agreeing.isEmpty()) {
-      return null;
-    }
-    List<String> keys = new ArrayList<>();
-    int candidateCount = 0;
-    for (String variant : oneDeletionVariants(wholeNumber(number))) {
-      String key = supplierTin + "/" + variant;
-      keys.add(key);
-      candidateCount += oneSlipKeys.count(key);
-    }
-    // Walk the shorter side. Both give the first one in order, so the answer is the same.
-    if (agreeing.size() <= candidateCount) {
-      for (Known known : agreeing) {
-        if (number.kindAgainst(known.number()) == InvoiceNumber.Kind.MISTYPED) {
-          return known;
-        }
-      }
+    if (number.groups().isEmpty() || agreeing(supplierTin, net, vat).isEmpty()) {
       return null;
     }
     Known first = null;
-    for (String key : keys) {
+    for (String variant : oneDeletionVariants(wholeNumber(number))) {
+      String key = supplierTin + "/" + variant;
       int count = oneSlipKeys.count(key);
-      for (int place = 0; place < count; place++) {
-        Known known = all.get(oneSlipKeys.rank(key, place));
-        if (first != null && known.rank() >= first.rank()) {
-          break; // the list is in order, so nothing later in it can be earlier
-        }
-        InvoiceLine line = known.line();
-        // A key can be shared by chance (a hash), so the invoice is checked with the real rule.
-        if (line.supplierTin().equals(supplierTin)
-            && number.kindAgainst(known.number()) == InvoiceNumber.Kind.MISTYPED
-            && Amounts.agree(net, vat, line.netLeft(), line.vatLeft())) {
-          first = known;
-          break;
+      for (int i = 0; i < count; i++) {
+        Numbered other = numbers.get(oneSlipKeys.rank(key, i));
+        // A key can be shared by chance (a hash), so supplier and number are checked here.
+        if (other.supplierTin().equals(supplierTin)
+            && number.kindAgainst(other.number()) == InvoiceNumber.Kind.MISTYPED) {
+          Known known = other.shelf().firstAgreeing(other.set(), net, vat);
+          if (known != null && (first == null || known.rank() < first.rank())) {
+            first = known;
+          }
         }
       }
     }
     return first;
-  }
-
-  /**
-   * The invoices of one supplier whose amounts agree with these, whatever their numbers and whether
-   * used or not. The VAT left is looked up by whole rupees, one rupee either side. When every
-   * invoice of the three buckets agrees, which is common, the answer is the list of the buckets
-   * itself and records with different amounts share it.
-   */
-  List<Known> agreeing(String supplierTin, BigDecimal net, BigDecimal vat) {
-    BigInteger rupees = rupees(vat);
-    InvoiceList union =
-        bucketUnions.computeIfAbsent(
-            new Key(supplierTin, rupees.toString()),
-            k -> {
-              InvoiceList list = new InvoiceList(budget);
-              for (int step = -1; step <= 1; step++) {
-                Key key = new Key(supplierTin, rupees.add(BigInteger.valueOf(step)).toString());
-                list.addAll(byVatRupee.getOrDefault(key, List.of()));
-              }
-              list.sort(Comparator.comparingInt(Known::rank));
-              return list;
-            });
-    return union.agreeing(net, vat);
   }
 }

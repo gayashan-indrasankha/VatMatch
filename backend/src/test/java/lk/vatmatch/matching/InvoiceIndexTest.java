@@ -81,9 +81,6 @@ class InvoiceIndexTest {
     InvoiceIndex index = new InvoiceIndex(invoices);
 
     assertThat(index.oneSlipKeyCount()).isBetween(100 * 40, 100 * (40 + 1));
-    // The keys of the earlier groups: one for each different group but the last, so at most 39
-    // more.
-    assertThat(index.earlierGroupKeyCount()).isBetween(100 * 20, 100 * 39);
   }
 
   @Test
@@ -110,7 +107,7 @@ class InvoiceIndexTest {
           }
         }
 
-        assertThat(index.numberFits(tin, typed))
+        assertThat(index.numberFits(tin, typed).first(Integer.MAX_VALUE))
             .as("number %s of %s", typed, tin)
             .isEqualTo(expected);
       }
@@ -130,21 +127,10 @@ class InvoiceIndexTest {
   }
 
   @Test
-  void neverNamesAnInvoiceOfAnotherSupplierWhenTwoKeysShareAHash() {
-    String[] tins = tinsThatShareAHash("/1/X");
-    // An invoice of the other supplier has X as an earlier group and 1 as its last group.
-    InvoiceIndex index =
-        new InvoiceIndex(List.of(invoice(1, tins[1], "G-X-1", "1000.00", "180.00")));
-
-    assertThat(index.numberFits(tins[0], InvoiceNumber.tidy("X-1"))).isEmpty();
-    assertThat(index.numberFits(tins[1], InvoiceNumber.tidy("X-1"))).hasSize(1);
-  }
-
-  @Test
   void neverNamesAMistypedInvoiceOfAnotherSupplierWhenTwoKeysShareAHash() {
     String[] tins = tinsThatShareAHash("/X|");
     // X-2 of the other supplier is one slip from X-1 and shares the key "X|". Two invoices of the
-    // first supplier agree in amount, so the lookup by key is the side that is walked.
+    // first supplier agree in amount, so the lookup by key has to leave out the other supplier.
     InvoiceIndex index =
         new InvoiceIndex(
             List.of(

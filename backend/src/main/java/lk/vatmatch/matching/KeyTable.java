@@ -3,18 +3,18 @@ package lk.vatmatch.matching;
 import java.util.Arrays;
 
 /**
- * Many text keys, each with the ranks of the invoices under it, kept as one sorted array of numbers
- * instead of one map entry for each key. An entry is 8 bytes, so even 40 keys for each of 50,000
- * invoices stay small.
+ * Many text keys, each with the places of the invoice numbers under it, kept as one sorted array of
+ * numbers instead of one map entry for each key. An entry is 8 bytes, so even 40 keys for each of
+ * 50,000 invoices stay small.
  *
- * <p>A key is stored as a 32-bit hash. Two different keys can share a hash, so a lookup may name an
- * invoice that does not belong to the key. Every caller therefore checks what it gets with the real
+ * <p>A key is stored as a 32-bit hash. Two different keys can share a hash, so a lookup may name a
+ * number that does not belong to the key. Every caller therefore checks what it gets with the real
  * rule, and a wrong guess only costs time, never a wrong match.
  */
 final class KeyTable {
 
-  // The hash is in the upper 32 bits and the rank in the lower 32, so one sort puts the entries of
-  // one key together, in the order of the ranks.
+  // The hash is in the upper 32 bits and the value in the lower 32, so one sort puts the entries of
+  // one key together, in the order of the values.
   private long[] entries = new long[16];
   private int size;
   private boolean sealed;
@@ -48,14 +48,14 @@ final class KeyTable {
     return size;
   }
 
-  /** How many invoices are under this key. */
+  /** How many values are under this key. */
   int count(String key) {
     long start = (long) hash(key) << 32;
-    // A rank is below 2^31, so every entry of this key is below start + 2^31.
+    // A value is below 2^31, so every entry of this key is below start + 2^31.
     return lowerBound(start + (1L << 31)) - lowerBound(start);
   }
 
-  /** The rank of the invoice at this place among those under the key, in order of rank. */
+  /** The value at this place among those under the key, smallest first. */
   int rank(String key, int place) {
     return (int) entries[lowerBound((long) hash(key) << 32) + place];
   }

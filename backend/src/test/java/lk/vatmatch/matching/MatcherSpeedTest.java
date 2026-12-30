@@ -4,6 +4,7 @@ import static lk.vatmatch.matching.Lines.*;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 
+import java.math.BigDecimal;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
@@ -282,5 +283,69 @@ class MatcherSpeedTest {
   @Test
   void keepsMemorySmallWhenRecordsWithDifferentAmountsAndNumbersFitEveryInvoiceByAmountOnly() {
     keepsMemorySmallWhenEveryRecordHasItsOwnAmountsThatAgreeWithEveryInvoice(20000, false);
+  }
+
+  /**
+   * Nets spread over Rs 20.00 and one VAT amount, so a record agrees with only about one invoice in
+   * ten of a long list. Every record is a short form of every invoice and has its own net amount.
+   */
+  @Test
+  void endsInTimeWhenTheAmountsOfEveryRecordAgreeWithOneInvoiceInTen() {
+    int count = 20000;
+    List<InvoiceLine> invoices = new ArrayList<>();
+    List<PurchaseLine> records = new ArrayList<>();
+    for (int i = 0; i < count; i++) {
+      invoices.add(invoice(i + 1, A, "Q" + letters(i) + "-1", cents(100000 + i % 2000), "180.00"));
+      records.add(record("PV-" + (i + 1), A, "1", cents(100100 + i % 1800), "180.00"));
+    }
+
+    Matching m =
+        assertTimeoutPreemptively(Duration.ofSeconds(5), () -> Matcher.match(records, invoices));
+
+    // Ten invoices have each net amount, and 201 net amounts are within Rs 1.00 of a record.
+    assertThat(m.outcomes())
+        .allMatch(o -> o.reason() == Reason.SEVERAL_INVOICES_FIT && o.couldBe() == 2010);
+    assertThat(m.unrecordedInvoiceIds()).isEmpty();
+  }
+
+  private static String cents(int cents) {
+    return BigDecimal.valueOf(cents, 2).toPlainString();
+  }
+
+  /** The groups A, 1, B, 2 up to H, 8. A record picks some of them. */
+  private static final String[] SIXTEEN = "A 1 B 2 C 3 D 4 E 5 F 6 G 7 H 8".split(" ");
+
+  private static String pickedGroups(int picked) {
+    StringBuilder number = new StringBuilder();
+    for (int bit = 0; bit < SIXTEEN.length; bit++) {
+      if ((picked & (1 << bit)) != 0) {
+        number.append(SIXTEEN[bit]).append('-');
+      }
+    }
+    return number.append('Z').toString();
+  }
+
+  @Test
+  void matchesTwentyThousandDifferentNumbersThatAreEachAShortFormOfEveryInvoice() {
+    int count = 20000;
+    List<InvoiceLine> invoices = new ArrayList<>();
+    List<PurchaseLine> records = new ArrayList<>();
+    for (int i = 1; i <= count; i++) {
+      String number = "A-1-B-2-C-3-D-4-E-5-F-6-G-7-H-8-Q" + letters(i) + "-Z";
+      invoices.add(invoice(i, A, number, "1000.00", "180.00"));
+      records.add(record("PV-" + i, A, pickedGroups(i), "1000.00", "180.00"));
+    }
+    assertThat(records.stream().map(PurchaseLine::invoiceNumber).distinct().count())
+        .isEqualTo(count);
+
+    Matching m =
+        assertTimeoutPreemptively(Duration.ofSeconds(5), () -> Matcher.match(records, invoices));
+
+    assertThat(m.outcomes())
+        .allMatch(o -> o.reason() == Reason.SEVERAL_INVOICES_FIT && o.couldBe() == count);
+    assertThat(m.outcomes())
+        .allSatisfy(o ->
+            assertThat(o.couldBeIds()).hasSize(20).isEqualTo(m.outcomes().get(0).couldBeIds()));
+    assertThat(m.unrecordedInvoiceIds()).isEmpty();
   }
 }
