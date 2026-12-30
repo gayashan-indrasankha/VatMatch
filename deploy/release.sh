@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Starts one image on one environment and waits until that version answers. Going back is the same command with an older image.
+# Starts one image on one environment and waits until that version answers. Going back starts an older image the same way: this command on staging, the Release workflow on production.
 # Use:  bash deploy/release.sh <staging|production> <ghcr.io/owner/name@sha256:...> [commit] [--going-back]
 # --going-back is the fourth word. Without a commit, give "" as the third one.
 # Production only starts an image of this repository that staging runs now (deploy/guard.mjs). --going-back starts an older image
@@ -48,9 +48,14 @@ answering="$(az containerapp show --subscription "$subscription" -g "$group" -n 
 [[ -n "$answering" ]] || { echo "FAIL The application has no ready revision, so there is nothing to go back to"; exit 1; }
 before="$(az containerapp revision show --subscription "$subscription" -g "$group" -n "$app" --revision "$answering" --query "properties.template.containers[0].image" -o tsv)"
 back="bash deploy/release.sh $environment $before"
-# For production the command must also run on a PC, where nothing sets GITHUB_REPOSITORY for deploy/guard.mjs. The guard has
-# just accepted this repository, so it is written into the command. The "" stands for the commit, which is read from the label.
-[[ "$environment" != production ]] || back="GITHUB_REPOSITORY=${GITHUB_REPOSITORY,,} $back \"\" --going-back"
+# Production goes back through the Release workflow, never by a command on a PC: only the workflow waits for Gayashan's approval
+# in the environment "production". The form asks for the commit of the old image, so it is read from its label here. A label
+# that cannot be read must not stop the release.
+if [[ "$environment" == production ]]; then
+  before_commit="$(docker pull --quiet "$before" > /dev/null && docker inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$before")" || before_commit=""
+  [[ "$before_commit" =~ ^[0-9a-f]{40}$ ]] || before_commit="(its label could not be read: on the repository's Packages page, take the 40-digit tag of the version with this digest)"
+  back="Actions, workflow \"Release\", with image $before, commit $before_commit and going_back ticked"
+fi
 echo "Now running: $before (revision $answering)"
 echo "Starting:    $image (commit ${commit:0:7})"
 

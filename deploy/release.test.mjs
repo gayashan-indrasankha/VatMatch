@@ -11,8 +11,10 @@ const IMAGE = `ghcr.io/owner/vatmatch@sha256:${'a'.repeat(64)}`;
 const OLD = `ghcr.io/owner/vatmatch@sha256:${'b'.repeat(64)}`;
 const TYPED = 'c'.repeat(40);
 const LABEL = 'd'.repeat(40);
+const OLD_LABEL = 'e'.repeat(40);
 
-function release(args, { repository = 'Owner/VatMatch' } = {}) {
+// oldLabel '' plays an image before whose label cannot be read: the pull fails.
+function release(args, { repository = 'Owner/VatMatch', oldLabel = OLD_LABEL } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'fake-release-')).replace(/\\/g, '/');
   try {
     cpSync(new URL('./', import.meta.url), `${dir}/deploy`, { recursive: true });
@@ -26,7 +28,11 @@ function release(args, { repository = 'Owner/VatMatch' } = {}) {
       writeFileSync(`${dir}/bin/${name}`, `#!/usr/bin/env bash\n${body}\n`);
       chmodSync(`${dir}/bin/${name}`, 0o755);
     };
-    put('docker', `case "$1" in pull) exit 0;; inspect) echo ${LABEL};; esac`);
+    put('docker', `
+label=${LABEL}
+[[ "\${@: -1}" != ${OLD} ]] || label="${oldLabel}"
+[[ -n "$label" ]] || exit 1
+[[ "$1" != inspect ]] || echo "$label"`);
     put('curl', 'exit 1');
     // Every update is refused, so the script never goes on to the smoke check.
     put('az', `
@@ -105,11 +111,28 @@ test('the Release workflow hands "going back" to release.sh as the fourth word',
   assert.equal(workflowStep({ COMMIT: LABEL, GOING_BACK: 'false' }).stdout, `[production][${IMAGE}][${LABEL}]`);
 });
 
-test('the way back that is printed for production runs as printed on a PC: it names the repository and goes back on purpose', () => {
-  const r = release(`production ${IMAGE} ${LABEL} --going-back`);
-  const printed = r.stdout.match(/To go back, if anything changed: (.*)/)?.[1];
-  assert.equal(printed, `GITHUB_REPOSITORY=owner/vatmatch bash deploy/release.sh production ${OLD} "" --going-back`, r.stdout);
-  // The printed words, given back to the script from a shell that does not know the repository, get as far as the update again.
-  const again = release(printed.replace(/^.*?release\.sh /, ''), { repository: printed.match(/^GITHUB_REPOSITORY=(\S+)/)[1] });
+const wayBack = (r) => r.stdout.match(/To go back, if anything changed: (.*)/)?.[1];
+
+test('the way back that is printed for production is the Release workflow, and its words get as far as the update', () => {
+  const printed = wayBack(release(`production ${IMAGE} ${LABEL} --going-back`));
+  const words = printed?.match(/^Actions, workflow "Release", with image (\S+), commit ([0-9a-f]{40}) and going_back ticked$/);
+  assert.ok(words, printed);
+  assert.deepEqual(words.slice(1), [OLD, OLD_LABEL]);
+  const workflow = readFileSync(new URL('../.github/workflows/release.yml', import.meta.url), 'utf8');
+  assert.match(workflow, /^name: Release\r?$/m);
+  for (const input of ['image', 'commit', 'going_back']) assert.match(workflow, new RegExp(`^ {6}${input}:`, 'm'));
+  // What a person types into the form, given to the step of the workflow, and the step's words given to release.sh.
+  const step = workflowStep({ IMAGE: words[1], COMMIT: words[2], GOING_BACK: 'true' });
+  const again = release([...step.stdout.matchAll(/\[([^\]]*)\]/g)].map((m) => m[1]).join(' '));
   assert.ok(updated(again), again.stdout + again.stderr);
+});
+
+test('a label of the image before that cannot be read does not stop the release, and the line says where to look', () => {
+  const r = release(`production ${IMAGE} ${LABEL} --going-back`, { oldLabel: '' });
+  assert.ok(updated(r), r.stdout + r.stderr);
+  assert.match(wayBack(r), new RegExp(`with image ${OLD}, commit \\(its label could not be read: .*Packages.*\\) and going_back ticked$`));
+});
+
+test('the way back that is printed for staging is the command', () => {
+  assert.equal(wayBack(release(`staging ${IMAGE} ${TYPED}`)), `bash deploy/release.sh staging ${OLD}`);
 });
