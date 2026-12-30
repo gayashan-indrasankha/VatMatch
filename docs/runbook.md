@@ -128,6 +128,34 @@ Finding 1.1 of the review (docs/status/findings.md) was a purchase file in which
 
 So VM-32 is what keeps the server up. **Not proven yet:** the same upload on staging itself, which happens only after VM-32 is merged.
 
+## Running it on a PC
+
+[The README](../README.md#start-it-on-your-own-computer) has the three commands that start the database, the server and the screens.
+
+| To | Do |
+|---|---|
+| Stop | Ctrl+C in both terminals, then `docker compose stop` in the main folder. The data stays |
+| Start again | The same three commands |
+| Begin with an empty database | `docker compose down --volumes`, then start again. **This deletes the local data for good.** The sample month is loaded again |
+
+## Restoring a copy of the database
+
+Neon can go back up to 6 hours by itself. For anything older, a copy made with `pg_dump` is restored into an **empty** database, never over the damaged one. These are the commands, shown for a PostgreSQL 18 container called `db`. For Neon, the same two programs get the direct address with `--host` and `--username`. They ask for the password, which is never written on the command line.
+
+```text
+docker exec db pg_dump -U vatmatch -d vatmatch --format=custom --no-owner --no-privileges > vatmatch.dump
+docker exec -i empty-db pg_restore -U vatmatch -d vatmatch --no-owner --no-privileges --exit-on-error --single-transaction < vatmatch.dump
+```
+
+Run them in Git Bash. Windows PowerShell 5.1 changes the bytes of a file written with `>`, and has no `<`. With `--single-transaction`, the restore brings back everything or nothing. Afterwards, compare the number of rows in every table, start the application on the restored database, and only then switch to it.
+
+| Tried | Result |
+|---|---|
+| 31 December 2026, on the PC, with the sample month, the October samples and one approval of 4 records. The code was a local trial merge of main with VM-32, 33, 61, 62, 63 and 65 | The copy had 233,931 bytes. All 17 tables had the same number of rows, and the sequences, triggers, constraints and indexes were the same. The application started on the restored database and showed the 4 approved records with Rs 18,540.00 |
+| The same copy again, into the database that was now filled | Refused with an error, as it should be |
+
+**Not tried yet:** a copy of a Neon database. VM-34 does that once.
+
 ## When something goes wrong
 
 | What you see | What to do |
