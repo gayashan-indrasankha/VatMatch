@@ -102,6 +102,22 @@ class MatcherRulesTest {
     }
 
     @Test
+    void theEarliestIsMatchedAlsoWhenAnEarlierRecordOfAnotherSpellingCameFirst() {
+      // PV-1 puts the number "125" first without claiming anything. Of the two claims, the one with
+      // "COL-125" is earlier than the second record with "125".
+      Matching m =
+          match(
+              List.of(
+                  record("PV-1", A, "125", "2026-10-01", "5000.00", "900.00"),
+                  record("PV-2", A, "COL-125", "2026-10-02", NET, VAT),
+                  record("PV-3", A, "125", "2026-10-03", NET, VAT)),
+              List.of(inv(10, "26OCT_COL_00125")));
+
+      assertThat(of(m, 2).reason()).isEqualTo(Reason.SHORT_NUMBER);
+      assertThat(of(m, 3).reason()).isEqualTo(Reason.INVOICE_ALREADY_USED);
+    }
+
+    @Test
     void onTheSameDateTheSmallerReferenceIsMatchedWhateverTheIds() {
       // The id of the earlier reference is the larger one on purpose.
       PurchaseLine first =
