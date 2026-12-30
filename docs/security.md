@@ -135,7 +135,7 @@ VatMatch is not certified, not legally reviewed and not connected to a tax syste
 | Any visitor can reset the demo while someone else uses it | It is a shared demo. The screen says so, and the history shows the reset |
 | The application's database user could empty the history with `TRUNCATE` | The demo reset needs it. A real system would use a second user for that |
 | Staging has the same public accounts | It has the same made-up data |
-| **Not accepted yet, Gayashan decides.** A month made for the purpose can still keep the matcher busy for about 30 seconds: 50,000 records of one supplier that all have different long numbers with many repeated groups ([the measured months](learn/matching.md)). Other imports and approvals of the company are refused with 503 meanwhile | Proposed reason: the numbers have to be made up to be slow, no result is wrong, the server does not run out of memory, and the demo has only made-up data. The two slow months found before are fixed (VM-63) |
+| A month made for the purpose can still keep the matcher busy for about 30 seconds: 50,000 records of one supplier that all have different long numbers with many repeated groups ([the measured months](learn/matching.md)). Other imports and approvals of the company are refused with 503 meanwhile | The numbers have to be made up to be slow, no result is wrong, the server does not run out of memory, and the demo has only made-up data. The two slow months found before are fixed (VM-63). Gayashan accepted this on 30 December 2026 |
 
 ## When something is found
 
