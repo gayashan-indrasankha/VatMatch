@@ -5,7 +5,9 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, writeFileSync, chmodSync, cpSync, readFileSync, existsSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
+import { once } from 'node:events';
+import { createServer } from 'node:net';
 
 const IMAGE = `ghcr.io/owner/vatmatch@sha256:${'a'.repeat(64)}`;
 const OLD = `ghcr.io/owner/vatmatch@sha256:${'b'.repeat(64)}`;
@@ -14,12 +16,12 @@ const LABEL = 'd'.repeat(40);
 const OLD_LABEL = 'e'.repeat(40);
 
 // oldLabel '' plays an image before whose label cannot be read: the pull fails.
-function release(args, { repository = 'Owner/VatMatch', oldLabel = OLD_LABEL } = {}) {
+function release(args, { repository = 'Owner/VatMatch', oldLabel = OLD_LABEL, stagingUrl = 'http://127.0.0.1:9' } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'fake-release-')).replace(/\\/g, '/');
   try {
     cpSync(new URL('./', import.meta.url), `${dir}/deploy`, { recursive: true });
     const all = JSON.parse(readFileSync(`${dir}/deploy/environments.json`, 'utf8'));
-    all.staging = { ...all.staging, resourceGroup: 'fake-rg', app: 'fake-staging', url: 'http://127.0.0.1:9' };
+    all.staging = { ...all.staging, resourceGroup: 'fake-rg', app: 'fake-staging', url: stagingUrl };
     all.production = { ...all.staging, app: 'fake-prod' };
     writeFileSync(`${dir}/deploy/environments.json`, JSON.stringify(all));
 
@@ -135,4 +137,49 @@ test('a label of the image before that cannot be read does not stop the release,
 
 test('the way back that is printed for staging is the command', () => {
   assert.equal(wayBack(release(`staging ${IMAGE} ${TYPED}`)), `bash deploy/release.sh staging ${OLD}`);
+});
+
+// A made-up staging on this PC that answers /api/info with one commit. It is its own process, because spawnSync blocks this one.
+// It ends by itself after a minute, should this process be stopped before it can stop it.
+async function withStaging(commit, use) {
+  const code = `require('node:http').createServer((q, a) => a.end(JSON.stringify({ commit: q.url === '/api/info' ? process.argv[1] : null })))
+    .listen(0, '127.0.0.1', function () { console.log(this.address().port); });
+    setTimeout(() => process.exit(), 60_000);`;
+  const server = spawn(process.execPath, ['-e', code, commit], { stdio: ['ignore', 'pipe', 'inherit'] });
+  try {
+    const [port] = await once(server.stdout, 'data', { signal: AbortSignal.timeout(20_000) });
+    return use(`http://127.0.0.1:${String(port).trim()}`);
+  } finally {
+    server.kill();
+  }
+}
+
+// A port that was free a moment ago and that nothing listens on.
+async function deadAddress() {
+  const server = createServer().listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  const { port } = server.address();
+  server.close();
+  await once(server, 'close');
+  return `http://127.0.0.1:${port}`;
+}
+
+test('production: an image that staging does not run is refused before any update', async () => {
+  const r = await withStaging(TYPED, (stagingUrl) => release(`production ${IMAGE} ${LABEL}`, { stagingUrl }));
+  assert.equal(r.status, 1, r.stdout + r.stderr);
+  assert.match(r.stderr, new RegExp(`Staging runs ${TYPED}, not ${LABEL}`));
+  assert.ok(!updated(r), r.log);
+});
+
+test('production: a staging that does not answer is a refusal before any update', async () => {
+  const r = release(`production ${IMAGE} ${LABEL}`, { stagingUrl: await deadAddress() });
+  assert.equal(r.status, 1, r.stdout + r.stderr);
+  assert.match(r.stderr, /Staging did not answer/);
+  assert.ok(!updated(r), r.log);
+});
+
+test('production: the image that staging runs reaches the update', async () => {
+  const r = await withStaging(LABEL, (stagingUrl) => release(`production ${IMAGE} ${LABEL}`, { stagingUrl }));
+  assert.match(r.stdout, /The image is the one that staging runs/, r.stdout + r.stderr);
+  assert.ok(updated(r), r.stdout + r.stderr);
 });
