@@ -7,7 +7,10 @@ const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf
 
 // The files of deploy/ that a release needs, written out on purpose: a new one must be a decision made in this file.
 // A release is release.sh, what it starts (config.mjs, smoke.mjs, lib.sh, environments.json) and check-image.mjs of Publish.
-const USED = ['check-image.mjs', 'config.mjs', 'environments.json', 'guard.mjs', 'lib.sh', 'release.sh', 'smoke.mjs'];
+const USED = ['check-image.mjs', 'config.mjs', 'environments.json', 'lib.sh', 'release.sh', 'smoke.mjs'];
+// Only the production release uses guard.mjs, which starts by hand. A change of it alone would build an image and release it
+// to staging, which does not run it.
+const PRODUCTION_ONLY = ['guard.mjs'];
 
 // Names of deploy/ files that release.sh, lib.sh, config.mjs, smoke.mjs and check-image.mjs point to.
 function named() {
@@ -32,5 +35,10 @@ test('a change of a file in deploy/ that a release uses starts Publish, so it re
 });
 
 test('release.sh and its helpers name no file of deploy/ that is missing from the list above', () => {
-  assert.deepEqual(named().filter((f) => !USED.includes(f)), []);
+  assert.deepEqual(named().filter((f) => !USED.includes(f) && !PRODUCTION_ONLY.includes(f)), []);
+});
+
+test('a change of a file that only production uses does not start Publish', () => {
+  const paths = pathsOfPublish();
+  assert.deepEqual(PRODUCTION_ONLY.filter((f) => paths.includes(`deploy/${f}`)), []);
 });

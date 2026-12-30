@@ -43,8 +43,8 @@ test('no repository known means a refusal, not a pass', () => {
   assert.match(problemsWith({ ...good, repository: '' }).join('\n'), /GITHUB_REPOSITORY/);
 });
 
-test('release.sh asks the guard before production changes, and Release has the going-back input', () => {
-  assert.match(readFileSync(new URL('./release.sh', import.meta.url), 'utf8'), /guard\.mjs/);
+// That release.sh really asks the guard is shown in release.test.mjs.
+test('Release has the going-back input', () => {
   const workflow = readFileSync(new URL('../.github/workflows/release.yml', import.meta.url), 'utf8');
   assert.match(workflow, /going_back:/);
   assert.match(workflow, /GOING_BACK: \$\{\{ inputs\.going_back \}\}/);

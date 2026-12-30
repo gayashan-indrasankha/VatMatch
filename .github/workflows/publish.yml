@@ -22,7 +22,6 @@ on:
       - deploy/check-image.mjs
       - deploy/config.mjs
       - deploy/environments.json
-      - deploy/guard.mjs
       - deploy/lib.sh
       - deploy/release.sh
       - deploy/smoke.mjs
