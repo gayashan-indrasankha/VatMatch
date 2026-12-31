@@ -1,6 +1,6 @@
 # VatMatch: runbook
 
-Draft 1, 26 December 2026, written for VM-29 (staging). VM-33 completes it and VM-34 adds production. Staging exists and has been tried, except what is marked "not tried yet" below.
+How to run VatMatch on a PC and in Azure, and what to do when something breaks. Staging exists and has been tried, except what is marked "not tried yet" below. Production does not exist yet. VM-34 creates it and adds its steps here.
 
 ## What exists
 
@@ -30,7 +30,7 @@ The pages below were read on 26 December 2026, before anything was created. Page
 | Neon Free plan | 100 compute hours a project and month, up to 2 compute units. 1 GB of storage in a branch, 10 branches, suspends after 5 minutes idle. 6 hours of restore history. 5 GB of transfer a month. No card is mentioned for the plan | neon.com, Plans, updated 23 December 2026 | 0.25 compute units for 400 hours, and it sleeps when idle | Nothing without a plan change: when a limit is reached, compute is suspended and requests answer 402 until the next period or an upgrade |
 | Neon region | `aws-ap-southeast-1` (AWS Asia Pacific, Singapore) is listed | neon.com, Regions, updated 21 November 2026. The page does not say which Postgres versions exist, so the console is checked for version 18 when the project is made | The same | The same |
 | GitHub: container registry | Public packages are free. A private package counts against 500 MB on GitHub Free | [delivery.md](delivery.md#the-image) | Free once public | A private image over 500 MB |
-| GitHub: Actions | See [delivery.md, what it costs](delivery.md#what-it-costs). Every merge that changes the image now also builds it and starts staging, which uses minutes while the repository is private | Counted on 27 December 2026 from the run list: 187 runs in December used about 1,412 job minutes, each job rounded up to a whole minute. A pull request that changes code used 19 to 20, one that changes only documents 4, and Publish with Staging 5 | A merge that changes backend, frontend or the Dockerfile costs one checks run for each push to its pull request, and one Publish run | From 20:02 UTC on 26 December 2026 GitHub started no job: "The job was not started because recent account payments have failed or your spending limit needs to be increased." Gayashan looks at the billing page. Nothing is merged until checks run again |
+| GitHub: Actions | See [delivery.md, what it costs](delivery.md#what-it-costs). Every merge that changes the image now also builds it and starts staging, which uses minutes while the repository is private | Counted on 27 December 2026 from the run list: 187 runs in December used about 1,412 job minutes, each job rounded up to a whole minute. A pull request that changes code used 19 to 20, one that changes only documents 4, and Publish with Staging 5 | A merge that changes the backend, the frontend, the Dockerfile or one of the files that `publish.yml` names under `paths` costs one checks run for each push to its pull request, and one Publish run | From 20:02 UTC on 26 December 2026 GitHub started no job: "The job was not started because recent account payments have failed or your spending limit needs to be increased." Gayashan looks at the billing page. Nothing is merged until checks run again |
 
 **Stop rule.** If the portal shows a price for anything on this list, or the Azure CLI asks for a payment method, nothing more is created and Gayashan is told. `bash deploy/azure.sh cleanup` deletes the resource group with everything in it.
 
@@ -130,31 +130,39 @@ So VM-32 is what keeps the server up. **Not proven yet:** the same upload on sta
 
 ## Running it on a PC
 
-[The README](../README.md#start-it-on-your-own-computer) has the three commands that start the database, the server and the screens.
+[The README](../README.md#start-it-on-your-own-computer) has the commands that start the database, the server and the screens.
 
 | To | Do |
 |---|---|
-| Stop | Ctrl+C in both terminals, then `docker compose stop` in the main folder. The data stays |
-| Start again | The same three commands |
+| Stop | Ctrl+C in both terminals, then `docker compose stop` in the main folder |
+| Start again | The same commands as in the README. If the last reset is less than 20 hours old, the data is still there. **If it is older, the server empties the data and loads the sample month**, because the PC runs in demo mode too |
 | Begin with an empty database | `docker compose down --volumes`, then start again. **This deletes the local data for good.** The sample month is loaded again |
 
 ## Restoring a copy of the database
 
-Neon can go back up to 6 hours by itself. For anything older, a copy made with `pg_dump` is restored into an **empty** database, never over the damaged one. These are the commands, shown for a PostgreSQL 18 container called `db`. For Neon, the same two programs get the direct address with `--host` and `--username`. They ask for the password, which is never written on the command line.
+Neon can go back up to 6 hours by itself. For anything older, a copy made with `pg_dump` is restored into an **empty** database, never over the damaged one. The names `db` and `empty-db` stand for two PostgreSQL 18 containers.
 
 ```text
-docker exec db pg_dump -U vatmatch -d vatmatch --format=custom --no-owner --no-privileges > vatmatch.dump
-docker exec -i empty-db pg_restore -U vatmatch -d vatmatch --no-owner --no-privileges --exit-on-error --single-transaction < vatmatch.dump
+docker exec db pg_dump -U vatmatch -d vatmatch --format=custom --no-owner --no-privileges > reports/vatmatch.dump
+docker exec -i empty-db pg_restore -U vatmatch -d vatmatch --no-owner --no-privileges --exit-on-error --single-transaction < reports/vatmatch.dump
 ```
 
-Run them in Git Bash. Windows PowerShell 5.1 changes the bytes of a file written with `>`, and has no `<`. With `--single-transaction`, the restore brings back everything or nothing. Afterwards, compare the number of rows in every table, start the application on the restored database, and only then switch to it.
+Run them in Git Bash in the main folder. Windows PowerShell 5.1 changes the bytes of a file written with `>`, and has no `<`. Git ignores `reports/`, which matters because the copy holds the password hashes. With `--single-transaction`, the restore brings back everything or nothing.
 
-| Tried | Result |
+**Do not start the application in demo mode on a copy whose last reset is more than 20 hours old.** It empties the restored data at once and loads the sample month. So check the copy in this order:
+
+1. Compare the number of rows of every table in both databases with SQL, before any application uses the new one.
+2. To look at the data on the screens, start the application with `VATMATCH_DEMO=false`, and with BCrypt hashes in `VATMATCH_PREPARER_HASH` and `VATMATCH_APPROVER_HASH`. Nothing is reset then. The accounts are called `preparer` and `approver`, and they stay in the database.
+3. The public demo has demo mode on, so there an old copy only lives until the next start. Restoring one is useful to look at what happened, not to keep the data in the demo.
+
+| Tried on the PC on 31 December 2026 | Result |
 |---|---|
-| 31 December 2026, on the PC, with the sample month, the October samples and one approval of 4 records. The code was a local trial merge of main with VM-32, 33, 61, 62, 63 and 65 | The copy had 233,931 bytes. All 17 tables had the same number of rows, and the sequences, triggers, constraints and indexes were the same. The application started on the restored database and showed the 4 approved records with Rs 18,540.00 |
+| A copy with the sample month, the October samples and one approval of 4 records | 233,931 bytes. All 17 tables had the same number of rows, and the sequences, triggers, constraints and indexes were the same. Started in demo mode a few minutes after the reset, the application showed the 4 approved records with Rs 18,540.00 |
 | The same copy again, into the database that was now filled | Refused with an error, as it should be |
+| The same copy with every time in the history moved back by 21 hours, started in demo mode | The application reset the demo at start. None of the 4 approved records was left |
+| The same old copy, started with `VATMATCH_DEMO=false` and two hashes | No reset. The 4 approved records were there with Rs 18,540.00 |
 
-**Not tried yet:** a copy of a Neon database. VM-34 does that once.
+The application was a local trial merge of main with VM-32, 33, 61, 62, 63 and 65. **Not tried yet:** a copy of a Neon database, with its commands. VM-34 does that once and writes them here.
 
 ## When something goes wrong
 
