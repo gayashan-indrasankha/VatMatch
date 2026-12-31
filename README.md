@@ -2,7 +2,7 @@
 
 Before a company can claim back the VAT on a purchase, its own records and the invoices its suppliers reported have to agree. VatMatch compares the two, explains every mismatch, and lets an approver approve up to 5,000 safe records in one step.
 
-**Status: in development.** The features of version 1 are built and tested, and a copy for testing runs in Azure. It has no public address yet. A review of the whole code was done on 26 December 2026, and its fixes are being finished. The first release is still to come.
+**Status: in development.** The features of version 1 are built and tested, and a copy for testing runs in Azure. There is no public demo yet. A review of the whole code was done on 26 December 2026, and its fixes are being finished. The first release is still to come.
 
 ## What it does
 
@@ -36,7 +36,7 @@ Measured by hand on a development PC at commit `1e7c3ce`, with the median of fiv
 | Import a zip of 5,000 supplier files and match them | 2,359 ms |
 | Approve 5,000 matched records in one request | 177 ms |
 
-**Not measured again yet:** the fixes of the code review changed the matching code after `1e7c3ce`, so these numbers are measured again before the first release.
+**Not measured again yet:** the matching code was changed after the commits of both tables, `661af7a` and `1e7c3ce`. Both are measured again on the finished code before the first release.
 
 ## Start it on your own computer
 
@@ -67,7 +67,7 @@ You need Java 21, Node 24 and Docker.
 
 VatMatch is a portfolio project by Gayashan Indrasankha. AI coding agents wrote most of the code. Gayashan decided what it does, how it is built and when it is good enough.
 
-Each task had its own branch and pull request. A script checked that its tests ran and that it changed only its own files, and a separate reviewer agent read the pull requests before they were merged. One, which changed only documents, was merged without that review. At the end, three reviewers read the whole code base. They found 1 High, 6 Medium and 21 Low findings, which are listed with their fixes in [the findings](docs/status/findings.md).
+Each task had its own branch and pull request. A script checked that its tests ran and that it changed only its own files, and a separate reviewer agent read the pull requests before they were merged. One, which changed only documents, was merged without that review. At the end, three reviewers read the whole code base. They found 1 High, 6 Medium and 21 Low findings, which are listed in [the findings](docs/status/findings.md) with the task that each one was given to. Some of the Low ones stay open.
 
 It is one application with a Java 21 and Spring Boot server, a PostgreSQL database, and screens in React and TypeScript. GitHub Actions checks every pull request before it is merged. Depending on what changed, it runs the server, screen and browser tests, and it looks for secrets and for libraries with known security holes.
 
