@@ -587,7 +587,7 @@
         "2.7: a note says that the result changed since only when the result itself changed, not when only the possible invoices changed. A removed record still counts as a change. A test shows each case. changed_in_run, which approvals rely on, keeps its meaning. If this needs a change of docs/schema.sql, the engineer stops and says so",
         "1.2: in demo mode, an upload that would bring the rows and files that imports refused over 50,000 is refused as a whole with 400 FILE_REFUSED"
       ],
-      "tests": ["BodyLimitIT"], "verify": ["backend", "browser"]
+      "tests": ["BodyLimitIT", "DemoFullIT"], "verify": ["backend", "browser"]
     },
     {
       "id": "VM-61", "title": "Fix the screen findings of the review", "kind": "fix", "epic": "Release", "day": 6,

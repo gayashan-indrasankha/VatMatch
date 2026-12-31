@@ -624,7 +624,7 @@ Fixes for every High and Medium finding in the backend outside the matching code
 
 - **Who and where:** backend-engineer, on `fix/VM-32-fix-what-the-review-found`, in `backend/**`
 - **Read first:** [quality.md, gates](../quality.md#gates), [security.md, when something is found](../security.md#when-something-is-found)
-- **Tests that must exist and pass:** `BodyLimitIT`
+- **Tests that must exist and pass:** `BodyLimitIT`, `DemoFullIT`
 - **Checked with:** `mvnw -B -ntp verify`, `npm ci --no-audit --no-fund && npm run e2e`
 - **Accepted when:**
   - No High finding is open in the backend
