@@ -143,6 +143,7 @@ So VM-32 is what keeps the server up. **Not proven yet:** the same upload on sta
 Neon can go back up to 6 hours by itself. For anything older, a copy made with `pg_dump` is restored into an **empty** database, never over the damaged one. The names `db` and `empty-db` stand for two PostgreSQL 18 containers.
 
 ```text
+mkdir -p reports
 docker exec db pg_dump -U vatmatch -d vatmatch --format=custom --no-owner --no-privileges > reports/vatmatch.dump
 docker exec -i empty-db pg_restore -U vatmatch -d vatmatch --no-owner --no-privileges --exit-on-error --single-transaction < reports/vatmatch.dump
 ```
@@ -173,7 +174,7 @@ Tried on 31 December 2026 on the PC, with the image of the trial merge that is n
 | Half a core, as on staging | 3 | 58.3, 60.3 and 56.8 s | 42.3, 43.4 and 40.2 s | 20.1 to 22.5 s (two runs) | 834 MiB |
 | Four cores | 2 | 63.8 and 35.3 s | 33.2 and 24.7 s | 20.1 and 25.1 s (one run) | 851 MiB |
 
-All uploads answered 201, and the server was never stopped for its memory. The two runs with four cores differ a lot, and the reason is not known. **Not tried:** the same on staging itself, where a core may be slower and the database is further away.
+All uploads answered 201, and the server was never stopped for its memory. The two runs with four cores differ a lot, and the reason is not known. It is also not known why a whole upload needed only 20 to 25 s of processor time, while the matcher alone took about 30 s for numbers of the same shape on 30 December. So the slowest month can take longer than this table shows. **Not tried:** the same on staging itself, where a core may be slower and the database is further away.
 
 ## When something goes wrong
 
