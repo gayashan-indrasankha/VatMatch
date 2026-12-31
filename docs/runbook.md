@@ -164,6 +164,17 @@ Run them in Git Bash in the main folder. Windows PowerShell 5.1 changes the byte
 
 The application was a local trial merge of main with VM-32, 33, 61, 62, 63 and 65. **Not tried yet:** a copy of a Neon database, with its commands. VM-34 does that once and writes them here.
 
+## The slowest known month, with the limits of staging
+
+Tried on 31 December 2026 on the PC, with the image of the trial merge that is named under "Restoring a copy of the database". The server ran in a container with 1 GB of memory and no swap, demo mode, and its own PostgreSQL without limits. The month was written straight into the tables: 49,988 records and 50,000 invoices of one supplier, in the shape of the last row of [the measured months](learn/matching.md). Then `purchases.csv` with 12 records was uploaded through the API, and once more with one amount changed. Each upload matches everything again.
+
+| Processor limit | Runs | First upload, every result new | Second upload | Processor time of one upload | Highest memory |
+|---|---|---|---|---|---|
+| Half a core, as on staging | 3 | 58.3, 60.3 and 56.8 s | 42.3, 43.4 and 40.2 s | 20.1 to 22.5 s (two runs) | 834 MiB |
+| Four cores | 2 | 63.8 and 35.3 s | 33.2 and 24.7 s | 20.1 and 25.1 s (one run) | 851 MiB |
+
+All uploads answered 201, and the server was never stopped for its memory. The two runs with four cores differ a lot, and the reason is not known. **Not tried:** the same on staging itself, where a core may be slower and the database is further away.
+
 ## When something goes wrong
 
 | What you see | What to do |
