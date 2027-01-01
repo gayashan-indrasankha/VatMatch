@@ -80,6 +80,7 @@ Sizes are estimates of the agents' time from start to merge, with checks, review
 | [VM-54](#vm-54-measure-the-speed-after-the-last-matching-fix) | Measure the speed after the last matching fix (optional) | qa-engineer | S | 5 | VM-53 | Q3 |
 | [VM-56](#vm-56-land-the-speed-page-after-the-matcher-fix) | Land the speed page after the matcher fix | qa-engineer | S | 5 | VM-53 | Q3 |
 | [VM-57](#vm-57-check-pull-request-44-before-the-repository-is-public) | Check pull request 44 before the repository is public | lead | S | 6 | VM-56 | - |
+| [VM-74](#vm-74-redesign-the-screens) | Redesign the screens | lead | L | 8 | VM-37 | - |
 | [VM-38](#vm-38-simulate-a-tax-portal) | Simulate a tax portal (optional) | backend-engineer | L | 8 | VM-37 | - |
 
 ## VM-01 Add the development plan
@@ -1042,6 +1043,20 @@ The G5 row of docs/plan/roadmap.md says that pull request 44 still shows a path 
 - **Accepted when:**
   - Only the G5 row changes
   - node scripts/check-docs.mjs passes
+
+## VM-74 Redesign the screens
+
+Every screen, dialog and message in one design with the colour theme that Gayashan chose, and no change to the backend or the API.
+
+- **Who and where:** lead, on `feature/VM-74-redesign-the-screens`, in `frontend/src/**`, `frontend/public/**`, `frontend/index.html`, `frontend/vite.config.ts`, `docs/design.md`, `docs/demo-script.md`, `.claude/skills/frontend-conventions/SKILL.md`
+- **Read first:** [design.md, screens](../design.md#screens)
+- **Tests that must exist and pass:** `ui.test.tsx`, `accessibility.spec.ts`
+- **Checked with:** `npm ci --no-audit --no-fund && npm run check`, `npm ci --no-audit --no-fund && npm run e2e`
+- **Accepted when:**
+  - Every screen uses the named colours of frontend/src/index.css, and docs/design.md says what each colour is for
+  - A unit test measures the contrast of the text colours, and each pair is at least 4.5:1
+  - All browser tests pass without a change to them, with the accessibility and the keyboard tests
+  - Nothing changes in the backend, in docs/api.yaml, in docs/schema.sql or in the packages of the frontend
 
 ## VM-38 Simulate a tax portal
 

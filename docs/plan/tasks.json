@@ -1001,6 +1001,23 @@
       "tests": [], "verify": ["docs"]
     },
     {
+      "id": "VM-74", "title": "Redesign the screens", "kind": "feature", "epic": "Screens", "day": 8,
+      "agent": "lead", "size": "L", "after": ["VM-37"], "covers": [],
+      "files": [
+        "frontend/src/**", "frontend/public/**", "frontend/index.html", "frontend/vite.config.ts",
+        "docs/design.md", "docs/demo-script.md", ".claude/skills/frontend-conventions/SKILL.md"
+      ],
+      "read": ["docs/design.md#screens"],
+      "deliver": "Every screen, dialog and message in one design with the colour theme that Gayashan chose, and no change to the backend or the API",
+      "accept": [
+        "Every screen uses the named colours of frontend/src/index.css, and docs/design.md says what each colour is for",
+        "A unit test measures the contrast of the text colours, and each pair is at least 4.5:1",
+        "All browser tests pass without a change to them, with the accessibility and the keyboard tests",
+        "Nothing changes in the backend, in docs/api.yaml, in docs/schema.sql or in the packages of the frontend"
+      ],
+      "tests": ["ui.test.tsx", "accessibility.spec.ts"], "verify": ["frontend", "browser"]
+    },
+    {
       "id": "VM-38", "title": "Simulate a tax portal", "kind": "feature", "epic": "Later", "day": 8, "optional": true,
       "agent": "backend-engineer", "size": "L", "after": ["VM-37"], "covers": [],
       "files": ["portal/**"],
