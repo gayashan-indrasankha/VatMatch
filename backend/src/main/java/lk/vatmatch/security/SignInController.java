@@ -12,6 +12,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
 import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.InternalAuthenticationServiceException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.AuthenticationException;
@@ -65,6 +66,11 @@ class SignInController {
           authentication.authenticate(
               UsernamePasswordAuthenticationToken.unauthenticated(
                   login.username(), login.password()));
+    } catch (InternalAuthenticationServiceException broken) {
+      // The account lookup failed, for example because the database is down. That is not a wrong
+      // password. Spring Security would turn an AuthenticationException into 401 again, so it
+      // leaves as an ordinary error and the person gets the 500 UNEXPECTED_ERROR answer.
+      throw new IllegalStateException("The account could not be looked up", broken);
     } catch (AuthenticationException refused) {
       throw new WrongCredentials();
     }

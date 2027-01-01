@@ -7,8 +7,10 @@ import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import java.util.HashSet;
 import java.util.List;
 import java.util.UUID;
+import lk.vatmatch.common.LoggedErrors;
 import lk.vatmatch.common.Problems;
 import lk.vatmatch.history.Action;
+import lk.vatmatch.history.EventLimit;
 import lk.vatmatch.history.History;
 import lk.vatmatch.history.HistoryDetails;
 import org.slf4j.Logger;
@@ -38,11 +40,17 @@ class ApprovalController {
 
   private final Approvals approvals;
   private final History history;
+  private final EventLimit capacity;
   private final lk.vatmatch.common.SignedIn signedIn;
 
-  ApprovalController(Approvals approvals, History history, lk.vatmatch.common.SignedIn signedIn) {
+  ApprovalController(
+      Approvals approvals,
+      History history,
+      lk.vatmatch.common.SignedIn signedIn,
+      EventLimit capacity) {
     this.approvals = approvals;
     this.history = history;
+    this.capacity = capacity;
     this.signedIn = signedIn;
   }
 
@@ -103,8 +111,13 @@ class ApprovalController {
     }
   }
 
+  /** The contract keeps the first 20 refused records in the history, however many were refused. */
+  private static final int HISTORY_REFUSED = 20;
+
   /** Written after the approval's transaction has ended, so it holds no lock and survives it. */
   private void refuse(ApprovalRefused refused, Integer viewedRun, int selected) {
+    // At the limit of the demo the refusal is not written, and the answer is 507 instead (T21).
+    capacity.requireRoomForRefusal();
     try {
       history.recordRefusal(
           Action.APPROVAL_REFUSED,
@@ -128,10 +141,16 @@ class ApprovalController {
               selected,
               null,
               null,
-              refused.records().isEmpty() ? null : refused.records(),
+              refused.records().isEmpty()
+                  ? null
+                  : refused
+                      .records()
+                      .subList(0, Math.min(refused.records().size(), HISTORY_REFUSED)),
               null));
     } catch (RuntimeException e) {
-      log.error("The history event of a refused approval could not be saved", e);
+      log.error(
+          "The history event of a refused approval could not be saved",
+          LoggedErrors.withoutMessages(e));
     }
   }
 }

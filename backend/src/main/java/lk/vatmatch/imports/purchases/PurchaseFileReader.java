@@ -19,6 +19,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.regex.Pattern;
 import org.apache.commons.csv.CSVFormat;
@@ -164,16 +165,24 @@ public final class PurchaseFileReader {
     return new PurchaseFile(rowCount, List.copyOf(good), List.copyOf(all));
   }
 
+  /** Other lines named in one sentence. The rest is counted, so a sentence stays short. */
+  private static final int NAMED_LINES = 5;
+
   private static RowProblem duplicate(int line, String ref, List<Integer> same) {
-    var others = same.stream().filter(l -> l != line).map(String::valueOf).toList();
+    var named = new ArrayList<String>();
+    for (int i = 0; i < same.size() && named.size() < NAMED_LINES; i++) {
+      if (same.get(i) != line) {
+        named.add(String.valueOf(same.get(i)));
+      }
+    }
+    int more = same.size() - 1 - named.size();
+    String lines =
+        String.join(", ", named)
+            + (more > 0 ? String.format(Locale.ROOT, " and %,d more", more) : "");
     return new RowProblem(
         line,
         ref,
-        "record_ref "
-            + ref
-            + " is also on line "
-            + String.join(", ", others)
-            + ", so none of these rows was used");
+        "record_ref " + ref + " is also on line " + lines + ", so none of these rows was used");
   }
 
   private static PurchaseRow validate(int line, List<String> cells, List<String> errors) {

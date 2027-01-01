@@ -5,6 +5,7 @@ import java.util.ArrayList;
 import java.util.List;
 import lk.vatmatch.common.SignedIn;
 import lk.vatmatch.history.Action;
+import lk.vatmatch.history.EventLimit;
 import lk.vatmatch.history.History;
 import lk.vatmatch.history.HistoryDetails;
 import lk.vatmatch.imports.ImportKind;
@@ -35,6 +36,7 @@ public class DocumentImporter {
   private final SignedIn signedIn;
   private final DocumentWriter writer;
   private final UploadLimits limits;
+  private final EventLimit capacity;
 
   DocumentImporter(
       JdbcTemplate jdbc,
@@ -43,7 +45,8 @@ public class DocumentImporter {
       History history,
       SignedIn signedIn,
       DocumentWriter writer,
-      UploadLimits limits) {
+      UploadLimits limits,
+      EventLimit capacity) {
     this.jdbc = jdbc;
     this.runs = runs;
     this.rematch = rematch;
@@ -51,6 +54,7 @@ public class DocumentImporter {
     this.signedIn = signedIn;
     this.writer = writer;
     this.limits = limits;
+    this.capacity = capacity;
   }
 
   @Transactional
@@ -58,9 +62,12 @@ public class DocumentImporter {
     // The lock comes before the first read of saved rows, so two uploads of the same document
     // cannot both see it as new.
     int current = runs.lockCompany();
+    // Nothing is judged before this, so a refused import has no event (T21).
+    capacity.requireRoom();
 
     DocumentPlan plan = DocumentPlan.of(upload, writer.existing(upload.documents()));
     limits.checkDocuments(plan.added().size());
+    limits.checkRefused(plan.rejected().size());
     writer.saveSupplierNames(plan.supplierNames());
 
     // Only a new document can change a result. Without one, no run starts and an approver's open

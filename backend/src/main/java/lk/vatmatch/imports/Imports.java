@@ -70,6 +70,12 @@ public class Imports {
     runs.lockCompany();
   }
 
+  /** Empties the tables, with the busy answer when a table lock is not free in time. */
+  @Transactional(propagation = Propagation.MANDATORY)
+  public void truncate(String tables) {
+    runs.truncate(tables);
+  }
+
   /**
    * Saves the purchase file first and then the documents, one run for each, in the name of whoever
    * is signed in, as an upload is.
