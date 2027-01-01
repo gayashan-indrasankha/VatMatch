@@ -18,7 +18,7 @@ function failure(error: unknown): string {
     }
     if (error.status === 404) return 'The note was not saved. This record was removed by a later upload.';
     if (error.status === 503) return `Another change is running. The note was not saved. Try again ${error.retryAfter ? `in ${error.retryAfter} seconds` : 'in a moment'}.`;
-    if (error.status === 507) return `The note was not saved. ${error.problem?.detail ?? 'The demo is full.'} A reset of the demo empties it.`;
+    if (error.status === 507) return `The note was not saved. ${error.problem?.detail ?? 'The demo is full. Reset the demo to go on.'}`;
     if (error.status === 400) return 'The note was not saved. The server did not accept the decision or the comment. Check both and save again.';
   }
   return 'The note could not be saved. Nothing was changed. Try again.';

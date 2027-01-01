@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { HttpResponse, http } from 'msw';
 import { describe, expect, it } from 'vitest';
 import type { ApprovalRequest } from '../../api/types';
+import { FULL_HISTORY } from '../../test/demoFull';
 import { approval, matched, problemJson, refusal, serveApprover } from '../../test/approving';
 import { queryClientOf, renderApp } from '../../test/render';
 import { emptyOverview, server } from '../../test/server';
@@ -218,15 +219,15 @@ describe('Approving', () => {
     expect(queryClientOf().getQueryState(['record', 1])?.isInvalidated).toBe(true);
   });
 
-  it('[R19] a full demo shows the message of the server in the dialog and says that a reset empties it', async () => {
+  it.each([
+    ['[R19] a full demo gives the advice to reset once in the dialog', FULL_HISTORY, `Nothing was approved. ${FULL_HISTORY}`],
+    ['[R19] a full demo without a message of the server still gives the advice to reset', undefined, 'Nothing was approved. The demo is full. Reset the demo to go on.'],
+  ])('%s', async (_name, detail, words) => {
     serveApprover(rows());
-    approvals(() => problemJson({ title: 'The demo is full', status: 507, code: 'DEMO_FULL', detail: 'The demo keeps at most 20,000 history events.' }, 507));
+    approvals(() => problemJson({ title: 'The demo is full', status: 507, code: 'DEMO_FULL', detail }, 507));
     const { user, dialog } = await openDialog();
     await user.click(within(dialog).getByRole('button', { name: 'Approve 3 records' }));
-    const alert = await within(dialog).findByRole('alert');
-    expect(alert).toHaveTextContent('The demo keeps at most 20,000 history events.');
-    expect(alert).toHaveTextContent('Nothing was approved.');
-    expect(alert).toHaveTextContent('A reset of the demo empties it.');
+    expect((await within(dialog).findByRole('alert')).textContent.trim()).toBe(words);
   });
 
   it('[R14] the message about the role is not shown for a missing security token', async () => {
