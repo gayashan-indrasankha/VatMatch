@@ -139,7 +139,7 @@ class DemoReset {
 
   /** The run counter and the sequences are not touched, so an old list never fits new data. */
   private void wipe() {
-    jdbc.execute("TRUNCATE " + TABLES);
+    imports.truncate(TABLES);
   }
 
   private static HistoryDetails visitorsReset() {
