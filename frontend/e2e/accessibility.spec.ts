@@ -324,8 +324,9 @@ test.describe('No result is shown by colour alone [Q5]', () => {
     await openRecords(page, '2026-09');
     const words = /^(Matched|Amount differs|Possible duplicate|Not reported by supplier|Unclear|Approved)/;
     const cells = page.getByRole('table').getByRole('row').filter({ has: page.getByRole('rowheader') });
+    // count() does not wait, and the heading is there before the rows are.
+    await expect.poll(() => cells.count(), { message: 'rows of the table' }).toBeGreaterThan(10);
     const count = await cells.count();
-    expect(count).toBeGreaterThan(10);
     for (let i = 0; i < count; i++) {
       const last = cells.nth(i).getByRole('cell').last();
       await expect(last, `row ${i + 1}`).toHaveText(words);
