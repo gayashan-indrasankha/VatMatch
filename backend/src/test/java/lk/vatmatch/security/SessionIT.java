@@ -121,6 +121,18 @@ class SessionIT extends DatabaseTestBase {
   }
 
   @Test
+  void refusesASessionOlderThanTwelveHoursAlthoughItIsInUse() throws Exception {
+    Http.Who preparer = signInAsPreparer();
+
+    startedAgo(Duration.ofHours(12).minusMinutes(1));
+    assertThat(me(http, preparer).statusCode()).isEqualTo(200);
+
+    startedAgo(Duration.ofHours(12).plusMinutes(1));
+    assertThat(me(http, preparer).statusCode()).isEqualTo(401);
+    assertThat(sessions()).isZero();
+  }
+
+  @Test
   void aNewSignInStartsTheTwelveHoursAgain() throws Exception {
     Http.Who before = signInAsPreparer();
     startedAgo(Duration.ofHours(11));

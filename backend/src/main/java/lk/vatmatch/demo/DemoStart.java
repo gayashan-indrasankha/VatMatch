@@ -1,11 +1,8 @@
 package lk.vatmatch.demo;
 
-import java.time.Clock;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.SmartLifecycle;
-import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Configuration;
 import org.springframework.stereotype.Component;
 
 /**
@@ -47,15 +44,5 @@ class DemoStart implements SmartLifecycle {
   @Override
   public int getPhase() {
     return DEFAULT_PHASE - 4096;
-  }
-
-  /** The clock that the age of the last reset is read from. */
-  @Configuration
-  @ConditionalOnDemo
-  static class Time {
-    @Bean
-    Clock clock() {
-      return Clock.systemUTC();
-    }
   }
 }

@@ -3,6 +3,9 @@ package lk.vatmatch.security;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.Optional;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContext;
@@ -13,18 +16,23 @@ import org.springframework.security.web.context.SecurityContextRepository;
 /**
  * What a session keeps of a sign-in: the id of the account and its auth_version, and no object of
  * the application. Every request reads the account again, so a change of the account counts at the
- * next click. A session with another version, or of an account that the mode does not have, counts
- * as signed out and is deleted.
+ * next click. A session with another version, or of an account that the mode does not have, or one
+ * that began too long ago, counts as signed out and is deleted.
  */
 final class AccountSessions implements SecurityContextRepository {
 
   static final String ACCOUNT_ID = "accountId";
   static final String AUTH_VERSION = "authVersion";
 
-  private final AccountService accounts;
+  /** A session ends this long after the sign-in, however much it is used. */
+  private static final Duration LONGEST = Duration.ofHours(12);
 
-  AccountSessions(AccountService accounts) {
+  private final AccountService accounts;
+  private final Clock clock;
+
+  AccountSessions(AccountService accounts, Clock clock) {
     this.accounts = accounts;
+    this.clock = clock;
   }
 
   /**
@@ -41,8 +49,11 @@ final class AccountSessions implements SecurityContextRepository {
         || !(session.getAttribute(AUTH_VERSION) instanceof Integer version)) {
       return context;
     }
+    Instant end = Instant.ofEpochMilli(session.getCreationTime()).plus(LONGEST);
     Optional<Account> account =
-        accounts.findById(id).filter(found -> found.authVersion() == version);
+        clock.instant().isBefore(end)
+            ? accounts.findById(id).filter(found -> found.authVersion() == version)
+            : Optional.empty();
     if (account.isEmpty()) {
       session.invalidate();
       return context;

@@ -1,6 +1,7 @@
 package lk.vatmatch.security;
 
 import jakarta.servlet.DispatcherType;
+import java.time.Clock;
 import lk.vatmatch.common.DemoFullException;
 import lk.vatmatch.common.Problems;
 import org.springframework.beans.factory.annotation.Value;
@@ -77,8 +78,8 @@ class SecurityConfiguration {
   }
 
   @Bean
-  SecurityContextRepository securityContextRepository(AccountService accounts) {
-    return new AccountSessions(accounts);
+  SecurityContextRepository securityContextRepository(AccountService accounts, Clock clock) {
+    return new AccountSessions(accounts, clock);
   }
 
   @Bean
