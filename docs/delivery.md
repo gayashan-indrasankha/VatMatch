@@ -182,7 +182,7 @@ On the PC, Docker needs care: only 2.5 GB of memory and 14.6 GB on `C:` were fre
 | Application | Azure Container Apps, 0 to 1 copies, half a core and 1 GB | It sleeps when nobody uses it, and costs nothing then |
 | Database | Neon PostgreSQL 18, Free plan | It sleeps too. Azure's own PostgreSQL runs all day |
 | Region | `southeastasia` (Singapore), with Neon in `aws-ap-southeast-1` (Singapore). If Azure refuses Container Apps or its free plan in `southeastasia`, use `malaysiawest`, still with Neon in Singapore | The subscription allows only `austriaeast`, `uaenorth`, `malaysiawest`, `eastasia` and `southeastasia`, as Gayashan read in the portal on 25 December 2026. Neon has no region in India or Sri Lanka, and an import sends many small queries, so the database stays close to the application |
-| Sign-in for GitHub | Two managed identities, one for staging and one for production, each with one federated credential | No password is stored anywhere, and what runs from `main` cannot change production ([decision 28](decisions.md)) |
+| Sign-in for GitHub | Two managed identities, one for staging and one for production, each with one federated credential | No password is stored anywhere, and nothing can change production without Gayashan's approval on GitHub ([decision 28](decisions.md)) |
 
 **The biggest unknown is the subscription.** An Azure for Students subscription only allows a few regions, chosen by a policy. So on Day 0 Gayashan opens the portal, looks at the policy "Allowed resource deployment regions", and writes the regions in the log. Gayashan did this on 25 December 2026, and the region row above uses them.
 
@@ -223,7 +223,7 @@ No service is used to keep the application awake. That would use up the free dat
 |---|---|
 | A bad release | Go back to the digest before |
 | The demo is full or a mess | Press reset. When the application wakes up more than 20 hours after the last reset, it also resets by itself |
-| The data is damaged | Neon can go back up to 6 hours. After that, restore the last `pg_dump` into a new branch and switch to it. In demo mode, a copy whose last reset is older than 20 hours is emptied when the application starts ([how to keep it](runbook.md)). VM-34 tries this once |
+| The data is damaged | Neon can go back up to 6 hours. After that, restore the last `pg_dump` into a new branch and switch to it. In demo mode, a copy whose last reset is older than 20 hours is emptied when the application starts, so such a copy is only looked at with demo mode off. VM-34 tries this once |
 | The free database hours are used up | The application answers 503 until the next month, or Gayashan agrees to a paid plan |
 | Azure refuses the region or the subscription | Deploy from the PC with `az`, try the other region, or fall back to the image on the PC with a recorded demo |
 | A dependency has a hole | Dependabot alerts. Fix it within a week if it is High, and release |

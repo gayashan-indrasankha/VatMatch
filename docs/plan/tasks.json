@@ -691,13 +691,13 @@
     },
     {
       "id": "VM-68", "title": "Tell a full demo from a broken release", "kind": "fix", "epic": "Release", "day": 6,
-      "agent": "platform-engineer", "size": "S", "after": ["VM-62", "VM-66"], "covers": [],
+      "agent": "platform-engineer", "size": "S", "after": ["VM-33", "VM-62", "VM-66"], "covers": [],
       "files": ["deploy/**", "docs/runbook.md"],
       "read": ["docs/delivery.md#releasing"],
       "deliver": "A smoke check that says what to do when the demo is full",
       "accept": [
         "When the preparer's approval is answered with 507 DEMO_FULL, deploy/smoke.mjs says that the demo is full and has to be reset, and does not count this as proof of the role check",
-        "deploy/release.sh does not say in that case that the release is broken or that going back helps",
+        "deploy/release.sh still ends as failed in that case, because the role check is not proven. It says to reset the demo and to check again, and does not say that the release is broken or that going back helps",
         "A test for each of the two failed before the fix"
       ],
       "tests": [], "verify": ["scripts"]
@@ -709,7 +709,7 @@
       "read": ["docs/quality.md#matching-evaluation-q1-q2-q6", "docs/quality.md#speed-q3"],
       "deliver": "Both tables of the README measured on the finished matching code",
       "accept": [
-        "The final evaluation ran again on the seeds 9001 to 9064, and its counts are compared with those of 661af7a. A difference is reported and not explained away",
+        "The final evaluation ran again on the seeds 9001 to 9064, and its counts are compared with those of 661af7a. If a count differs, the matching changed: the task stops, nothing is published, and Gayashan decides, as docs/quality.md says",
         "The speed was measured with nothing else running, as the median of five runs after two to warm up. A missed target is reported as missed",
         "Both files name the commit, and no rule or test was changed for the numbers"
       ],
@@ -724,7 +724,7 @@
       "accept": [
         "The README has the numbers of VM-69 and their commits, and no longer says that they have to be measured again",
         "README and screens promise nothing that is not there",
-        "What was found in the comparison of the documents with the code is corrected, or written down for VM-35"
+        "What README.md, docs/requirements.md, docs/design.md and docs/security.md say about behaviour was compared with the code. Each difference is corrected here or listed for VM-35 in docs/status/log.md. A wrong promise on a screen becomes a new task"
       ],
       "tests": [], "verify": ["docs"]
     },

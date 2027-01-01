@@ -56,7 +56,7 @@ Sizes are estimates of the agents' time from start to merge, with checks, review
 | [VM-33](#vm-33-write-the-readme-and-the-runbook) | Write the README and the runbook | lead | M | 6 | VM-29, VM-31 | - |
 | [VM-66](#vm-66-plan-the-last-fixes-before-going-live) | Plan the last fixes before going live | lead | S | 6 | VM-62 | - |
 | [VM-67](#vm-67-give-the-advice-to-reset-only-once) | Give the advice to reset only once | frontend-engineer | S | 6 | VM-61, VM-66 | - |
-| [VM-68](#vm-68-tell-a-full-demo-from-a-broken-release) | Tell a full demo from a broken release | platform-engineer | S | 6 | VM-62, VM-66 | - |
+| [VM-68](#vm-68-tell-a-full-demo-from-a-broken-release) | Tell a full demo from a broken release | platform-engineer | S | 6 | VM-33, VM-62, VM-66 | - |
 | [VM-69](#vm-69-measure-matching-and-speed-again) | Measure matching and speed again | qa-engineer | S | 6 | VM-32, VM-63, VM-66 | Q1, Q2, Q3 |
 | [VM-70](#vm-70-check-the-readme-before-it-is-public) | Check the README before it is public | lead | S | 6 | VM-33, VM-67, VM-68, VM-69 | - |
 | [VM-34](#vm-34-go-live) | Go live | platform-engineer | M | 6 | VM-29, VM-32, VM-33, VM-61, VM-62, VM-63, VM-70 | R19 |
@@ -743,7 +743,7 @@ A smoke check that says what to do when the demo is full.
 - **Checked with:** `node --test "scripts/**/*.test.mjs" "deploy/**/*.test.mjs"`
 - **Accepted when:**
   - When the preparer's approval is answered with 507 DEMO_FULL, deploy/smoke.mjs says that the demo is full and has to be reset, and does not count this as proof of the role check
-  - deploy/release.sh does not say in that case that the release is broken or that going back helps
+  - deploy/release.sh still ends as failed in that case, because the role check is not proven. It says to reset the demo and to check again, and does not say that the release is broken or that going back helps
   - A test for each of the two failed before the fix
 
 ## VM-69 Measure matching and speed again
@@ -755,7 +755,7 @@ Both tables of the README measured on the finished matching code.
 - **Runs alone**, because other work on the PC would change the result
 - **Checked with:** `node scripts/check-docs.mjs`
 - **Accepted when:**
-  - The final evaluation ran again on the seeds 9001 to 9064, and its counts are compared with those of 661af7a. A difference is reported and not explained away
+  - The final evaluation ran again on the seeds 9001 to 9064, and its counts are compared with those of 661af7a. If a count differs, the matching changed: the task stops, nothing is published, and Gayashan decides, as docs/quality.md says
   - The speed was measured with nothing else running, as the median of five runs after two to warm up. A missed target is reported as missed
   - Both files name the commit, and no rule or test was changed for the numbers
 
@@ -769,7 +769,7 @@ A README and documents that fit the finished code, before strangers can read the
 - **Accepted when:**
   - The README has the numbers of VM-69 and their commits, and no longer says that they have to be measured again
   - README and screens promise nothing that is not there
-  - What was found in the comparison of the documents with the code is corrected, or written down for VM-35
+  - What README.md, docs/requirements.md, docs/design.md and docs/security.md say about behaviour was compared with the code. Each difference is corrected here or listed for VM-35 in docs/status/log.md. A wrong promise on a screen becomes a new task
 
 ## VM-34 Go live
 
