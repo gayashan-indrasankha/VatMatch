@@ -3,7 +3,7 @@
   "backend-engineer": [
     "backend/**", "!backend/src/*/java/lk/vatmatch/matching/**", "!backend/src/*/java/lk/vatmatch/demo/generator/**",
     "compose.yaml", "docs/schema.sql", "docs/api.yaml", "docs/security.md", "docs/learn/**", "frontend/src/api/schema.d.ts",
-    "frontend/src/features/sign-in/SignInScreen.tsx", "frontend/src/features/history/HistoryScreen.tsx", "frontend/src/test/server.ts"
+    "frontend/src/features/sign-in/SignInScreen.tsx", "frontend/src/features/sign-in/SignInScreen.test.tsx", "frontend/src/api/client.ts", "frontend/src/features/history/HistoryScreen.tsx", "frontend/src/test/server.ts"
   ],
   "matching-engineer": ["backend/src/*/java/lk/vatmatch/matching/**", "docs/learn/matching.md"],
   "frontend-engineer": ["frontend/**", "!frontend/e2e/**"],

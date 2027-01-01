@@ -1151,7 +1151,7 @@ The browser tests pass with the sign-in page of version 1 and with the one of ve
 - **Accepted when:**
   - Tests that only need a signed-in person sign in over the API with the code
   - Tests about the demo use the link Explore the demo, the button of a role and the button Use this code when they are there, and the two old buttons when not
-  - No check of a result is weakened, and VM-83 removes the old way
+  - No check of a result is weakened, and VM-94 removes the old way from these tests
 
 ## VM-79 Build the new sign-in screens
 
@@ -1200,6 +1200,7 @@ Forgot your password, Choose a password, Your account with an account menu, and 
   - The account menu shows the name and role, and leads to Your account and Sign out
   - An administrator sees no button that the server would refuse
   - Disabling asks for confirmation and says what happens
+  - The browser tests pass without a change to them. If one has to change because the screen is meant to be different, the report names it, and a small task for qa-engineer is merged first
 
 ## VM-94 Test accounts and sign-in in a browser
 
@@ -1213,6 +1214,7 @@ Browser tests with a real mail catcher for the sign-in with a code, an invitatio
   - An invited person reads the email, chooses a password, signs in with the code, and is signed out when the administrator disables the account
   - A wrong, an old and a used code are refused with the right sentence
   - axe finds nothing on the new screens, and all of it works with the keyboard
+  - No browser test uses POST /api/login or the two old buttons any more
 
 ## VM-82 Move the hosted checks to the new sign-in
 
@@ -1234,10 +1236,10 @@ smoke.mjs signs in with the code and still works with 1.0.0, the mail settings c
 
 POST /api/login and the two hash settings are gone, and every test signs in with the code.
 
-- **Who and where:** backend-engineer, on `fix/VM-83-remove-the-old-sign-in`, in `backend/**`, `frontend/src/api/schema.d.ts`, `docs/api.yaml`, `docs/schema.sql`, `docs/security.md`
+- **Who and where:** backend-engineer, on `fix/VM-83-remove-the-old-sign-in`, in `backend/**`, `frontend/src/api/schema.d.ts`, `docs/api.yaml`, `docs/schema.sql`, `docs/security.md`, `frontend/src/api/client.ts`, `frontend/src/features/sign-in/SignInScreen.tsx`, `frontend/src/features/sign-in/SignInScreen.test.tsx`
 - **Read first:** [design.md, accounts and sign in step by step r23 to r27](../design.md#accounts-and-sign-in-step-by-step-r23-to-r27), [security.md, who may do what](../security.md#who-may-do-what), [gaps.md](../status/gaps.md)
 - **Tests that must exist and pass:** `SignInIT`, `RoleMatrixIT`, `ContractIT`, `StartupIT`
-- **Checked with:** `mvnw -B -ntp verify`
+- **Checked with:** `mvnw -B -ntp verify`, `npm ci --no-audit --no-fund && npm run check`
 - **Accepted when:**
   - POST /api/login answers 403 or 401 like any unknown address below /api
   - No test or screen uses it
@@ -1302,6 +1304,7 @@ The gaps S1, S6, S8, S10, S11 and S13 are closed: errors, unknown addresses, scr
   - A new screen starts at the top with the focus on its title, and a skip link leads past the menu
   - Times are shown in Sri Lankan time and say so
   - Upload, reset, approval and history search end with a sentence and a next step
+  - The browser tests pass without a change to them. If one has to change because the screen is meant to be different, the report names it, and a small task for qa-engineer is merged first
 
 ## VM-88 Make the lists work on a phone and keep the work
 
@@ -1317,6 +1320,7 @@ The gaps S4, S5, S7, S12 and S15 are closed: cards on a phone, the selection and
   - Going back from a record keeps the filters, the page and the selection, and a record has links to the previous and next one of the list
   - The list shows the decision on a mismatch and can show only those without one
   - The suppliers are closed rows with their counts that open one by one
+  - The browser tests pass without a change to them. If one has to change because the screen is meant to be different, the report names it, and a small task for qa-engineer is merged first
 
 ## VM-89 Explain the files and the words
 
@@ -1331,6 +1335,7 @@ The gaps S14, S16 and S17 are closed: a Help page, help in the upload dialog, a 
   - The month is chosen and not typed
   - Help explains the steps of a month, the results, the run and the VAT to claim
   - No screen shows the words none became
+  - The browser tests pass without a change to them. If one has to change because the screen is meant to be different, the report names it, and a small task for qa-engineer is merged first
 
 ## VM-92 Tidy what a visitor of the repository sees
 

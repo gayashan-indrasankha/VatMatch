@@ -1223,7 +1223,7 @@
       "accept": [
         "Tests that only need a signed-in person sign in over the API with the code",
         "Tests about the demo use the link Explore the demo, the button of a role and the button Use this code when they are there, and the two old buttons when not",
-        "No check of a result is weakened, and VM-83 removes the old way"
+        "No check of a result is weakened, and VM-94 removes the old way from these tests"
       ],
       "tests": [
         "demo.spec.ts",
@@ -1370,7 +1370,8 @@
         "The whole path from an invitation to the first sign-in was tried by hand with Mailpit, and VM-94 tests it in a browser",
         "The account menu shows the name and role, and leads to Your account and Sign out",
         "An administrator sees no button that the server would refuse",
-        "Disabling asks for confirmation and says what happens"
+        "Disabling asks for confirmation and says what happens",
+        "The browser tests pass without a change to them. If one has to change because the screen is meant to be different, the report names it, and a small task for qa-engineer is merged first"
       ],
       "tests": [
         "AccountScreen.test.tsx",
@@ -1411,7 +1412,8 @@
       "accept": [
         "An invited person reads the email, chooses a password, signs in with the code, and is signed out when the administrator disables the account",
         "A wrong, an old and a used code are refused with the right sentence",
-        "axe finds nothing on the new screens, and all of it works with the keyboard"
+        "axe finds nothing on the new screens, and all of it works with the keyboard",
+        "No browser test uses POST /api/login or the two old buttons any more"
       ],
       "tests": [
         "signin.spec.ts",
@@ -1488,7 +1490,10 @@
         "frontend/src/api/schema.d.ts",
         "docs/api.yaml",
         "docs/schema.sql",
-        "docs/security.md"
+        "docs/security.md",
+        "frontend/src/api/client.ts",
+        "frontend/src/features/sign-in/SignInScreen.tsx",
+        "frontend/src/features/sign-in/SignInScreen.test.tsx"
       ],
       "read": [
         "docs/design.md#accounts-and-sign-in-step-by-step-r23-to-r27",
@@ -1509,7 +1514,8 @@
         "StartupIT"
       ],
       "verify": [
-        "backend"
+        "backend",
+        "frontend"
       ]
     },
     {
@@ -1679,7 +1685,8 @@
         "An unknown address says so",
         "A new screen starts at the top with the focus on its title, and a skip link leads past the menu",
         "Times are shown in Sri Lankan time and say so",
-        "Upload, reset, approval and history search end with a sentence and a next step"
+        "Upload, reset, approval and history search end with a sentence and a next step",
+        "The browser tests pass without a change to them. If one has to change because the screen is meant to be different, the report names it, and a small task for qa-engineer is merged first"
       ],
       "tests": [
         "ErrorScreen.test.tsx",
@@ -1722,7 +1729,8 @@
         "At 1024 pixels the result of a record is visible without scrolling",
         "Going back from a record keeps the filters, the page and the selection, and a record has links to the previous and next one of the list",
         "The list shows the decision on a mismatch and can show only those without one",
-        "The suppliers are closed rows with their counts that open one by one"
+        "The suppliers are closed rows with their counts that open one by one",
+        "The browser tests pass without a change to them. If one has to change because the screen is meant to be different, the report names it, and a small task for qa-engineer is merged first"
       ],
       "tests": [
         "RecordsScreen.test.tsx",
@@ -1762,7 +1770,8 @@
         "The upload dialog names the columns and offers an empty file with them",
         "The month is chosen and not typed",
         "Help explains the steps of a month, the results, the run and the VAT to claim",
-        "No screen shows the words none became"
+        "No screen shows the words none became",
+        "The browser tests pass without a change to them. If one has to change because the screen is meant to be different, the report names it, and a small task for qa-engineer is merged first"
       ],
       "tests": [
         "HelpScreen.test.tsx",
