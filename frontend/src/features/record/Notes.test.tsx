@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { HttpResponse, http } from 'msw';
 import { describe, expect, it } from 'vitest';
 import type { Note, RecordDetail, RecordRow } from '../../api/types';
+import { FULL_HISTORY, FULL_NOTES } from '../../test/demoFull';
 import { kamala, problemJson } from '../../test/approving';
 import { queryClientOf, renderApp } from '../../test/render';
 import { server, signedInHandlers } from '../../test/server';
@@ -181,10 +182,14 @@ describe('Notes on the Record screen', () => {
     expect(await within(form).findByRole('alert')).toHaveTextContent('Another change is running. The note was not saved. Try again in a moment.');
   });
 
-  it('[R19] a full demo shows the message of the server and says that a reset empties it', async () => {
+  it.each([
+    ['[R19] a full history gives the advice to reset once', FULL_HISTORY, `The note was not saved. ${FULL_HISTORY}`],
+    ['[R19] a record with the most notes gives the advice to reset once', FULL_NOTES, `The note was not saved. ${FULL_NOTES}`],
+    ['[R19] a full demo without a message of the server still gives the advice to reset', undefined, 'The note was not saved. The demo is full. Reset the demo to go on.'],
+  ])('%s', async (_name, detail_, words) => {
     server.use(
       http.get('/api/records/2', () => HttpResponse.json(detail([]))),
-      http.post('/api/records/2/notes', () => problemJson({ title: 'The demo is full', status: 507, code: 'DEMO_FULL', detail: 'This record has 50 notes, which is the most the demo keeps.' }, 507)),
+      http.post('/api/records/2/notes', () => problemJson({ title: 'The demo is full', status: 507, code: 'DEMO_FULL', detail: detail_ }, 507)),
       ...signedInHandlers(),
     );
     const user = userEvent.setup();
@@ -192,9 +197,6 @@ describe('Notes on the Record screen', () => {
     const form = await screen.findByRole('form', { name: 'Write a note' });
     await user.click(within(form).getByRole('radio', { name: 'No action' }));
     await user.click(within(form).getByRole('button', { name: 'Save the note' }));
-    const alert = await within(form).findByRole('alert');
-    expect(alert).toHaveTextContent('This record has 50 notes, which is the most the demo keeps.');
-    expect(alert).toHaveTextContent('The note was not saved.');
-    expect(alert).toHaveTextContent('A reset of the demo empties it.');
+    expect((await within(form).findByRole('alert')).textContent.trim()).toBe(words);
   });
 });

@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { HttpResponse, http } from 'msw';
 import { describe, expect, it } from 'vitest';
 import type { RemovalsProblem } from '../../api/types';
+import { FULL_HISTORY } from '../../test/demoFull';
 import { forms } from '../../test/formData';
 import { renderApp } from '../../test/render';
 import { imp, server, signedInHandlers } from '../../test/server';
@@ -179,13 +180,23 @@ describe('UploadDialog', () => {
   it.each([
     ['[R2] says that nothing was saved when the file is too large', () => problem(413, 'TOO_LARGE', 'Too large'), /larger than 20 MB. Nothing was saved/],
     ['[R2] says how long to wait when another upload, approval or reset is running', () => problem(503, 'BUSY', 'Busy', {}, { 'Retry-After': '10' }), /The server is busy with another upload, approval or reset.*Nothing was saved. Try again in 10 seconds/],
-    ['[R19] shows the message of the server when the demo is full, and says that a reset empties it', () => problem(507, 'DEMO_FULL', 'The demo is full', { detail: 'The demo keeps at most 200 uploads.' }), /The demo keeps at most 200 uploads. Nothing was saved. A reset of the demo empties it./],
     ['[R1] shows the reason when the whole file is refused', () => problem(400, 'FILE_REFUSED', 'Refused', { detail: 'The header is missing the column vat.' }), /The header is missing the column vat. Nothing was saved/],
   ])('%s', async (_name, answer, words) => {
     server.use(http.post('/api/months/:month/purchases', answer));
     const { user, dialog } = await open('Upload purchase records');
     await sendPurchases(user, dialog);
     expect(await screen.findByRole('alert')).toHaveTextContent(words);
+    expect(within(dialog).getByRole('button', { name: 'Upload' })).toBeEnabled();
+  });
+
+  it.each([
+    ['[R19] a full demo gives the advice to reset once in the upload dialog', FULL_HISTORY, `Nothing was saved. ${FULL_HISTORY}`],
+    ['[R19] a full demo without a message of the server still gives the advice to reset', undefined, 'Nothing was saved. The demo is full. Reset the demo to go on.'],
+  ])('%s', async (_name, detail, words) => {
+    server.use(http.post('/api/months/:month/purchases', () => problem(507, 'DEMO_FULL', 'The demo is full', { detail })));
+    const { user, dialog } = await open('Upload purchase records');
+    await sendPurchases(user, dialog);
+    expect((await screen.findByRole('alert')).textContent.trim()).toBe(words);
     expect(within(dialog).getByRole('button', { name: 'Upload' })).toBeEnabled();
   });
 
