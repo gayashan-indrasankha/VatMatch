@@ -407,21 +407,21 @@ function RecordsLoaded({ month }: { month: string }) {
         <div className={`mt-2 ${approver ? '[--list-top:5.875rem]' : ''}`}>
           <div className="card">
             {approver ? (
-              <div role="group" aria-label="Selection" className={`z-20 flex min-h-14 rounded-t-lg flex-wrap items-center gap-x-3 gap-y-2 border-b px-3 py-2 lg:sticky lg:top-9 lg:h-14.5 ${chosen > 0 ? 'border-teal/40 bg-teal-soft' : 'border-line bg-canvas'}`}>
-                <button type="button" onClick={() => void selectEverything()} disabled={loadingIds} className="btn btn-secondary btn-small">
+              <div role="group" aria-label="Selection" className={`selection-line z-20 flex min-h-14 flex-wrap items-center gap-x-3 gap-y-2 rounded-t-lg border-b px-3 py-2 lg:sticky lg:top-9 xl:h-14.5 xl:flex-nowrap ${chosen > 0 ? 'border-teal/40 bg-teal-soft' : 'border-line bg-canvas'}`}>
+                <button type="button" onClick={() => void selectEverything()} disabled={loadingIds} className="btn btn-secondary btn-small shrink-0">
                   {loadingIds ? 'Loading...' : `Select all matched records${filters.supplier || filters.search ? ' for this supplier and search' : ''}`}
                 </button>
-                <p aria-live="polite" className={`mr-auto tabular-nums ${chosen > 0 ? 'font-semibold' : 'text-ink-2'}`}>
+                <p aria-live="polite" className={`mr-auto min-w-0 text-balance tabular-nums ${chosen > 0 ? 'font-semibold' : 'text-ink-2'}`}>
                   {chosen === 0
                     ? 'Nothing is selected.'
                     : `${plural(chosen, 'record', 'records')} selected. VAT to claim: ${formatCents(selection?.vatCents ?? 0)}.`}
                 </p>
-                <button type="button" disabled={chosen === 0} onClick={() => setSelection(null)} className="btn btn-secondary btn-small">Clear selection</button>
+                <button type="button" disabled={chosen === 0} onClick={() => setSelection(null)} className="btn btn-secondary btn-small shrink-0">Clear selection</button>
                 <button
                   type="button"
                   disabled={chosen === 0 || !selection}
                   onClick={() => selection && setDecision({ month, run: selection.run, ids: [...selection.ids], vatCents: selection.vatCents, key: selection.key })}
-                  className="btn btn-primary"
+                  className="btn btn-primary shrink-0"
                 >
                   Approve{chosen > 0 ? ` ${plural(chosen, 'record', 'records')}` : ''}
                 </button>

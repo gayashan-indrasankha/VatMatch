@@ -5,7 +5,7 @@ import { Screen } from './Screen';
 
 export function Loading({ what }: { what: string }) {
   return (
-    <p role="status" className="appear-late relative py-1 pl-6 text-ink-2 before:absolute before:top-1/2 before:left-0 before:-mt-[7px] before:size-3.5 before:rounded-full before:border-2 before:border-line before:border-t-blue before:content-[''] before:[animation:spin_800ms_linear_infinite]">
+    <p role="status" className="appear-late spin relative py-1 pl-6 text-ink-2 before:absolute before:top-1/2 before:left-0 before:-mt-[7px] before:size-3.5 before:rounded-full before:border-2 before:border-line before:border-t-blue before:content-['']">
       Loading {what}...
     </p>
   );
