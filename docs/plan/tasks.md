@@ -54,7 +54,12 @@ Sizes are estimates of the agents' time from start to merge, with checks, review
 | [VM-62](#vm-62-fix-the-delivery-findings-of-the-review) | Fix the delivery findings of the review | platform-engineer | S | 6 | VM-31 | - |
 | [VM-63](#vm-63-fix-the-matching-findings-of-the-review) | Fix the matching findings of the review | matching-engineer | S | 6 | VM-31 | - |
 | [VM-33](#vm-33-write-the-readme-and-the-runbook) | Write the README and the runbook | lead | M | 6 | VM-29, VM-31 | - |
-| [VM-34](#vm-34-go-live) | Go live | platform-engineer | M | 6 | VM-29, VM-32, VM-33, VM-61, VM-62, VM-63 | R19 |
+| [VM-66](#vm-66-plan-the-last-fixes-before-going-live) | Plan the last fixes before going live | lead | S | 6 | VM-62 | - |
+| [VM-67](#vm-67-give-the-advice-to-reset-only-once) | Give the advice to reset only once | frontend-engineer | S | 6 | VM-61, VM-66 | - |
+| [VM-68](#vm-68-tell-a-full-demo-from-a-broken-release) | Tell a full demo from a broken release | platform-engineer | S | 6 | VM-33, VM-62, VM-66 | - |
+| [VM-69](#vm-69-measure-matching-and-speed-again) | Measure matching and speed again | qa-engineer | S | 6 | VM-32, VM-63, VM-66 | Q1, Q2, Q3 |
+| [VM-70](#vm-70-check-the-readme-before-it-is-public) | Check the README before it is public | lead | S | 6 | VM-33, VM-67, VM-68, VM-69 | - |
+| [VM-34](#vm-34-go-live) | Go live | platform-engineer | M | 6 | VM-29, VM-32, VM-33, VM-61, VM-62, VM-63, VM-70 | R19 |
 | [VM-35](#vm-35-compare-the-documents-with-the-code) | Compare the documents with the code | lead | S | 7 | VM-33, VM-34 | - |
 | [VM-36](#vm-36-write-the-video-script) | Write the video script | lead | S | 7 | VM-34 | - |
 | [VM-37](#vm-37-release-version-100) | Release version 1.0.0 | lead | S | 7 | VM-35, VM-36 | - |
@@ -706,6 +711,66 @@ A README that a recruiter understands in two minutes, and a runbook for running,
   - A stranger can start it with the commands as written, tried on a clean copy
   - Every Medium finding that stays open after VM-32 and the other fixes is in the table of accepted risks in docs/security.md, with a reason that Gayashan agreed to
 
+## VM-66 Plan the last fixes before going live
+
+The tasks VM-67 to VM-70, and Gayashan's decision that production has its own identity.
+
+- **Who and where:** lead, on `docs/VM-66-plan-the-last-fixes-before-going-live`, in `docs/decisions.md`, `docs/delivery.md`
+- **Read first:** [delivery.md, releasing](../delivery.md#releasing)
+- **Checked with:** `node scripts/check-docs.mjs`
+- **Accepted when:**
+  - docs/decisions.md has the decision of 1 January 2027 that staging and production have separate identities for GitHub
+  - docs/delivery.md says which identity may change what, and that demo mode empties an old restored copy
+  - VM-34 waits for the new tasks and asks for the separate identity
+
+## VM-67 Give the advice to reset only once
+
+One clear message on each screen when the demo is full.
+
+- **Who and where:** frontend-engineer, on `fix/VM-67-give-the-advice-to-reset-only-once`, in `frontend/src/**`
+- **Read first:** [api.yaml](../api.yaml)
+- **Checked with:** `npm ci --no-audit --no-fund && npm run check`
+- **Accepted when:**
+  - When the server answers 507 DEMO_FULL, the note form, the approval dialog and the upload dialog each give the advice to reset the demo once and not twice
+  - The tests of the three use the texts that the server really sends, taken from the backend code
+
+## VM-68 Tell a full demo from a broken release
+
+A smoke check that says what to do when the demo is full.
+
+- **Who and where:** platform-engineer, on `fix/VM-68-tell-a-full-demo-from-a-broken-release`, in `deploy/**`, `docs/runbook.md`
+- **Read first:** [delivery.md, releasing](../delivery.md#releasing)
+- **Checked with:** `node --test "scripts/**/*.test.mjs" "deploy/**/*.test.mjs"`
+- **Accepted when:**
+  - When the preparer's approval is answered with 507 DEMO_FULL, deploy/smoke.mjs says that the demo is full and has to be reset, and does not count this as proof of the role check
+  - deploy/release.sh still ends as failed in that case, because the role check is not proven. It says to reset the demo and to check again, and does not say that the release is broken or that going back helps
+  - A test for each of the two failed before the fix
+
+## VM-69 Measure matching and speed again
+
+Both tables of the README measured on the finished matching code.
+
+- **Who and where:** qa-engineer, on `test/VM-69-measure-matching-and-speed-again`, in `docs/benchmarks/**`
+- **Read first:** [quality.md, matching evaluation q1 q2 q6](../quality.md#matching-evaluation-q1-q2-q6), [quality.md, speed q3](../quality.md#speed-q3)
+- **Runs alone**, because other work on the PC would change the result
+- **Checked with:** `node scripts/check-docs.mjs`
+- **Accepted when:**
+  - The final evaluation ran again on the seeds 9001 to 9064, and its counts are compared with those of 661af7a. If a count differs, the matching changed: the task stops, nothing is published, and Gayashan decides, as docs/quality.md says
+  - The speed was measured with nothing else running, as the median of five runs after two to warm up. A missed target is reported as missed
+  - Both files name the commit, and no rule or test was changed for the numbers
+
+## VM-70 Check the README before it is public
+
+A README and documents that fit the finished code, before strangers can read them.
+
+- **Who and where:** lead, on `docs/VM-70-check-the-readme-before-it-is-public`, in `README.md`, `docs/**`
+- **Read first:** [roadmap.md, gates](roadmap.md#gates)
+- **Checked with:** `node scripts/check-docs.mjs`
+- **Accepted when:**
+  - The README has the numbers of VM-69 and their commits, and no longer says that they have to be measured again
+  - README and screens promise nothing that is not there
+  - What README.md, docs/requirements.md, docs/design.md and docs/security.md say about behaviour was compared with the code. Each difference is corrected here or listed for VM-35 in docs/status/findings.md. A wrong promise on a screen becomes a new task
+
 ## VM-34 Go live
 
 The public address, running the image that staging tested.
@@ -716,7 +781,7 @@ The public address, running the image that staging tested.
 - **Checked with:** `node deploy/smoke.mjs production`
 - **Accepted when:**
   - Production runs the image that staging runs, started by the workflow that is already on main, and /api/info shows its commit
-  - The identity for GitHub can now also change the production application, but only from the environment production, which waits for Gayashan
+  - Production has its own identity for GitHub. It works only from the environment production, which waits for Gayashan, and neither identity may change the application of the other
   - Going back to the version before was tried and timed, and the time is in the runbook
   - A backup was restored into an empty database and checked
   - The main story works on the public address, and a workflow checks the address once a day
