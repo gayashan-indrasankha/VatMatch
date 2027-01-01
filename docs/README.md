@@ -61,6 +61,7 @@ Every planning document from the brief has a place. Many share a file, because s
 | Script of the demo video | [demo-script.md](demo-script.md) |
 | Agent Architecture and Orchestration Guide | [team.md](plan/team.md) |
 | Definition of Ready and Definition of Done | [Ready and done](quality.md#ready-and-done) |
+| Gaps found after version 1.0.0, and what closes them | [status/gaps.md](status/gaps.md) |
 | Project Progress and Decision Log | `node scripts/task.mjs`, [status/log.md](status/log.md), [decisions.md](decisions.md) |
 
 ## What the brief asked for

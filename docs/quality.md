@@ -79,6 +79,11 @@ JUnit tests carry a tag such as `@Tag("R13")` or `@Tag("T1")`. Vitest and Playwr
 | R20 honesty | `AppFrame.test.tsx`, `honesty.spec.ts` | VM-03, VM-28 |
 | R21 notes | `ReviewNoteIT` | VM-21 |
 | R22 earlier versions | `RecordChangeIT`, `ReviewApiIT` | VM-12, VM-15 |
+| R23 code by email | `SignInCodeIT`, `signin.spec.ts` | VM-78, VM-94 |
+| R24 links and passwords | `PasswordLinkIT`, `account.spec.ts` | VM-80, VM-94 |
+| R25 people | `PeopleIT`, `account.spec.ts` | VM-80, VM-94 |
+| R26 limits | `SignInLimitIT` | VM-78 |
+| R27 record of access | `AccessEventIT` | VM-77, VM-80 |
 | Q1, Q2, Q6 matching numbers | `EvaluationTest`, and the full evaluation | VM-25 |
 | Q3 speed | The timed run | VM-30 |
 | Q4 every requirement has a test | The test check in CI | VM-04 |

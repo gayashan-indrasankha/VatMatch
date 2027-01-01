@@ -37,6 +37,7 @@ A wrong approval claims the wrong amount of tax. A missed invoice leaves money u
 
 - The **preparer** uploads files, works through the mismatches and tells suppliers what to check.
 - The **approver** checks the matched records and approves them.
+- The **administrator** decides who has an account, from version 1.1 on, and reads everything without changing any record.
 
 Each person has only one of these roles, so nobody approves records they uploaded. The database enforces this too, not only the screens.
 
@@ -93,7 +94,7 @@ Each person has only one of these roles, so nobody approves records they uploade
 | R13 | Approve up to 5,000 matched records in one step | Either all of them are approved or none are |
 | R14 | Refuse an approval based on old information | If a selected record changed after the approver opened the list, or a colleague already approved it, nothing is approved. The screen shows which records and why |
 | R15 | Treat a repeated click as one approval | A double click, or a retry after a lost connection, approves nothing extra and shows the first answer |
-| R16 | Point out approved records that change later | If a credit note arrives after approval, the approval stays as it was and the record is listed as needing an adjustment |
+| R16 | Point out approved records that change later | If a credit note arrives after approval, the approval stays as it was and the record is listed as needing an adjustment. The preparer can mark the adjustment as done, and it then leaves the open list but not the history |
 
 ### Access and history
 
@@ -102,11 +103,21 @@ Each person has only one of these roles, so nobody approves records they uploade
 | R17 | Ask people to sign in, and check their role | The server refuses an upload from an approver and an approval from a preparer |
 | R18 | Keep a history | It shows who imported, wrote a note, approved, or was refused an import or an approval, and when. Each import also shows how many records got each result and how many credit notes it added. Nobody can edit it or delete parts of it. An import or an approval that is refused because of the role, the file or the selection leaves an entry. A request that is turned away before that leaves none, for example when nobody is signed in, when it is too large, or when the server is busy or the demo is full |
 
+### Accounts (version 1.1)
+
+| No. | VatMatch must | It is done when |
+|---|---|---|
+| R23 | Check that the person who signs in owns the email address of the account | After the password, a 6-digit code is sent to that address, and only the right code opens the application. A code works once, for 10 minutes and for five tries. The password alone opens nothing |
+| R24 | Let people get and keep an account without help from a developer | An administrator invites a person by email. The person opens the link, chooses a password and can then sign in. A forgotten password is replaced in the same way. A link works once, and the screens never say whether an address has an account |
+| R25 | Give an administrator control over who gets in | The administrator sees all people, invites them, sends an invitation again, and disables or enables an account. Disabling ends the person's open sessions at once. An administrator can read everything, but can neither import nor approve |
+| R26 | Slow down guessing | Repeated wrong passwords, wrong codes and requests for emails are refused with the time to wait. Nobody can lock another person out for good |
+| R27 | Keep a record of access | Every sign-in, failed sign-in, sign-out, invitation, new password and disabled account is kept with its time. Only an administrator can read it, and a reset of the demo does not delete it |
+
 ### Public demo
 
 | No. | VatMatch must | It is done when |
 |---|---|---|
-| R19 | Let a visitor try it without help | There is sample data, one-click sign-in for each role, sample files to download, and a button that resets everything |
+| R19 | Let a visitor try it without help | There is sample data, a page with one button for each role that needs no mailbox, sample files to download, and a button that resets everything |
 | R20 | Be honest about what it is | Every screen says that the data is made up and that no tax system is connected. The upload page asks visitors not to upload real data |
 
 ## How good it must be
@@ -150,6 +161,10 @@ Only after version 1 is finished, in this order:
 5. The sample data uses 18% VAT. VatMatch only compares amounts and never calculates VAT, so a new rate would not affect it.
 6. E-invoicing in Sri Lanka is still being introduced. It was not yet mandatory on 22 November 2026 ([Thomson Reuters](https://europe.thomsonreuters.com/compliance/world-map/sri-lanka)).
 
+## When version 1.1 is finished
+
+R1 to R27 and Q1 to Q7 are met, every High and Medium gap in [the gap list](status/gaps.md) is closed or has a written reason, and gate G7 in [the roadmap](plan/roadmap.md#gates) is passed.
+
 ## When version 1 is finished
 
 R1 to R22 and Q1 to Q7 are met, the README shows the measured numbers, the public link works, and gate G6 in [the roadmap](plan/roadmap.md#gates) is passed.
@@ -174,3 +189,7 @@ Every row comes from comparing draft 1 with the project brief of 24 December, or
 | **New: Q6 and Q7** | The brief asks for benchmarks that can be repeated and for tested security |
 | Invoices without VAT are listed as left out | The database already refused them, but the document did not say so |
 | The reason for not undoing approvals is now our own | The IRD notice talks about records a supplier has submitted, not about a buyer's approvals |
+
+## What changed for version 1.1
+
+Gayashan asked on 1 January 2027 for a check of the whole product and for real proof of who signs in. The findings are in [the gap list](status/gaps.md). R23 to R27 are new. R19 no longer puts the two demo accounts on the sign-in page. R16 also lets the preparer mark an adjustment as done.

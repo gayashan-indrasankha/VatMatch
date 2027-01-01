@@ -42,6 +42,20 @@ To change one, add a new entry that names the old one, and update the document i
 | 27 | Development needs no secret. `compose.yaml` has a made-up password for a database that only answers on the PC | Agents may never read a secret, so there must not be one that they need | Nobody may use this file for a real server |
 | 28 | Staging and production have separate identities for GitHub in Azure. Gayashan decided this on 1 January 2027 | With one shared identity, a workflow started from `main` could change production without an approval | One more identity to set up and to check. Both applications still share the Container Apps environment and its free amount |
 
+## New in version 1.1
+
+Gayashan asked on 1 January 2027 for proof of who signs in and for every gap to be closed, and gave the lead the decisions for it.
+
+| No. | Decision | Why | What it costs |
+|---|---|---|---|
+| 29 | Email and password, then a code by email. It changes the accepted risk about sign-in attempts and two-step sign-in | It proves that the person owns the address. An authenticator app or passkey is stronger, but needs more steps to set up and to recover | Email has to work, or nobody gets in. Whoever reads the mailbox can also get a new password |
+| 30 | Accounts by invitation only, no open registration | The accounts belong to one company, and an open form on a public address could be used to send emails to strangers | The first administrator comes from a setting |
+| 31 | The demo accounts take the same steps, and the screen shows the code | One path in the code, and nothing to get around | One more click for a visitor |
+| 32 | Our own controller for the steps, with the building blocks of Spring Security, not `oneTimeTokenLogin` | Spring Security 7 can ask for a one-time token after a password. But it redirects between pages, and it has no counted tries and no limits. The screens here need JSON answers, five tries and limits | More code of our own, so more tests |
+| 33 | Sessions in PostgreSQL. It changes the cost named in decision 6 | The application sleeps after five quiet minutes, and everybody was signed out then | At least two more queries for each request |
+| 34 | SMTP and not the API of one provider | The provider can change with four settings, and a local mail catcher can stand in for it | No list of delivered and refused emails |
+| 35 | An administrator reads everything and changes no record | The person who gives out accounts must not also import or approve | A company needs three people |
+
 ## 2. One lock and a run number
 
 Approving has to survive two approvers at once, a retry, and an import that finishes while someone is reading. These were compared:

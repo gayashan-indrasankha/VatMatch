@@ -8,7 +8,8 @@
     { "id": "G3", "decides": "lead", "day": 4, "title": "Approvals are safe" },
     { "id": "G4", "decides": "Gayashan", "day": 5, "title": "Features are frozen" },
     { "id": "G5", "decides": "Gayashan", "day": 6, "title": "Ready for the public" },
-    { "id": "G6", "decides": "Gayashan", "day": 7, "title": "Version 1.0.0" }
+    { "id": "G6", "decides": "Gayashan", "day": 7, "title": "Version 1.0.0" },
+    { "id": "G7", "decides": "Gayashan", "day": 11, "title": "Version 1.1.0" }
   ],
   "checks": {
     "docs": { "dir": ".", "run": "node scripts/check-docs.mjs", "from": "VM-01" },
@@ -1016,6 +1017,895 @@
         "Nothing changes in the backend, in docs/api.yaml, in docs/schema.sql or in the packages of the frontend"
       ],
       "tests": ["ui.test.tsx", "accessibility.spec.ts"], "verify": ["frontend", "browser"]
+    },
+    {
+      "id": "VM-75",
+      "title": "Plan version 1.1",
+      "kind": "docs",
+      "epic": "Accounts",
+      "day": 9,
+      "agent": "lead",
+      "size": "M",
+      "after": [
+        "VM-74"
+      ],
+      "covers": [],
+      "files": [
+        "docs/**",
+        ".claude/agents/auditor.md",
+        ".claude/ownership.json"
+      ],
+      "read": [
+        "docs/plan/roadmap.md#gates"
+      ],
+      "deliver": "The gap list, requirements R23 to R27, the design of accounts and sign-in, and the tasks of version 1.1",
+      "accept": [
+        "Every finding of the audit is in docs/status/gaps.md with a task or a reason",
+        "node scripts/check-docs.mjs passes"
+      ],
+      "tests": [],
+      "verify": [
+        "docs"
+      ]
+    },
+    {
+      "id": "VM-76",
+      "title": "Keep sessions in the database",
+      "kind": "feature",
+      "epic": "Accounts",
+      "day": 9,
+      "agent": "backend-engineer",
+      "size": "M",
+      "after": [
+        "VM-75"
+      ],
+      "covers": [],
+      "files": [
+        "backend/**",
+        "frontend/src/api/schema.d.ts",
+        "docs/api.yaml",
+        "docs/schema.sql",
+        "docs/security.md"
+      ],
+      "read": [
+        "docs/design.md#accounts-and-sign-in-step-by-step-r23-to-r27",
+        "docs/security.md#who-may-do-what",
+        "docs/status/gaps.md"
+      ],
+      "deliver": "Sessions live in PostgreSQL through Spring Session JDBC, survive a restart, end after 30 idle minutes and at the latest after 12 hours, and can be ended for one person",
+      "accept": [
+        "A session made by one application context works in a second one on the same database",
+        "A session holds the id and the version of the account and no Java object of the application, and every request reads the account",
+        "A session older than 12 hours is refused although it was used all the time",
+        "The session cookie is still HttpOnly, Secure and SameSite=Lax, and the session id still changes at sign-in",
+        "No timer queries the database. Expired sessions are deleted when somebody signs in",
+        "The migration follows the three rules for going back to 1.0.0 in docs/design.md"
+      ],
+      "tests": [
+        "SessionIT",
+        "SignInIT",
+        "SchemaDocumentIT"
+      ],
+      "verify": [
+        "backend"
+      ]
+    },
+    {
+      "id": "VM-77",
+      "title": "Add email addresses, mail sending and access events",
+      "kind": "feature",
+      "epic": "Accounts",
+      "day": 9,
+      "agent": "backend-engineer",
+      "size": "L",
+      "after": [
+        "VM-76"
+      ],
+      "covers": [
+        "R27"
+      ],
+      "files": [
+        "backend/**",
+        "frontend/src/api/schema.d.ts",
+        "docs/api.yaml",
+        "docs/schema.sql",
+        "docs/security.md",
+        "compose.yaml",
+        "frontend/src/features/sign-in/SignInScreen.tsx",
+        "frontend/src/features/history/HistoryScreen.tsx",
+        "frontend/src/test/server.ts"
+      ],
+      "read": [
+        "docs/design.md#accounts-and-sign-in-step-by-step-r23-to-r27",
+        "docs/security.md#who-may-do-what",
+        "docs/status/gaps.md"
+      ],
+      "deliver": "Accounts have an email address, a state and the role ADMIN, the package mail sends over SMTP, and every sign-in, failed sign-in and sign-out is kept in access_event",
+      "accept": [
+        "Addresses are unique whatever their case, and a disabled or invited account cannot sign in",
+        "The first administrator is created from VATMATCH_ADMIN_EMAIL, and a start never changes a password that a person chose",
+        "The mail settings are optional until VM-83. Without them GET /api/info says mail: false. VATMATCH_PREPARER_HASH and VATMATCH_APPROVER_HASH still work until then",
+        "An administrator can read every screen and gets 403 for an import, a note, an approval and a reset",
+        "access_event cannot be changed, is not emptied by a reset, and never has the typed address of a failed sign-in",
+        "A mail that cannot be sent leaves a log line without the address",
+        "Mailpit runs with docker compose up, and the tests use a mail server of their own",
+        "The migration follows the three rules for going back to 1.0.0 in docs/design.md"
+      ],
+      "tests": [
+        "AccessEventIT",
+        "MailIT",
+        "StartupIT",
+        "RoleMatrixIT",
+        "DatabaseRulesIT",
+        "SchemaDocumentIT"
+      ],
+      "verify": [
+        "backend",
+        "frontend"
+      ]
+    },
+    {
+      "id": "VM-78",
+      "title": "Sign in with a code by email",
+      "kind": "feature",
+      "epic": "Accounts",
+      "day": 9,
+      "agent": "backend-engineer",
+      "size": "L",
+      "after": [
+        "VM-77"
+      ],
+      "covers": [
+        "R23",
+        "R26",
+        "T23",
+        "T24"
+      ],
+      "files": [
+        "backend/**",
+        "frontend/src/api/schema.d.ts",
+        "docs/api.yaml",
+        "docs/schema.sql",
+        "docs/security.md",
+        "frontend/src/features/sign-in/SignInScreen.tsx",
+        "frontend/src/features/history/HistoryScreen.tsx",
+        "frontend/src/test/server.ts"
+      ],
+      "read": [
+        "docs/design.md#accounts-and-sign-in-step-by-step-r23-to-r27",
+        "docs/security.md#who-may-do-what",
+        "docs/status/gaps.md"
+      ],
+      "deliver": "POST /api/sign-in, /api/sign-in/code and /api/sign-in/resend as designed, with the limits. POST /api/login stays until the screens have moved",
+      "accept": [
+        "The password alone opens no address that needs a sign-in. POST /api/login refuses every account except the demo accounts and the two that the hash settings make",
+        "A code works once, for 10 minutes and five tries, also when 20 requests send codes at the same moment, and not after the account was disabled in between",
+        "Every kind of failed first step has the same answer and does the same BCrypt work",
+        "Each limit of the design answers 429 with Retry-After, also when 50 requests arrive together, and no limit lets a stranger lock a person out",
+        "A demo account gets its code in the answer, and no other account ever does",
+        "No log line has a code, an address or a cookie value",
+        "The migration follows the three rules for going back to 1.0.0 in docs/design.md"
+      ],
+      "tests": [
+        "SignInCodeIT",
+        "SignInLimitIT",
+        "LogContentIT",
+        "ContractIT",
+        "CsrfIT"
+      ],
+      "verify": [
+        "backend",
+        "frontend"
+      ]
+    },
+    {
+      "id": "VM-93",
+      "title": "Let the browser tests use both ways to sign in",
+      "kind": "test",
+      "epic": "Accounts",
+      "day": 9,
+      "agent": "qa-engineer",
+      "size": "S",
+      "after": [
+        "VM-78"
+      ],
+      "covers": [],
+      "files": [
+        "frontend/e2e/**",
+        "frontend/playwright.config.ts",
+        "docs/quality.md"
+      ],
+      "read": [
+        "docs/design.md#accounts-and-sign-in-step-by-step-r23-to-r27",
+        "docs/quality.md"
+      ],
+      "deliver": "The browser tests pass with the sign-in page of version 1 and with the one of version 1.1, so that the screens can change without touching them",
+      "accept": [
+        "Tests that only need a signed-in person sign in over the API with the code",
+        "Tests about the demo use the link Explore the demo, the button of a role and the button Use this code when they are there, and the two old buttons when not",
+        "No check of a result is weakened, and VM-94 removes the old way from these tests"
+      ],
+      "tests": [
+        "demo.spec.ts",
+        "accessibility.spec.ts"
+      ],
+      "verify": [
+        "browser"
+      ]
+    },
+    {
+      "id": "VM-79",
+      "title": "Build the new sign-in screens",
+      "kind": "feature",
+      "epic": "Accounts",
+      "day": 9,
+      "agent": "frontend-engineer",
+      "size": "L",
+      "after": [
+        "VM-78",
+        "VM-93"
+      ],
+      "covers": [
+        "R23",
+        "R19"
+      ],
+      "files": [
+        "frontend/src/**",
+        "frontend/public/**",
+        "frontend/index.html",
+        "frontend/vite.config.ts"
+      ],
+      "read": [
+        "docs/design.md#accounts-and-sign-in-step-by-step-r23-to-r27",
+        "docs/security.md#who-may-do-what",
+        "docs/status/gaps.md",
+        "docs/design.md#screens"
+      ],
+      "deliver": "The sign-in page is a form for email and password, then a page for the code. The demo roles have their own page, Explore the demo",
+      "accept": [
+        "The sign-in page has no ready-made users, only a quiet link to the demo in demo mode",
+        "The code can be typed, pasted and filled in by the browser (autocomplete one-time-code), and wrong, expired and too many tries each have a clear sentence with what to do next",
+        "The code can be sent again after the waiting time, which the page shows",
+        "The demo page shows the code as the email that would have been sent, and a visitor is inside after two clicks",
+        "A password can be shown, an ended session is explained, and a signed-in person who opens the page is sent on",
+        "Without demo mode, the accounts of the two hash settings can still sign in on this page until VM-83",
+        "The browser tests pass without a change to them"
+      ],
+      "tests": [
+        "SignInScreen.test.tsx",
+        "CodeScreen.test.tsx",
+        "DemoScreen.test.tsx"
+      ],
+      "verify": [
+        "frontend",
+        "browser"
+      ]
+    },
+    {
+      "id": "VM-80",
+      "title": "Invite people, choose passwords and end sessions",
+      "kind": "feature",
+      "epic": "Accounts",
+      "day": 9,
+      "agent": "backend-engineer",
+      "size": "L",
+      "after": [
+        "VM-78"
+      ],
+      "covers": [
+        "R24",
+        "R25",
+        "T26",
+        "R27",
+        "T25",
+        "T27"
+      ],
+      "files": [
+        "backend/**",
+        "frontend/src/api/schema.d.ts",
+        "docs/api.yaml",
+        "docs/schema.sql",
+        "docs/security.md",
+        "frontend/src/features/history/HistoryScreen.tsx",
+        "frontend/src/test/server.ts"
+      ],
+      "read": [
+        "docs/design.md#accounts-and-sign-in-step-by-step-r23-to-r27",
+        "docs/security.md#who-may-do-what",
+        "docs/status/gaps.md"
+      ],
+      "deliver": "The addresses for links, passwords, people and access events as designed",
+      "accept": [
+        "An invited person can choose a password once and then sign in with a code",
+        "A link stops working after its use, its time, a newer link and a new password, also when two requests use it at the same moment",
+        "Asking for a link gives the same answer for every address",
+        "Disabling a person and a new password end all sessions at the next request, and also a sign-in that waits for its code",
+        "The last active administrator cannot be disabled, also when two administrators disable each other at the same moment. Demo accounts can neither be changed nor change a password",
+        "Only an administrator reaches the addresses for people and access events",
+        "The migration follows the three rules for going back to 1.0.0 in docs/design.md"
+      ],
+      "tests": [
+        "PasswordLinkIT",
+        "PeopleIT",
+        "AccessEventIT",
+        "RoleMatrixIT",
+        "ContractIT",
+        "LogContentIT"
+      ],
+      "verify": [
+        "backend",
+        "frontend"
+      ]
+    },
+    {
+      "id": "VM-81",
+      "title": "Build the screens for accounts and people",
+      "kind": "feature",
+      "epic": "Accounts",
+      "day": 9,
+      "agent": "frontend-engineer",
+      "size": "L",
+      "after": [
+        "VM-79",
+        "VM-80"
+      ],
+      "covers": [
+        "R24",
+        "R25"
+      ],
+      "files": [
+        "frontend/src/**",
+        "frontend/public/**",
+        "frontend/index.html",
+        "frontend/vite.config.ts"
+      ],
+      "read": [
+        "docs/design.md#accounts-and-sign-in-step-by-step-r23-to-r27",
+        "docs/security.md#who-may-do-what",
+        "docs/status/gaps.md",
+        "docs/design.md#screens"
+      ],
+      "deliver": "Forgot your password, Choose a password, Your account with an account menu, and People for the administrator",
+      "accept": [
+        "The whole path from an invitation to the first sign-in was tried by hand with Mailpit, and VM-94 tests it in a browser",
+        "The account menu shows the name and role, and leads to Your account and Sign out",
+        "An administrator sees no button that the server would refuse",
+        "Disabling asks for confirmation and says what happens",
+        "The browser tests pass without a change to them. If one has to change because the screen is meant to be different, the report names it, and a small task for qa-engineer is merged first"
+      ],
+      "tests": [
+        "AccountScreen.test.tsx",
+        "PeopleScreen.test.tsx",
+        "PasswordScreen.test.tsx"
+      ],
+      "verify": [
+        "frontend",
+        "browser"
+      ]
+    },
+    {
+      "id": "VM-94",
+      "title": "Test accounts and sign-in in a browser",
+      "kind": "test",
+      "epic": "Accounts",
+      "day": 9,
+      "agent": "qa-engineer",
+      "size": "M",
+      "after": [
+        "VM-81"
+      ],
+      "covers": [
+        "R23",
+        "R24",
+        "R25"
+      ],
+      "files": [
+        "frontend/e2e/**",
+        "frontend/playwright.config.ts",
+        "docs/quality.md"
+      ],
+      "read": [
+        "docs/design.md#accounts-and-sign-in-step-by-step-r23-to-r27",
+        "docs/quality.md"
+      ],
+      "deliver": "Browser tests with a real mail catcher for the sign-in with a code, an invitation, a new password and a disabled person",
+      "accept": [
+        "An invited person reads the email, chooses a password, signs in with the code, and is signed out when the administrator disables the account",
+        "A wrong, an old and a used code are refused with the right sentence",
+        "axe finds nothing on the new screens, and all of it works with the keyboard",
+        "No browser test uses POST /api/login or the two old buttons any more"
+      ],
+      "tests": [
+        "signin.spec.ts",
+        "account.spec.ts",
+        "accessibility.spec.ts"
+      ],
+      "verify": [
+        "browser"
+      ]
+    },
+    {
+      "id": "VM-82",
+      "title": "Move the hosted checks to the new sign-in",
+      "kind": "feature",
+      "epic": "Accounts",
+      "day": 9,
+      "agent": "platform-engineer",
+      "size": "M",
+      "after": [
+        "VM-78"
+      ],
+      "covers": [],
+      "files": [
+        "deploy/**",
+        ".github/**",
+        ".dockerignore",
+        "Dockerfile",
+        "docs/runbook.md",
+        "docs/delivery.md"
+      ],
+      "read": [
+        "docs/design.md#accounts-and-sign-in-step-by-step-r23-to-r27",
+        "docs/security.md#who-may-do-what",
+        "docs/status/gaps.md",
+        "docs/delivery.md#where-it-runs"
+      ],
+      "deliver": "smoke.mjs signs in with the code and still works with 1.0.0, the mail settings can be set in Azure, and the gaps of the image and the scans are closed",
+      "accept": [
+        "smoke.mjs passes against an image of 1.0.0 and against the newest one",
+        "release.sh and azure.sh can add the mail secret and the administrator to an application that already exists, and leave them out when they are not set",
+        "The image serves /favicon.svg, and smoke.mjs checks it",
+        "The database certificate is verified (sslmode=verify-full), proven on staging",
+        "CodeQL runs for Java and TypeScript, and the running image is scanned every week",
+        "The runbook says how Gayashan sets up the mail account, step by step"
+      ],
+      "tests": [
+        "smoke.test.mjs",
+        "workflows.test.mjs",
+        "release.test.mjs"
+      ],
+      "verify": [
+        "scripts",
+        "image"
+      ]
+    },
+    {
+      "id": "VM-83",
+      "title": "Remove the old sign-in",
+      "kind": "fix",
+      "epic": "Accounts",
+      "day": 10,
+      "agent": "backend-engineer",
+      "size": "M",
+      "after": [
+        "VM-81",
+        "VM-82",
+        "VM-94"
+      ],
+      "covers": [
+        "R17"
+      ],
+      "files": [
+        "backend/**",
+        "frontend/src/api/schema.d.ts",
+        "docs/api.yaml",
+        "docs/schema.sql",
+        "docs/security.md",
+        "frontend/src/api/client.ts",
+        "frontend/src/features/sign-in/SignInScreen.tsx",
+        "frontend/src/features/sign-in/SignInScreen.test.tsx"
+      ],
+      "read": [
+        "docs/design.md#accounts-and-sign-in-step-by-step-r23-to-r27",
+        "docs/security.md#who-may-do-what",
+        "docs/status/gaps.md"
+      ],
+      "deliver": "POST /api/login and the two hash settings are gone, and every test signs in with the code",
+      "accept": [
+        "POST /api/login answers 403 or 401 like any unknown address below /api",
+        "No test or screen uses it",
+        "Outside demo mode the start fails with one sentence if the mail settings or the administrator are missing",
+        "An account without an email address that an older version made is disabled at the start"
+      ],
+      "tests": [
+        "SignInIT",
+        "RoleMatrixIT",
+        "ContractIT",
+        "StartupIT"
+      ],
+      "verify": [
+        "backend",
+        "frontend"
+      ]
+    },
+    {
+      "id": "VM-84",
+      "title": "Refuse impossible dates and name things exactly",
+      "kind": "fix",
+      "epic": "Gaps",
+      "day": 10,
+      "agent": "backend-engineer",
+      "size": "M",
+      "after": [
+        "VM-80"
+      ],
+      "covers": [
+        "R1",
+        "R4",
+        "R6",
+        "R12"
+      ],
+      "files": [
+        "backend/**",
+        "frontend/src/api/schema.d.ts",
+        "docs/api.yaml",
+        "docs/schema.sql",
+        "docs/security.md"
+      ],
+      "read": [
+        "docs/status/gaps.md"
+      ],
+      "deliver": "The gaps B1, B12, B13 and S9 are closed",
+      "accept": [
+        "A date before 2000 or after 2099 is a reason for one row or one file, and never an answer 500",
+        "The reason of a match says that the amounts are the same only when they are",
+        "Confirming removals also compares the run, as an approval does",
+        "The supplier list opens in Excel with Sinhala and Tamil names, and shows words instead of codes"
+      ],
+      "tests": [
+        "PurchaseFileReaderTest",
+        "SupplierDocumentReaderTest",
+        "MessagesTest",
+        "SupplierListCsvTest",
+        "ImportPurchasesIT"
+      ],
+      "verify": [
+        "backend"
+      ]
+    },
+    {
+      "id": "VM-85",
+      "title": "Make errors traceable and waiting safe",
+      "kind": "fix",
+      "epic": "Gaps",
+      "day": 10,
+      "agent": "backend-engineer",
+      "size": "L",
+      "after": [
+        "VM-84"
+      ],
+      "covers": [
+        "T8"
+      ],
+      "files": [
+        "backend/**",
+        "frontend/src/api/schema.d.ts",
+        "docs/api.yaml",
+        "docs/schema.sql",
+        "docs/security.md"
+      ],
+      "read": [
+        "docs/status/gaps.md"
+      ],
+      "deliver": "The gaps B3, B4, B5, B8 and B14 are closed",
+      "accept": [
+        "Every answer has a request id. An unexpected error shows it in its body and in the log, with the method, the path pattern and the SQL state, and without data",
+        "With ten requests waiting for the company lock, a list is still answered at once",
+        "A lost database gives 503 with a code, and no query can wait for ever",
+        "An upload without a session or a CSRF header is refused before its body is stored",
+        "Scripts and styles are compressed, and files with a hash in their name are cached for a year. Pages and answers of the API are not"
+      ],
+      "tests": [
+        "RequestIdIT",
+        "WaitingIT",
+        "UploadLimitIT",
+        "StaticFilesIT",
+        "LogContentIT"
+      ],
+      "verify": [
+        "backend"
+      ]
+    },
+    {
+      "id": "VM-86",
+      "title": "Show decisions, names and finished adjustments",
+      "kind": "feature",
+      "epic": "Gaps",
+      "day": 10,
+      "agent": "backend-engineer",
+      "size": "M",
+      "after": [
+        "VM-85"
+      ],
+      "covers": [
+        "R11",
+        "R16",
+        "R18"
+      ],
+      "files": [
+        "backend/**",
+        "frontend/src/api/schema.d.ts",
+        "docs/api.yaml",
+        "docs/schema.sql",
+        "docs/security.md",
+        "frontend/src/features/sign-in/SignInScreen.tsx",
+        "frontend/src/features/history/HistoryScreen.tsx",
+        "frontend/src/test/server.ts"
+      ],
+      "read": [
+        "docs/status/gaps.md"
+      ],
+      "deliver": "The server side of the gaps B2, S7 and S12",
+      "accept": [
+        "The records can be filtered by whether a mismatch has a decision",
+        "History, imports and notes carry the display name next to the username",
+        "The preparer can mark an approved record that changed later as adjusted, with a comment. It leaves the open list, stays in the history, and comes back if another credit note arrives",
+        "The migration follows the three rules for going back to 1.0.0 in docs/design.md",
+        "New fields of an answer are optional in docs/api.yaml until VM-88 uses them"
+      ],
+      "tests": [
+        "RecordSearchIT",
+        "HistoryIT",
+        "ChangedLaterIT",
+        "ContractIT",
+        "SchemaDocumentIT"
+      ],
+      "verify": [
+        "backend",
+        "frontend"
+      ]
+    },
+    {
+      "id": "VM-87",
+      "title": "Give every screen a way on and a way back",
+      "kind": "fix",
+      "epic": "Gaps",
+      "day": 10,
+      "agent": "frontend-engineer",
+      "size": "L",
+      "after": [
+        "VM-81"
+      ],
+      "covers": [
+        "Q5"
+      ],
+      "files": [
+        "frontend/src/**",
+        "frontend/public/**",
+        "frontend/index.html",
+        "frontend/vite.config.ts"
+      ],
+      "read": [
+        "docs/status/gaps.md",
+        "docs/design.md#screens"
+      ],
+      "deliver": "The gaps S1, S6, S8, S10, S11 and S13 are closed: errors, unknown addresses, scroll, focus, times and next steps",
+      "accept": [
+        "A screen that fails shows a page with a way back and never a stack trace",
+        "An unknown address says so",
+        "A new screen starts at the top with the focus on its title, and a skip link leads past the menu",
+        "Times are shown in Sri Lankan time and say so",
+        "Upload, reset, approval and history search end with a sentence and a next step",
+        "The browser tests pass without a change to them. If one has to change because the screen is meant to be different, the report names it, and a small task for qa-engineer is merged first"
+      ],
+      "tests": [
+        "ErrorScreen.test.tsx",
+        "NotFoundScreen.test.tsx"
+      ],
+      "verify": [
+        "frontend",
+        "browser"
+      ]
+    },
+    {
+      "id": "VM-88",
+      "title": "Make the lists work on a phone and keep the work",
+      "kind": "feature",
+      "epic": "Gaps",
+      "day": 10,
+      "agent": "frontend-engineer",
+      "size": "L",
+      "after": [
+        "VM-87",
+        "VM-86"
+      ],
+      "covers": [
+        "R11",
+        "R16"
+      ],
+      "files": [
+        "frontend/src/**",
+        "frontend/public/**",
+        "frontend/index.html",
+        "frontend/vite.config.ts"
+      ],
+      "read": [
+        "docs/status/gaps.md",
+        "docs/design.md#screens"
+      ],
+      "deliver": "The gaps S4, S5, S7, S12 and S15 are closed: cards on a phone, the selection and the filters survive a look at a record, decisions are visible, adjustments can be finished",
+      "accept": [
+        "At 375 pixels every list shows the reference, the result, the amount and the reason without sideways scrolling",
+        "At 1024 pixels the result of a record is visible without scrolling",
+        "Going back from a record keeps the filters, the page and the selection, and a record has links to the previous and next one of the list",
+        "The list shows the decision on a mismatch and can show only those without one",
+        "The suppliers are closed rows with their counts that open one by one",
+        "The browser tests pass without a change to them. If one has to change because the screen is meant to be different, the report names it, and a small task for qa-engineer is merged first"
+      ],
+      "tests": [
+        "RecordsScreen.test.tsx",
+        "SuppliersScreen.test.tsx"
+      ],
+      "verify": [
+        "frontend",
+        "browser"
+      ]
+    },
+    {
+      "id": "VM-89",
+      "title": "Explain the files and the words",
+      "kind": "feature",
+      "epic": "Gaps",
+      "day": 10,
+      "agent": "frontend-engineer",
+      "size": "M",
+      "after": [
+        "VM-88"
+      ],
+      "covers": [
+        "R19"
+      ],
+      "files": [
+        "frontend/src/**",
+        "frontend/public/**",
+        "frontend/index.html",
+        "frontend/vite.config.ts"
+      ],
+      "read": [
+        "docs/status/gaps.md",
+        "docs/design.md#files-it-reads"
+      ],
+      "deliver": "The gaps S14, S16 and S17 are closed: a Help page, help in the upload dialog, a month picker, and plain sentences for earlier versions",
+      "accept": [
+        "The upload dialog names the columns and offers an empty file with them",
+        "The month is chosen and not typed",
+        "Help explains the steps of a month, the results, the run and the VAT to claim",
+        "No screen shows the words none became",
+        "The browser tests pass without a change to them. If one has to change because the screen is meant to be different, the report names it, and a small task for qa-engineer is merged first"
+      ],
+      "tests": [
+        "HelpScreen.test.tsx",
+        "UploadDialog.test.tsx",
+        "Versions.test.tsx"
+      ],
+      "verify": [
+        "frontend",
+        "browser"
+      ]
+    },
+    {
+      "id": "VM-92",
+      "title": "Tidy what a visitor of the repository sees",
+      "kind": "docs",
+      "epic": "Gaps",
+      "day": 10,
+      "agent": "lead",
+      "size": "M",
+      "after": [
+        "VM-75"
+      ],
+      "covers": [],
+      "files": [
+        "docs/README.md",
+        "docs/plan/**",
+        "docs/status/**",
+        "docs/requirements.md",
+        "docs/quality.md",
+        "docs/delivery.md",
+        "docs/design.md",
+        "docs/decisions.md",
+        "CLAUDE.md",
+        ".claude/skills/**",
+        "scripts/**"
+      ],
+      "read": [
+        "docs/status/gaps.md"
+      ],
+      "deliver": "The gaps P4, P7, P9 and P10 are closed: a short first page of the documents, no private notes, no draft lines and no old names",
+      "accept": [
+        "docs/README.md starts with the five documents that matter to a reader",
+        "The notes for interviews are outside the repository, and nothing links to them",
+        "No document calls itself a draft or names Hibernate as a part of the application",
+        "Only branches and working copies whose work is merged are removed"
+      ],
+      "tests": [],
+      "verify": [
+        "docs",
+        "scripts"
+      ]
+    },
+    {
+      "id": "VM-90",
+      "title": "Test the whole product again",
+      "kind": "test",
+      "epic": "Gaps",
+      "day": 11,
+      "agent": "qa-engineer",
+      "size": "M",
+      "after": [
+        "VM-83",
+        "VM-89"
+      ],
+      "covers": [
+        "T23",
+        "T24",
+        "T26"
+      ],
+      "files": [
+        "backend/src/test/**",
+        "frontend/e2e/**",
+        "docs/quality.md",
+        "docs/benchmarks/**",
+        ".github/workflows/checks.yml",
+        "backend/pom.xml"
+      ],
+      "read": [
+        "docs/status/gaps.md",
+        "docs/quality.md"
+      ],
+      "deliver": "Attacks on the new sign-in by somebody who did not write it, an upgrade of a filled database of 1.0.0, and the speed measured again",
+      "accept": [
+        "A filled database of version 1 is upgraded, and every record, approval and history event is still there. The application of 1.0.0 then starts on it, signs in and resets",
+        "Each new High threat has a test that was seen failing without its protection",
+        "The coverage of the server is measured in CI and written down as a number, not as a target",
+        "The speed of Q3 is measured again and still meets its targets",
+        "Browser tests show the lists at 375 pixels, the focus and scroll after a change of the screen, and the way back from a record with filters and selection"
+      ],
+      "tests": [
+        "UpgradeIT",
+        "SignInAttackIT",
+        "phone.spec.ts",
+        "navigation.spec.ts"
+      ],
+      "verify": [
+        "backend",
+        "browser"
+      ]
+    },
+    {
+      "id": "VM-91",
+      "title": "Present version 1.1",
+      "kind": "docs",
+      "epic": "Gaps",
+      "day": 11,
+      "agent": "lead",
+      "size": "M",
+      "after": [
+        "VM-90",
+        "VM-92"
+      ],
+      "covers": [],
+      "files": [
+        "README.md",
+        "CHANGELOG.md",
+        "docs/**",
+        "backend/pom.xml",
+        "frontend/package.json",
+        "frontend/package-lock.json"
+      ],
+      "read": [
+        "docs/delivery.md"
+      ],
+      "deliver": "A README that shows the product with pictures in the first minute, and documents that match the code of 1.1.0",
+      "accept": [
+        "The README has current pictures, the main numbers, how to start it, and how sign-in works",
+        "Every High and Medium gap is closed or has a reason in docs/status/gaps.md",
+        "No document describes the old sign-in"
+      ],
+      "tests": [],
+      "verify": [
+        "docs"
+      ]
     },
     {
       "id": "VM-38", "title": "Simulate a tax portal", "kind": "feature", "epic": "Later", "day": 8, "optional": true,

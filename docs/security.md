@@ -48,6 +48,11 @@ Everything that crosses into the trusted box is checked there, again, whatever t
 | T20 | A dependency or GitHub Action with a known hole, or one that was taken over | Medium | Exact versions from Spring Boot and `pom.xml`, a lock file for the screens, Dependabot alerts, a scan on every pull request and on `main`, and actions pinned to an exact commit | The scan in CI |
 | T21 | Visitors who fill the public demo or upload real data | Medium | At most 50,000 records and 50,000 supplier documents, at most 50,000 rows and files that an import refused, at most 20 saved suggestions for each record, at most 50 notes for each record and 20,000 history events. At a limit the new action is refused with a message that says why: 400 for the records, documents and refused rows of a file, 507 for the notes and history events. The limit of 507 is checked before anything is carried out, so the refused request has no event, and nothing is deleted or left out of the history to make room. At the limit, a request that would only write a refusal event also gets 507. Refusal events that are written after the lock is let go can pass 20,000 only by the number of requests that run at the same moment, at most 200 by default. A reset button, a warning next to the upload button, and a fresh start when the application wakes up more than 20 hours after the last reset | `DemoLimitIT`, `DemoFullIT` for the notes and history events, and `MatcherRulesTest` and `ReviewApiIT` for the 20 suggestions |
 | T22 | The page shown inside another site, or a file read as the wrong type | Low | `frame-ancestors 'none'`, `nosniff` and a strict `Referrer-Policy` | `SecurityHeadersIT` |
+| T23 | Somebody who knows or guesses a password | High | A code to the mailbox of the account, limits that survive a restart, and the same answer for every kind of failure ([design](design.md#accounts-and-sign-in-step-by-step-r23-to-r27)) | `SignInCodeIT`, `SignInLimitIT` |
+| T24 | A stolen, guessed or repeated code or link | High | Only hashes are saved, a code has five tries and 10 minutes, a link has 32 random bytes, and each works once, also when two requests arrive together | `SignInCodeIT`, `PasswordLinkIT` |
+| T25 | Finding out who has an account | Medium | The same answer and the same work for known and unknown addresses. Email is sent outside the request | `PasswordLinkIT` |
+| T26 | An account that was disabled, or whose password was stolen, with an open session or a sign-in under way | High | Every request compares the version and the state of the account. Disabling and a new password raise the version and delete pending sign-ins and links | `PeopleIT` |
+| T27 | The server used to send emails to strangers | Medium | Only an administrator can invite, demo accounts can neither invite nor change a password, and links are limited | `PeopleIT`, `PasswordLinkIT` |
 
 ## Reading XML safely
 
@@ -131,7 +136,7 @@ VatMatch is not certified, not legally reviewed and not connected to a tax syste
 
 | Risk | Why it is acceptable |
 |---|---|
-| Sign-in attempts are not limited | The demo passwords are public anyway, and the accounts only reach made-up data. A real company would need limits and two-step sign-in |
+| Sign-in attempts are not limited (until R26 is merged for version 1.1) | The demo passwords are public anyway, and the accounts only reach made-up data. A real company would need limits and two-step sign-in |
 | Any visitor can reset the demo while someone else uses it | It is a shared demo. The screen says so, and the history shows the reset |
 | The application's database user could empty the history with `TRUNCATE` | The demo reset needs it. A real system would use a second user for that |
 | Staging has the same public accounts | It has the same made-up data |

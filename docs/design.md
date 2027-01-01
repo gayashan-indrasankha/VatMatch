@@ -59,7 +59,8 @@ Versions were checked on 23 December 2026 by resolving every dependency together
 | `review` | Month overview, record table and details, notes, supplier list, and approved records that changed later | `history` |
 | `approvals` | Approves records safely | `history` |
 | `history` | Saves and shows history events | Nothing |
-| `security` | Sign-in and roles | `history` |
+| `security` | Sign-in, roles, accounts, sessions and the record of access | `history`, `mail` |
+| `mail` | Sends emails over SMTP | Nothing |
 | `demo` | Sample data, sample files and the reset button. Off unless demo mode is on. Its part `generator` makes the test months, and the evaluation uses it too | `imports`, `history` |
 | `common` | The error format, and small types such as the month and the signed-in user | Nothing |
 
@@ -352,13 +353,81 @@ It cannot know whether a match is right, or whether the amounts left were worked
 
 Two numbers make safe approval possible. `company.current_run` counts the runs. `match_result.changed_in_run` is the last run that changed that result.
 
+## Accounts and sign-in, step by step (R23 to R27)
+
+Version 1.1 replaces the sign-in of version 1. Every account takes the same path, also the demo accounts, so there is no second path that could be used to get around the code.
+
+```mermaid
+sequenceDiagram
+    participant P as Person
+    participant S as Server
+    participant M as Mailbox
+    P->>S: email and password
+    S-->>M: 6-digit code
+    S->>P: "We sent a code to n***@example.com"
+    P->>S: the code
+    S->>P: signed in
+```
+
+1. **`POST /api/sign-in`** counts the attempt, checks the limits and then the password. An unknown address, a wrong password, an invited and a disabled account get the same answer, and each costs one BCrypt comparison, if needed with a made-up hash. If all is right, the server saves a pending sign-in and answers 202. The browser gets 32 random bytes in the cookie `VATMATCH_SIGN_IN` (`HttpOnly`, `Secure`, `SameSite=Strict`, path `/api/sign-in`). This is not a session, so no other address accepts it.
+2. **The code** comes from `SecureRandom`. The database keeps only hashes: SHA-256 of the cookie value, and SHA-256 of the cookie value together with the code. Somebody who reads the database can therefore not try out all codes.
+3. **`POST /api/sign-in/code`** first counts the try with one `UPDATE` that is committed even if the code is wrong. It then locks the account's row, checks that the account is still active and has the `auth_version` that the password step saw, and deletes the pending row if the code is right. Only the request whose `DELETE` removed the row gets a session, with a new session id and a new CSRF token, as in version 1.
+4. **`POST /api/sign-in/resend`** puts a new code in the same pending sign-in and gives it a new 10 minutes. The five tries are not given back. It works at most three times and not within 30 seconds.
+
+Expired pending rows are deleted whenever somebody starts a sign-in.
+
+**Demo accounts** have addresses that end in `.example`, which nobody can own. Nothing is sent to them. The answer carries the code, and the screen shows it as the email that would have been sent. The server adds it only for accounts marked `demo`, which can sign in only in demo mode. So a visitor sees the real steps and needs no mailbox.
+
+**Links to choose a password.** An invitation and "Forgot your password?" use the same kind of link. It has 32 random bytes after the `#`, so the value never reaches a log or a `Referer` header, and the database keeps its hash. It works once, for 7 days after an invitation and for 1 hour otherwise. A person has at most one link, and a newer one replaces it. A new link for an invited person always works for 7 days, so nobody can shorten an invitation by asking for a link. Opening the page changes nothing, because mail programs open links to check them. Only sending the form uses the link. Somebody whose invitation has ended can use "Forgot your password?" to get a new link. A disabled person gets none, and an older link of a disabled person is refused.
+
+**States of an account.** `INVITED` has no password yet, `ACTIVE` can sign in, `DISABLED` cannot. Choosing a password locks the account's row, checks the state again, and makes an invited account active. Enabling somebody who never chose a password makes the account `INVITED` again. Disabling an account locks all administrator rows first and is refused for the last active administrator, so two administrators cannot disable each other at the same moment. Accounts are never deleted, because history, imports and approvals name them.
+
+**The first administrator** comes from the setting `VATMATCH_ADMIN_EMAIL`. The account is created as invited at the start, if no account has that address, with the username `admin` and the name "Administrator". If a preparer or approver already has the address, the start fails with one sentence, because nobody has two roles. The person then uses "Forgot your password?" to get the link. No password is ever in a setting.
+
+**Names.** Everybody sees a person's username and display name in the history, so the username is never the email address. The administrator types both with the invitation.
+
+**Passwords** have at least 12 characters and at most 72 bytes, which is the limit of BCrypt. They may not contain the address or the username, and common passwords are refused from a list in the application. There are no rules about symbols, and a password never expires (NIST SP 800-63B). Changing it needs the current one, and wrong ones count like a wrong password at the sign-in.
+
+**Sessions** are kept in PostgreSQL with Spring Session, so they survive a restart and a sleeping application. They end after 30 idle minutes and at the latest after 12 hours. A session holds only the id of the account and its `auth_version`. Every request reads the account, and a session with another version, or of an account that is not active, counts as signed out. Disabling, a new password and "Sign out everywhere" raise the version, delete the pending sign-ins and the link, and so also stop a sign-in that is under way. Expired sessions are deleted when somebody signs in. The timer of Spring Session is switched off, because it would keep the database awake.
+
+**Limits.** Each row is a counter in the table `attempt_count`, raised with one `INSERT ... ON CONFLICT DO UPDATE ... RETURNING` before the work starts. So many requests at once cannot all see zero, and a restart forgets nothing. The counter is committed before the password or the code is compared. If it is right, only the one that this request added is taken back, and the counter is never set to zero. Only a new password does that, for the two limits of its account. Rows whose time is over are deleted when somebody starts a sign-in. A network address is the full IPv4 address or the first 64 bits of an IPv6 address. Every limit is a setting, so tests can use small numbers.
+
+| What is counted | Limit | Answer above it |
+|---|---|---|
+| Wrong passwords for one email address from one network address | 5 in 15 minutes | 429 with `Retry-After` |
+| Wrong passwords from one network address | 30 in 15 minutes | 429 with `Retry-After` |
+| Sign-ins started from one network address, right or wrong | 120 in 15 minutes | 429 with `Retry-After` |
+| Wrong codes for one account from everywhere | 30 in 24 hours | 429 with `Retry-After` |
+| Codes sent to one account | 10 in 1 hour | 429 with `Retry-After` |
+| Password links for one account | 3 in 1 hour | 202 as always, and nothing is sent |
+| Password links asked for from one network address | 10 in 1 hour | 429 with `Retry-After` |
+
+The two limits for one account from everywhere need the right password first. Somebody who has it could use them to keep the owner out, but a new password resets both, and then the stolen one is worth nothing. They do not count for demo accounts. There is no limit for wrong passwords from everywhere, because a stranger could use it to lock a person out. The code is what stops a guess that is spread over many addresses.
+
+**Email** is sent over SMTP after the transaction has been committed and outside the request, so the time of an answer does not show whether an address exists. If sending fails, the log says so without the address, and the person can ask again. Without the mail settings, an application outside demo mode does not start. In demo mode it starts, `GET /api/info` says `mail: false`, and only the demo accounts can sign in. On the development PC, Mailpit in `compose.yaml` catches every email at <http://localhost:8025>.
+
+**`access_event`** is not part of the history. The history belongs to the records, both roles read it, and a reset empties it. Access events are append-only, except that rows older than 90 days, and the oldest above 50,000, are deleted when a new one is written. Events of demo accounts have their own number, 5,000, so visitors cannot push out the events of real people. An event has its time, its kind, the account if there is one, and the network address. It never has the text that was typed, because people sometimes type a password there. A request that a limit refuses is not written. Only administrators see the network addresses.
+
+The new tables and columns. Times are `timestamptz`, and hashes are `bytea` with 32 bytes:
+
+| Table | Columns |
+|---|---|
+| `app_user`, new columns | `email` (may be empty, unique in lower case), `state` (default `ACTIVE`), `demo` (default false), `auth_version` (default 0). `password_hash` may be empty, but only while the state is not `ACTIVE`. `role` also allows `ADMIN` |
+| `pending_sign_in` | `token_hash` (key), `user_id`, `auth_version`, `code_hash`, `tries`, `codes_sent`, `last_sent_at`, `expires_at` |
+| `password_link` | `user_id` (key, so there is one for each person), `token_hash` (unique), `expires_at` |
+| `attempt_count` | `kind`, `subject_hash`, `window_start` (key together), `attempts` |
+| `access_event` | `id`, `occurred_at`, `kind`, `user_id` (may be empty), `by_user_id` (the administrator, may be empty), `network_address` |
+| `spring_session`, `spring_session_attributes` | As Spring Session delivers them for PostgreSQL |
+
+**Going back to 1.0.0** must work on the same database, so every migration of version 1.1 follows three rules. A new column of an old table may be empty or has a default. No new table has a foreign key to a table that the reset empties, because PostgreSQL then refuses the `TRUNCATE` of 1.0.0, and it would not start. Nothing that 1.0.0 reads may have a value that it does not know. One exception is accepted: after the preparer finished an adjustment (R16), the History page of 1.0.0 fails until the next reset. In demo mode that is the first start more than 20 hours after the last one. Without demo mode it stays.
+
 ## When the application starts
 
 It answers no request before these steps are done, in this order:
 
 1. Flyway creates the tables, or brings them up to date.
 2. An empty database gets its one `company` row from the settings `VATMATCH_COMPANY_TIN` and `VATMATCH_COMPANY_NAME`. If a different TIN is already saved, the application stops, because every saved supplier document was checked against the saved one.
-3. The two accounts are created, one for each role, or get the password of the current settings. With demo mode these are the demo accounts, whose passwords are public on purpose. Without it, the accounts are called `preparer` and `approver`, and their BCrypt hashes come from `VATMATCH_PREPARER_HASH` and `VATMATCH_APPROVER_HASH`. Accounts that do not belong to the current mode cannot sign in, so switching demo mode off also closes the public accounts.
+3. In version 1.1, the demo accounts are created in demo mode, and the first administrator from `VATMATCH_ADMIN_EMAIL`. A start never changes a password that a person chose. Until VM-83 has removed the old sign-in, the next sentences are also still true. The two accounts are created, one for each role, or get the password of the current settings. With demo mode these are the demo accounts, whose passwords are public on purpose. Without it, the accounts are called `preparer` and `approver`, and their BCrypt hashes come from `VATMATCH_PREPARER_HASH` and `VATMATCH_APPROVER_HASH`. Accounts that do not belong to the current mode cannot sign in, so switching demo mode off also closes the public accounts.
 4. With demo mode, the application checks whether it has to [reset itself](#resetting-the-demo-step-by-step-r19).
 
 If a setting of the company or the accounts is missing or cannot be right, the application stops with one sentence that names the setting, and never shows its value. On the development PC no setting is needed: a local profile has the made-up company, demo mode, and the address of the database in `compose.yaml`.
@@ -446,12 +515,12 @@ Approving does not start a new run, because it does not change any other record'
 
 ## Resetting the demo, step by step (R19)
 
-Only in demo mode. Any signed-in visitor can press the button. The application also resets by itself when it starts and the last reset is more than 20 hours old, or when there has been none. It is 20 hours and not 24, so that the [daily check](delivery.md#watching-it-run) wakes the application and does this, and not the first visitor of the day.
+Only in demo mode. Any signed-in preparer or approver can press the button, but not an administrator, who changes no records. The application also resets by itself when it starts and the last reset is more than 20 hours old, or when there has been none. It is 20 hours and not 24, so that the [daily check](delivery.md#watching-it-run) wakes the application and does this, and not the first visitor of the day.
 
 In one transaction:
 
 1. Lock the `company` row, like every import and approval. For the automatic reset, check only now how old the last one is.
-2. Empty every table in [schema.sql](schema.sql) except `app_user` and `company` with a single `TRUNCATE`. Name them one by one: Flyway's own table must keep its rows, or the next start would try to create everything again. **The run counter and the sequences go on counting.** So an old list, an old record id or an old request key can never fit the new data, and approving from a list that was open before the reset gets 409.
+2. Empty every table in [schema.sql](schema.sql) except `app_user`, `company` and the [tables of the sign-in](#accounts-and-sign-in-step-by-step-r23-to-r27) with a single `TRUNCATE`. Name them one by one: Flyway's own table must keep its rows, or the next start would try to create everything again. **The run counter and the sequences go on counting.** So an old list, an old record id or an old request key can never fit the new data, and approving from a list that was open before the reset gets 409.
 3. Save a `DEMO_RESET` event with the visitor's name, or `system` for the automatic one.
 4. Import the sample month through the same code as an upload, in the name of the demo preparer, because the database lets nobody else import. This starts new runs.
 
@@ -466,6 +535,12 @@ The sample month is September 2026. The generator makes it with 2,000 records of
 | `GET /api/info` | Everyone | Version, and the demo accounts when demo mode is on (R19) |
 | `POST /api/login` | Everyone | Sign in (R17) |
 | `POST /api/logout`, `GET /api/me` | Both | Sign out, and see who is signed in (R17) |
+| `POST /api/sign-in`, `POST /api/sign-in/code`, `POST /api/sign-in/resend` | Everyone | Sign in with a password and a code. Replaces `POST /api/login` in version 1.1 (R23, R26) |
+| `POST /api/password-link` | Everyone | Ask for a link to choose a new password. Always 202, also for an unknown address (R24) |
+| `POST /api/password` | Everyone with a link | Choose a password with the value of an invitation or password link (R24) |
+| `PUT /api/me/password`, `POST /api/me/sign-out-everywhere` | Signed in, not a demo account | Change the own password, and end all sessions (R24) |
+| `GET /api/people`, `POST /api/people`, `POST /api/people/{id}/invitation`, `POST /api/people/{id}/disable`, `POST /api/people/{id}/enable` | Administrator | See, invite, disable and enable people (R25) |
+| `GET /api/access-events` | Administrator | Who signed in, or tried to, and when, newest first (R27) |
 | `GET /api/months` | Both | The months that have records |
 | `GET /api/months/{month}/suppliers` | Both | The month's suppliers, for the filter (R11) |
 | `GET /api/months/{month}/overview` | Both | Everything on the Month screen (R10) |
@@ -512,7 +587,12 @@ Errors use the standard problem format (RFC 9457), with a `code` that tests and 
 
 | Screen | What it is for |
 |---|---|
-| Sign in | One button for each demo role |
+| Sign in | Email and password, then the code. A link leads to "Explore the demo" and one to "Forgot your password?" |
+| Explore the demo | Only in demo mode: what each role does, one button for each, and the code that would have been sent |
+| Choose a password | Opened from an invitation or a password link |
+| Your account | Name, role, what the role may do, change the password, sign out everywhere, and the version of the application |
+| People | For the administrator: accounts, invitations and the latest access events |
+| Help | The steps of a month, the columns of the purchase file, and what each result means |
 | Month | Records and VAT for each result, waiting for approval, approved, uploads, and warnings |
 | Records | Filter, search, compare both sides, select and approve |
 | Record | Both sides next to each other, the reason, notes, and earlier versions |
