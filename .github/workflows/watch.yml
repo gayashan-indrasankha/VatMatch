@@ -1,0 +1,33 @@
+# Asks the public address once a day whether it works (docs/delivery.md#watching-it-run). GitHub sends an email when the run fails.
+# It signs in only with the demo accounts that the application publishes, so it needs no secret and no sign-in to Azure.
+# Each run wakes the application and its database for a few minutes. GitHub stops a schedule after 60 days without activity
+# in a public repository, so it then has to be switched on again.
+name: Watch
+
+on:
+  schedule:
+    # 03:17 UTC is 08:47 in Sri Lanka. Not on the hour, when GitHub delays many schedules.
+    - cron: '17 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  smoke:
+    name: Production answers
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - name: Check the public address from outside
+        run: node deploy/smoke.mjs production --wait 300

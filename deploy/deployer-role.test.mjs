@@ -1,4 +1,5 @@
-// The role of the identity for GitHub may start a new image on the staging application and nothing else.
+// The role of the identities for GitHub, one for each environment, may start a new image on the application it is assigned to
+// and nothing else.
 // The list of five is written out here on purpose: a sixth right, even a harmless looking one, must be a decision made in this file.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
