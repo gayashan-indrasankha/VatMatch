@@ -32,16 +32,16 @@ else if (words.startsWith('identity federated-credential list')) {
 } else if (words.startsWith('group show')) out('/s/rg');
 else if (words.startsWith('role definition list')) {
   if (!state.role) out('');
-  else out(query === '[0].id' ? ROLE_ID : query === '[0].name' ? 'role-guid' : { actions: role.Actions, notActions: [], dataActions: [], notDataActions: [], scopes: ['/s/rg'] });
+  else out(query === '[0].id' ? ROLE_ID : query === '[0].name' ? 'role-guid' : { actions: state.role.actions, notActions: [], dataActions: [], notDataActions: [], scopes: ['/s/rg'] });
 } else if (words.startsWith('role definition update')) {
-  // As azure-cli 2.94.1: with an id, the update reads roleName, and the id has to be the whole resource id.
+  // As azure-cli 2.94.1: with an id, the update reads roleName. The whole id is what azure.sh sends, not a rule of Azure.
   const sent = JSON.parse(readFileSync(after('--role-definition'), 'utf8'));
   if (!sent.RoleName || sent.Id !== ROLE_ID) { console.error("KeyError: 'roleName'"); process.exit(1); }
-  state.role = 'updated';
+  state.role = { how: 'updated', actions: sent.Actions };
 } else if (words.startsWith('role definition create')) {
   const sent = JSON.parse(readFileSync(after('--role-definition'), 'utf8'));
   if (!sent.Name || sent.Id || state.role) { console.error('please provide role name'); process.exit(1); }
-  state.role = 'created';
+  state.role = { how: 'created', actions: sent.Actions };
 }
 else if (words.startsWith('containerapp env show')) out('/s/rg/managedEnvironments/' + after('-n'));
 else if (words.startsWith('containerapp show')) {
@@ -71,6 +71,7 @@ if (args[0] === 'api') {
 }
 `;
 
+const ROLE = JSON.parse(readFileSync(new URL('./deployer-role.json', import.meta.url), 'utf8'));
 const staging = load('staging');
 const production = load('production');
 const appScope = (e) => `/s/rg/containerApps/${e.app}`;
@@ -80,7 +81,7 @@ const own = (name, e) => ({ credentials: [credential(`github-${name}`, e)], assi
 const afterStaging = () => ({
   apps: [staging.app, production.app],
   identities: { [staging.identity]: own('staging', staging) },
-  role: 'from staging',
+  role: { how: 'from staging', actions: ROLE.Actions },
   variables: {},
   github: { rules: ['required_reviewers', 'branch_policy'], branches: ['branch:main'] },
 });
@@ -116,16 +117,16 @@ test('production gets its own identity, with one credential, and leaves that of 
   assert.equal(r.status, 0, r.stdout + r.stderr);
   assert.match(r.stdout, /ok exactly .* the identity of staging for staging only, the identity of production for production only/);
   assert.deepEqual(r.state.identities, afterBoth().identities);
-  assert.equal(r.state.role, 'updated');
+  assert.deepEqual(r.state.role, { how: 'updated', actions: ROLE.Actions });
 });
 
 test('the role is made when there is none yet, and a second run updates it', () => {
   const first = identity('production', { ...afterStaging(), role: null });
   assert.equal(first.status, 0, first.stdout + first.stderr);
-  assert.equal(first.state.role, 'created');
+  assert.equal(first.state.role.how, 'created');
   const second = identity('production', first.state);
   assert.equal(second.status, 0, second.stdout + second.stderr);
-  assert.equal(second.state.role, 'updated');
+  assert.equal(second.state.role.how, 'updated');
 });
 
 test('the client id of production is a variable of its GitHub environment, and the repository variable is left alone', () => {

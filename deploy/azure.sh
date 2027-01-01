@@ -147,7 +147,7 @@ case "$phase" in
     GROUP_SCOPE="$group_scope" ROLE_ID="$role_id" node -e '
       const fs = require("fs");
       const role = JSON.parse(fs.readFileSync("deploy/deployer-role.json", "utf8").replace("{{RESOURCE_GROUP_SCOPE}}", process.env.GROUP_SCOPE));
-      // An update names the role it changes: with an id, az reads the name from RoleName (read in azure-cli 2.94.1).
+      // An update names the role it changes: with an id, az reads the name from RoleName (seen in azure-cli 2.94.1).
       if (process.env.ROLE_ID) { role.Id = process.env.ROLE_ID; role.RoleName = role.Name; delete role.Name; }
       fs.writeFileSync(process.argv[1], JSON.stringify(role, null, 2));
     ' "$scratch/role.json"
