@@ -4,7 +4,7 @@ import { Link, useNavigate } from 'react-router';
 import { ApiError, listMonths, resetDemo } from '../../api/client';
 import { Modal } from '../../ui/Modal';
 import { useMonthChoice } from '../../app/monthChoice';
-import { keys } from '../../app/session';
+import { keys, SESSION_ENDED } from '../../app/session';
 
 type Failure = { text: string; signIn?: boolean };
 
@@ -73,7 +73,7 @@ export function DemoReset() {
         <Modal title="Reset the demo?" busy={busy} onClose={() => setOpen(false)}>
           <p className="text-ink-2">Everything is emptied and the sample data is loaded again. This removes the uploads, approvals and notes of everybody who uses this demo, not only yours. You cannot undo it.</p>
           <p ref={message} tabIndex={-1} role={error ? 'alert' : 'status'} className={error ? 'notice notice-bad' : busy ? 'text-ink-2' : 'sr-only'}>
-            {error ? <>{error.text} {error.signIn ? <Link to="/sign-in" className="link">Sign in again</Link> : null}</> : busy ? 'Resetting the demo...' : ''}
+            {error ? <>{error.text} {error.signIn ? <Link to="/sign-in" state={SESSION_ENDED} className="link">Sign in again</Link> : null}</> : busy ? 'Resetting the demo...' : ''}
           </p>
           <div className="dialog-actions">
             <button type="button" onClick={() => void confirm()} disabled={busy} className="btn btn-danger">

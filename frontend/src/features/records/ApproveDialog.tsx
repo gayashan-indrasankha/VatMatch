@@ -2,6 +2,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { ApiError, approve, refusalOf } from '../../api/client';
+import { SESSION_ENDED } from '../../app/session';
 import type { Approval, ApprovalProblem } from '../../api/types';
 import { Modal } from '../../ui/Modal';
 import { formatCents, formatCount, formatDateTime, formatMonth, plural, toCents } from '../../ui/money';
@@ -98,7 +99,7 @@ export function ApproveDialog({ decision, onRefused, onApproved, onSending, onCl
       </p>
       {problem ? (
         <p role="alert" className="notice notice-bad">
-          {problem.text} {problem.signIn ? <Link to="/sign-in" className="link">Sign in again</Link> : null}
+          {problem.text} {problem.signIn ? <Link to="/sign-in" state={SESSION_ENDED} className="link">Sign in again</Link> : null}
         </p>
       ) : null}
       <div className="dialog-actions">

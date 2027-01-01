@@ -1,4 +1,4 @@
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { Icon } from './icons';
 
@@ -13,14 +13,20 @@ type Props = {
   actions?: ReactNode;
   /** The way back to the list that this page belongs to. */
   back?: { to: string; words: string };
+  /** Puts the focus on the heading, for a page that takes the place of another one in front of the person. */
+  focusHeading?: boolean;
   children?: ReactNode;
 };
 
 /** The page title and the one h1. The honesty line is in the frame, and on the sign-in screen. */
-export function Screen({ title, heading, meta, actions, back, children }: Props) {
+export function Screen({ title, heading, meta, actions, back, focusHeading = false, children }: Props) {
+  const h1 = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     document.title = `${title} - VatMatch`;
   }, [title]);
+  useEffect(() => {
+    if (focusHeading) h1.current?.focus();
+  }, [focusHeading]);
   return (
     <section>
       {back ? (
@@ -32,7 +38,7 @@ export function Screen({ title, heading, meta, actions, back, children }: Props)
       ) : null}
       <div className="mb-6 flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
         <div className="min-w-0 space-y-1">
-          <h1 className="font-display text-2xl leading-8 font-semibold text-navy tracking-[-0.01em]">{heading ?? title}</h1>
+          <h1 ref={h1} tabIndex={focusHeading ? -1 : undefined} className="font-display text-2xl leading-8 font-semibold text-navy tracking-[-0.01em] focus-visible:outline-none">{heading ?? title}</h1>
           {meta}
         </div>
         {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}

@@ -215,12 +215,19 @@ describe('AppFrame', () => {
   it('signs out and leads to the sign-in screen', async () => {
     server.use(...signedInHandlers());
     let loggedOut = false;
-    server.use(http.post('/api/logout', () => { loggedOut = true; return new HttpResponse(null, { status: 204 }); }));
+    server.use(http.post('/api/logout', () => {
+      loggedOut = true;
+      // From this answer on, the server says that nobody is signed in.
+      server.use(http.get('/api/me', notSignedIn));
+      return new HttpResponse(null, { status: 204 });
+    }));
     renderApp('/history');
     await userEvent.click(await screen.findByRole('button', { name: 'Sign out' }));
     await waitFor(() => expect(loggedOut).toBe(true));
-    server.use(http.get('/api/me', notSignedIn));
     expect(await screen.findByRole('heading', { level: 1, name: 'Sign in' })).toBeVisible();
+    await screen.findByLabelText('Password');
+    // Signing out is no session that ended by itself, so the page has nothing to explain.
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it('says that sign out failed, and that the person is still signed in', async () => {

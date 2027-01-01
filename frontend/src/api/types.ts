@@ -5,6 +5,7 @@ type Schemas = components['schemas'];
 export type Info = Schemas['Info'];
 export type DemoAccount = Schemas['DemoAccount'];
 export type User = Schemas['User'];
+export type CodeSent = Schemas['CodeSent'];
 export type Role = Schemas['Role'];
 export type Result = Schemas['Result'];
 export type MonthSummary = Schemas['MonthSummary'];
