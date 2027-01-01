@@ -4,11 +4,10 @@ import { listChangedLater } from '../../api/client';
 import { formatDateTime, formatMonth, isMonth, plural } from '../../ui/money';
 import { Money } from '../../ui/MoneyCell';
 import { Pager } from '../../ui/Pager';
-import { Screen } from '../../ui/Screen';
+import { OfMonth, Screen } from '../../ui/Screen';
 import { Empty, Loading, NotAMonth, QueryError } from '../../ui/states';
 
 const SIZE = 50;
-const link = 'text-blue-900 underline hover:bg-blue-50';
 
 /** Approved records whose supplier invoice changed after the approval (R16). The approval itself stays as it was. */
 export function ChangedLaterScreen() {
@@ -24,11 +23,14 @@ function Loaded({ month }: { month: string }) {
   const goTo = (next: number) => setParams((current) => { const copy = new URLSearchParams(current); copy.set('page', String(next)); return copy; });
   const pages = list.data ? Math.max(1, Math.ceil(list.data.total / list.data.size)) : 1;
   return (
-    <Screen title={`Approved, changed later, ${formatMonth(month)}`}>
-      <p className="text-sm">
+    <Screen
+      title={`Approved, changed later, ${formatMonth(month)}`}
+      heading={<OfMonth what="Approved, changed later" month={formatMonth(month)} />}
+      back={{ to: `/months/${month}`, words: `Back to the month, ${formatMonth(month)}` }}
+    >
+      <p className="mb-5 max-w-3xl text-ink-2">
         A credit note came after these records were approved. The approval is kept as it was. The saved amounts below are what you claimed, and the amounts left are what the supplier's invoice has now. Adjust the claim by hand if it needs it.
       </p>
-      <p className="text-sm"><Link to={`/months/${month}`} className={link}>Back to the month, {formatMonth(month)}</Link></p>
       {list.isPending ? <Loading what="the approved records that changed" /> : null}
       {list.isError ? <QueryError error={list.error} what="The approved records that changed" onRetry={() => void list.refetch()} /> : null}
       {list.data && list.data.total === 0 ? (
@@ -39,39 +41,39 @@ function Loaded({ month }: { month: string }) {
       {list.data && list.data.items.length === 0 && list.data.total > 0 ? (
         <Empty>
           <p>This page is past the last page. There are {plural(list.data.total, 'record', 'records')}, on {plural(pages, 'page', 'pages')}.</p>
-          <button type="button" onClick={() => goTo(pages - 1)} className="mt-2 rounded border border-slate-500 bg-white px-3 py-1 hover:bg-slate-100">Go to the last page</button>
+          <button type="button" onClick={() => goTo(pages - 1)} className="btn btn-secondary btn-small mt-3">Go to the last page</button>
         </Empty>
       ) : null}
       {list.data && list.data.items.length > 0 ? (
         <>
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[48rem] text-sm">
+          <div className="list-box card">
+            <table className="data-table data-list">
               <caption className="sr-only">Approved records that need an adjustment</caption>
-              <thead className="text-left text-slate-700">
+              <thead>
                 <tr>
-                  <th scope="col" className="py-1 pr-2 font-medium">Record</th>
-                  <th scope="col" className="px-2 font-medium">Supplier</th>
-                  <th scope="col" className="px-2 font-medium">Invoice number in your records</th>
-                  <th scope="col" className="px-2 text-right font-medium">Net approved</th>
-                  <th scope="col" className="px-2 text-right font-medium">VAT approved</th>
-                  <th scope="col" className="px-2 text-right font-medium">Net left now</th>
-                  <th scope="col" className="px-2 text-right font-medium">VAT left now</th>
-                  <th scope="col" className="px-2 font-medium">Approved</th>
+                  <th scope="col">Record</th>
+                  <th scope="col">Supplier</th>
+                  <th scope="col">Invoice number in your records</th>
+                  <th scope="col" className="num">Net approved</th>
+                  <th scope="col" className="num">VAT approved</th>
+                  <th scope="col" className="num">Net left now</th>
+                  <th scope="col" className="num">VAT left now</th>
+                  <th scope="col">Approved</th>
                 </tr>
               </thead>
               <tbody>
                 {list.data.items.map((item) => (
-                  <tr key={item.recordId} className="border-t border-slate-200 align-top">
-                    <th scope="row" className="py-1.5 pr-2 text-left font-medium whitespace-nowrap">
-                      <Link to={`/months/${item.month}/records/${item.recordId}`} className={link}>{item.recordRef}</Link>
+                  <tr key={item.recordId}>
+                    <th scope="row" className="whitespace-nowrap">
+                      <Link to={`/months/${item.month}/records/${item.recordId}`} className="link-quiet">{item.recordRef}</Link>
                     </th>
-                    <td className="px-2">{item.supplierName}</td>
-                    <td className="px-2 whitespace-nowrap">{item.invoiceNumber}</td>
-                    <td className="px-2"><Money amount={item.approvedNet} /></td>
-                    <td className="px-2"><Money amount={item.approvedVat} /></td>
-                    <td className="px-2"><Money amount={item.netLeft} /></td>
-                    <td className="px-2"><Money amount={item.vatLeft} /></td>
-                    <td className="px-2 whitespace-nowrap">{formatDateTime(item.approvedAt)}</td>
+                    <td>{item.supplierName}</td>
+                    <td className="number min-w-37 wrap-anywhere">{item.invoiceNumber}</td>
+                    <td><Money amount={item.approvedNet} /></td>
+                    <td><Money amount={item.approvedVat} /></td>
+                    <td className="bg-amber-soft font-semibold"><Money amount={item.netLeft} /></td>
+                    <td className="bg-amber-soft font-semibold"><Money amount={item.vatLeft} /></td>
+                    <td className="whitespace-nowrap text-ink-2">{formatDateTime(item.approvedAt)}</td>
                   </tr>
                 ))}
               </tbody>
