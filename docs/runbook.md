@@ -1,6 +1,6 @@
 # VatMatch: runbook
 
-How to run VatMatch on a PC and in Azure, and what to do when something breaks. Staging exists and has been tried, except what is marked "not tried yet" below. Production does not exist yet. VM-34 creates it and adds its steps here.
+How to run VatMatch on a PC and in Azure, and what to do when something breaks. Staging exists and has been tried, except what is marked "not tried yet" below. Production was created on 1 January 2027, and [its steps](#production-the-steps-in-order) say what has been done.
 
 ## What exists
 
@@ -132,11 +132,11 @@ bash deploy/release.sh staging ghcr.io/gayashan-indrasankha/vatmatch@sha256:<dig
 
 **Production:** going back is the Release workflow in GitHub Actions, never a command on a PC, because the workflow waits for Gayashan's approval. Fill in the image and the commit that `release.sh` printed, and tick `going_back`. Without the tick, the workflow refuses every image that staging does not run now. With it, the owner of the image and the commit in its label are still checked. **Not tried yet**, because production does not exist before VM-34.
 
-Production is not created. Its steps are below. **Before release.yml is started once, the GitHub environment `production` must exist and allow only `main`** (step 6). The sign-in name `...:environment:production` has no branch in it, and GitHub creates the environment with no rules if it does not exist.
+The steps of production are below. **Before release.yml is started once, the GitHub environment `production` must exist and allow only `main`** (step 6). The sign-in name `...:environment:production` has no branch in it, and GitHub creates the environment with no rules if it does not exist.
 
 ## Production: the steps in order
 
-Gayashan said yes at gate G5 on 1 January 2027. Steps 1 to 6 were done on that day, except that the last part of step 6 is checked again by step 9. Steps 7 to 16 have not been run. The application is created before the merge, because the check of VM-34 asks the public address. **agent** means a command that an agent runs after that yes, for exactly that step.
+Gayashan said yes at gate G5 on 1 January 2027. Steps 1 to 6 were done on that day, except that the last part of step 6 is checked again by step 9. Steps 7 and 8 were done on the same day with the image of commit 3159868, and `node deploy/smoke.mjs production` passed. Steps 9 to 16 have not been run. The application is created before the merge, because the check of VM-34 asks the public address. **agent** means a command that an agent runs after that yes, for exactly that step.
 
 **What is shared with staging.** Production is a second container app, `vatmatch-production`, in the same resource group and the same Container Apps environment, with the same log workspace. It has its own identity for GitHub (see above). A second environment is not possible here: `az containerapp list-usages -l southeastasia`, read on 31 December 2026, showed a limit of 1 managed environment with 1 used. [Microsoft's quota page](https://learn.microsoft.com/en-us/azure/container-apps/quotas) (updated 16 October 2026) says that the default depends on the type of the subscription, and gives no number for students. Both applications share the free 180,000 vCPU-seconds, so about 100 hours awake a month together, and Neon's 100 compute hours. The daily check wakes production for a few minutes, a few hours a month by estimate. A public address can also be visited by anybody, so the budget alert matters.
 
