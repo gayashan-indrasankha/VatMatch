@@ -70,6 +70,14 @@ describe('CodeScreen', () => {
     expect(await screen.findByText(/Preparer: Nimal/)).toBeVisible();
   });
 
+  it('does not follow an address to another website after signing in', async () => {
+    const { router, field } = await codeStep({}, '/sign-in?next=%2F%2Fevil.example');
+    accept();
+    await userEvent.type(field, '482913{Enter}');
+    await waitFor(() => expect(router.state.location.pathname).toBe('/months/2026-10'));
+    expect(await screen.findByText(/Preparer: Nimal/)).toBeVisible();
+  });
+
   it.each(['', '12345', '1234567', '12345a'])('does not send "%s", and says that a code has six digits', async (typed) => {
     const { field } = await codeStep();
     accept();
