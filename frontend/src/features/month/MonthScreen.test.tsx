@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { cleanup, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { HttpResponse, http } from 'msw';
 import { describe, expect, it } from 'vitest';
@@ -129,6 +129,18 @@ describe('MonthScreen', () => {
     renderApp('/months/2026-10');
     await screen.findByText('List from run 17');
     expect(screen.queryByRole('link', { name: /Upload/ })).toBeNull();
+  });
+
+  it('[R13] leads an approver to the matched records that wait, and offers a preparer no approval', async () => {
+    serve(() => HttpResponse.json(overview));
+    const preparer = renderApp('/months/2026-10');
+    await screen.findByText('List from run 17');
+    expect(screen.queryByRole('link', { name: 'Check and approve' })).toBeNull();
+    preparer.dispose();
+    cleanup();
+    server.use(http.get('/api/me', () => HttpResponse.json({ username: 'kamala', displayName: 'Kamala', role: 'APPROVER' })));
+    renderApp('/months/2026-10');
+    expect(await screen.findByRole('link', { name: 'Check and approve' })).toHaveAttribute('href', '/months/2026-10/records?result=MATCHED&approved=false');
   });
 
   it('shows a loading state', async () => {
