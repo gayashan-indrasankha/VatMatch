@@ -7,8 +7,11 @@ export const keys = {
   months: ['months'] as const,
 };
 
-/** The signed-in user. `null` means that nobody is signed in, which is an answer and not an error. */
-export function useMe() {
+/**
+ * The signed-in user. `null` means that nobody is signed in, which is an answer and not an error.
+ * With `ask`, the server is asked again even when an answer is at hand, because a session can have ended since.
+ */
+export function useMe({ ask = false }: { ask?: boolean } = {}) {
   return useQuery({
     queryKey: keys.me,
     queryFn: async () => {
@@ -20,6 +23,7 @@ export function useMe() {
       }
     },
     retry: false,
+    ...(ask ? { refetchOnMount: 'always' as const } : {}),
   });
 }
 

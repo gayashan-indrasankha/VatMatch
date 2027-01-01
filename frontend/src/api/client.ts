@@ -4,6 +4,7 @@ import type {
   ApprovalProblem,
   ApprovalRequest,
   ChangedLaterPage,
+  CodeSent,
   CreditNotePage,
   DemoAccount,
   HistoryPage,
@@ -31,7 +32,7 @@ import type {
 export class ApiError extends Error {
   readonly status: number;
   readonly problem: Problem | undefined;
-  /** Seconds from the Retry-After header of a 503, when the server sent one. */
+  /** Seconds from the Retry-After header of a 429 or a 503, when the server sent one. */
   readonly retryAfter: number | undefined;
 
   constructor(status: number, problem?: Problem, retryAfter?: number) {
@@ -72,6 +73,10 @@ async function send<T>(method: 'GET' | 'POST', path: string, body?: unknown, ext
 export const getInfo = () => send<Info>('GET', '/api/info');
 export const getMe = () => send<User>('GET', '/api/me');
 export const login = (username: string, password: string) => send<User>('POST', '/api/login', { username, password });
+/** The two steps of the sign-in (R23). The first one sends a code, and the second one takes it. */
+export const signIn = (email: string, password: string) => send<CodeSent>('POST', '/api/sign-in', { email, password });
+export const signInWithCode = (code: string) => send<User>('POST', '/api/sign-in/code', { code });
+export const resendCode = () => send<CodeSent>('POST', '/api/sign-in/resend');
 export const logout = () => send<void>('POST', '/api/logout');
 export const listMonths = () => send<MonthSummary[]>('GET', '/api/months');
 

@@ -1,6 +1,6 @@
 import { HttpResponse, http } from 'msw';
 import { setupServer } from 'msw/node';
-import type { DemoAccount, Import, Info, MonthSummary, Overview, Problem, User } from '../api/types';
+import type { CodeSent, DemoAccount, Import, Info, MonthSummary, Overview, Problem, User } from '../api/types';
 
 export const server = setupServer();
 
@@ -61,3 +61,13 @@ export const imp = (change: Partial<Import> = {}): Import => ({
   id: 7, kind: 'PURCHASES', month: '2026-10', fileName: 'october.csv', run: 18, added: 4821, changed: 0, removed: 0, repeated: 0,
   rejected: 0, outsideMonth: 0, importedBy: 'nimal', importedAt: '2026-10-31T10:00:00Z', ...change,
 });
+
+/** A refusal of the server as api.yaml describes it: the problem with its code, and for a limit the header Retry-After. */
+export const refused = (status: number, code: Problem['code'], retryAfter?: number) =>
+  HttpResponse.json({ title: 'Refused', status, code } satisfies Problem, {
+    status,
+    headers: { 'Content-Type': 'application/problem+json', ...(retryAfter === undefined ? {} : { 'Retry-After': String(retryAfter) }) },
+  });
+
+/** The answer of the first step and of "send a new code" (CodeSent). A demo account gets the code itself. */
+export const codeSent = (change: Partial<CodeSent> = {}): CodeSent => ({ sentTo: 'n***@vatmatch.example', resendAfterSeconds: 30, demoCode: null, ...change });

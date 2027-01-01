@@ -4,7 +4,7 @@ import { HttpResponse, http } from 'msw';
 import { describe, expect, it } from 'vitest';
 import { problemJson } from '../../test/approving';
 import { renderApp } from '../../test/render';
-import { server, signedInHandlers } from '../../test/server';
+import { notSignedIn, server, signedInHandlers } from '../../test/server';
 
 function serve(demo: boolean, reset: () => Response | Promise<Response>) {
   server.use(http.post('/api/demo/reset', reset), ...signedInHandlers(demo));
@@ -154,7 +154,10 @@ describe('Reset the demo', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Reset the demo for everybody' }));
     expect(await within(dialog).findByRole('alert')).toHaveTextContent('Your session ended. Nothing was reset.');
     expect(within(dialog).getByRole('alert')).not.toHaveTextContent(/Try again/);
+    // The session is over, so the server no longer says who is signed in.
+    server.use(http.get('/api/me', notSignedIn));
     await user.click(within(dialog).getByRole('link', { name: 'Sign in again' }));
+    expect(await screen.findByLabelText('Password')).toBeVisible();
     expect(router.state.location.pathname).toBe('/sign-in');
   });
 });
