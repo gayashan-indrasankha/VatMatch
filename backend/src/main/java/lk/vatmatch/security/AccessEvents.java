@@ -14,8 +14,9 @@ import org.springframework.stereotype.Component;
  * network address: the demo is public, and the addresses of its visitors are not needed.
  *
  * <p>The table is kept small here, when an event is written: events older than 90 days go, and so
- * do the oldest above a number. Demo accounts have a number of their own, so that visitors cannot
- * push out the events of real people.
+ * do the oldest above a number. There are three numbers, for demo accounts, for failed sign-ins of
+ * everybody else, and for the rest, so that neither visitors nor a stranger who tries passwords can
+ * push out the sign-ins of real people.
  */
 @Component
 class AccessEvents {
@@ -29,6 +30,24 @@ class AccessEvents {
   static final Duration KEPT = Duration.ofDays(90);
   static final int MOST = 50_000;
   static final int MOST_OF_DEMO_ACCOUNTS = 5_000;
+  static final int MOST_FAILED = 5_000;
+
+  /**
+   * Which rows of the joined table one number is for. The texts are fixed, never from a request.
+   */
+  private enum Group {
+    DEMO("coalesce(u.demo, false)", MOST_OF_DEMO_ACCOUNTS),
+    FAILED("NOT coalesce(u.demo, false) AND e.kind = 'SIGN_IN_FAILED'", MOST_FAILED),
+    REST("NOT coalesce(u.demo, false) AND e.kind <> 'SIGN_IN_FAILED'", MOST);
+
+    private final String rows;
+    private final int most;
+
+    Group(String rows, int most) {
+      this.rows = rows;
+      this.most = most;
+    }
+  }
 
   private final JdbcTemplate jdbc;
   private final Clock clock;
@@ -43,31 +62,26 @@ class AccessEvents {
    */
   void add(Kind kind, String username, String networkAddress) {
     OffsetDateTime now = OffsetDateTime.ofInstant(clock.instant(), ZoneOffset.UTC);
-    boolean demo =
-        Boolean.TRUE.equals(
-            jdbc.queryForObject(
-                """
-                INSERT INTO access_event (occurred_at, kind, user_id, network_address)
-                VALUES (?, ?, (SELECT id FROM app_user WHERE username = ?),
-                    CASE WHEN (SELECT demo FROM app_user WHERE username = ?) THEN NULL ELSE ? END)
-                RETURNING coalesce((SELECT demo FROM app_user WHERE id = user_id), false)
-                """,
-                Boolean.class,
-                now,
-                kind.name(),
-                username,
-                username,
-                networkAddress));
-    jdbc.update("DELETE FROM access_event WHERE occurred_at < ?", now.minus(KEPT));
-    // Only the group of the new event can have become too large.
     jdbc.update(
         """
-        DELETE FROM access_event WHERE id IN (
-            SELECT e.id FROM access_event e LEFT JOIN app_user u ON u.id = e.user_id
-            WHERE coalesce(u.demo, false) = ?
-            ORDER BY e.id DESC OFFSET ?)
+        INSERT INTO access_event (occurred_at, kind, user_id, network_address)
+        VALUES (?, ?, (SELECT id FROM app_user WHERE username = ?),
+            CASE WHEN (SELECT demo FROM app_user WHERE username = ?) THEN NULL ELSE ? END)
         """,
-        demo,
-        demo ? MOST_OF_DEMO_ACCOUNTS : MOST);
+        now,
+        kind.name(),
+        username,
+        username,
+        networkAddress);
+    jdbc.update("DELETE FROM access_event WHERE occurred_at < ?", now.minus(KEPT));
+    // All of them, although only one can have grown: the time of an answer must not show which.
+    for (Group group : Group.values()) {
+      jdbc.update(
+          "DELETE FROM access_event WHERE id IN (SELECT e.id FROM access_event e"
+              + " LEFT JOIN app_user u ON u.id = e.user_id WHERE "
+              + group.rows
+              + " ORDER BY e.id DESC OFFSET ?)",
+          group.most);
+    }
   }
 }

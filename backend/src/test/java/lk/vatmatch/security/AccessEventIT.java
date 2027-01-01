@@ -44,6 +44,8 @@ class AccessEventIT extends DatabaseTestBase {
   @BeforeEach
   void noEvents() {
     jdbc.update("DELETE FROM access_event");
+    // The wrong passwords of one test must not bring the next one to a limit.
+    jdbc.update("DELETE FROM attempt_count");
   }
 
   @Test
@@ -72,10 +74,7 @@ class AccessEventIT extends DatabaseTestBase {
   /** In demo mode no password opens a real account, so its events are written as a sign-in does. */
   @Test
   void keepsTheNetworkAddressOfAnAccountThatIsNotADemoAccount() throws Exception {
-    jdbc.update(
-        "INSERT INTO app_user (username, password_hash, display_name, role, email) VALUES"
-            + " ('real-person', 'no password opens this', 'Real Person', 'ADMIN',"
-            + " 'real.person@vatmatch.example')");
+    addARealPerson();
     try {
       accessEvents.add(AccessEvents.Kind.SIGNED_IN, "real-person", ADDRESS);
       accessEvents.add(AccessEvents.Kind.SIGN_IN_FAILED, "real-person", ADDRESS);
@@ -89,8 +88,7 @@ class AccessEventIT extends DatabaseTestBase {
               "SIGN_IN_FAILED real-person " + ADDRESS,
               "SIGNED_OUT real-person " + ADDRESS);
     } finally {
-      jdbc.update("DELETE FROM access_event");
-      jdbc.update("DELETE FROM app_user WHERE username = 'real-person'");
+      removeTheRealPerson();
     }
   }
 
@@ -148,48 +146,117 @@ class AccessEventIT extends DatabaseTestBase {
     assertThat(events()).hasSize(2);
   }
 
+  /**
+   * Three groups with a number each: demo accounts, failed sign-ins of everybody else, and the
+   * rest. A stranger who tries names and passwords, also the address of a real person, cannot push
+   * out the sign-ins of real people.
+   */
   @Test
-  void keepsTheNewestFiveThousandOfDemoAccountsAndTheNewestFiftyThousandOfTheRest()
-      throws Exception {
-    insert("2 days", null, AccessEvents.MOST);
-    insert("1 day", NAME, AccessEvents.MOST_OF_DEMO_ACCOUNTS);
-    long oldestOfTheRest = oldest("IS NULL");
-    long oldestOfDemo = oldest("IS NOT NULL");
+  @Tag("T23")
+  void keepsAnOwnNumberForDemoAccountsForFailedSignInsAndForTheRest() {
+    addARealPerson();
+    try {
+      insert("3 days", "SIGNED_IN", "real-person", AccessEvents.MOST);
+      insert("2 days", "SIGN_IN_FAILED", "real-person", 1);
+      insert("2 days", "SIGN_IN_FAILED", null, AccessEvents.MOST_FAILED - 1);
+      insert("1 day", "SIGN_IN_FAILED", NAME, AccessEvents.MOST_OF_DEMO_ACCOUNTS);
+      long oldestSignIn = oldest(SIGNED_IN);
+      long oldestFailed = oldest(FAILED);
+      long oldestDemo = oldest(DEMO);
 
-    signIn("nobody-has-this-name", "not-the-password", 401);
+      accessEvents.add(AccessEvents.Kind.SIGN_IN_FAILED, null, ADDRESS);
 
-    assertThat(count("IS NULL")).isEqualTo(AccessEvents.MOST);
-    assertThat(oldest("IS NULL")).isGreaterThan(oldestOfTheRest);
-    assertThat(count("IS NOT NULL")).isEqualTo(AccessEvents.MOST_OF_DEMO_ACCOUNTS);
-    assertThat(oldest("IS NOT NULL")).isEqualTo(oldestOfDemo);
+      assertThat(count(FAILED)).isEqualTo(AccessEvents.MOST_FAILED);
+      assertThat(oldest(FAILED)).isGreaterThan(oldestFailed);
+      assertThat(count(SIGNED_IN)).isEqualTo(AccessEvents.MOST);
+      assertThat(oldest(SIGNED_IN)).isEqualTo(oldestSignIn);
+      assertThat(count(DEMO)).isEqualTo(AccessEvents.MOST_OF_DEMO_ACCOUNTS);
+      assertThat(oldest(DEMO)).isEqualTo(oldestDemo);
 
-    oldestOfTheRest = oldest("IS NULL");
-    signIn(NAME, "not-the-password", 401);
+      oldestFailed = oldest(FAILED);
+      accessEvents.add(AccessEvents.Kind.SIGN_IN_FAILED, NAME, ADDRESS);
 
-    assertThat(count("IS NOT NULL")).isEqualTo(AccessEvents.MOST_OF_DEMO_ACCOUNTS);
-    assertThat(oldest("IS NOT NULL")).isGreaterThan(oldestOfDemo);
-    assertThat(oldest("IS NULL")).isEqualTo(oldestOfTheRest);
+      assertThat(count(DEMO)).isEqualTo(AccessEvents.MOST_OF_DEMO_ACCOUNTS);
+      assertThat(oldest(DEMO)).isGreaterThan(oldestDemo);
+      assertThat(oldest(FAILED)).isEqualTo(oldestFailed);
+      assertThat(oldest(SIGNED_IN)).isEqualTo(oldestSignIn);
+
+      accessEvents.add(AccessEvents.Kind.SIGNED_OUT, "real-person", ADDRESS);
+
+      assertThat(count(SIGNED_IN)).isEqualTo(AccessEvents.MOST);
+      assertThat(oldest(SIGNED_IN)).isGreaterThan(oldestSignIn);
+    } finally {
+      removeTheRealPerson();
+    }
+  }
+
+  /** Every new event trims all three groups, so its time does not show which group it was. */
+  @Test
+  void trimsEveryGroupWhateverTheNewEventIs() {
+    addARealPerson();
+    try {
+      insert("3 days", "SIGNED_IN", "real-person", AccessEvents.MOST + 1);
+      insert("2 days", "SIGN_IN_FAILED", null, AccessEvents.MOST_FAILED + 1);
+      insert("1 day", "SIGNED_IN", NAME, AccessEvents.MOST_OF_DEMO_ACCOUNTS + 1);
+
+      accessEvents.add(AccessEvents.Kind.SIGN_IN_FAILED, null, ADDRESS);
+
+      assertThat(count(SIGNED_IN)).isEqualTo(AccessEvents.MOST);
+      assertThat(count(FAILED)).isEqualTo(AccessEvents.MOST_FAILED);
+      assertThat(count(DEMO)).isEqualTo(AccessEvents.MOST_OF_DEMO_ACCOUNTS);
+    } finally {
+      removeTheRealPerson();
+    }
+  }
+
+  private void addARealPerson() {
+    jdbc.update(
+        "INSERT INTO app_user (username, password_hash, display_name, role, email) VALUES"
+            + " ('real-person', 'no password opens this', 'Real Person', 'ADMIN',"
+            + " 'real.person@vatmatch.example')");
+  }
+
+  private void removeTheRealPerson() {
+    jdbc.update("DELETE FROM access_event");
+    jdbc.update("DELETE FROM app_user WHERE username = 'real-person'");
   }
 
   private void insert(String age, String username, int howMany) {
+    insert(age, "SIGN_IN_FAILED", username, howMany);
+  }
+
+  private void insert(String age, String kind, String username, int howMany) {
     jdbc.update(
         "INSERT INTO access_event (occurred_at, kind, user_id, network_address)"
-            + " SELECT now() - ?::interval, 'SIGN_IN_FAILED',"
+            + " SELECT now() - ?::interval, ?,"
             + " (SELECT id FROM app_user WHERE username = ?), '192.0.2.1'"
             + " FROM generate_series(1, ?)",
         age,
+        kind,
         username,
         howMany);
   }
 
-  private long count(String account) {
-    return jdbc.queryForObject(
-        "SELECT count(*) FROM access_event WHERE user_id " + account, Long.class);
+  private static final String DEMO = "coalesce(u.demo, false)";
+  private static final String FAILED = "NOT coalesce(u.demo, false) AND e.kind = 'SIGN_IN_FAILED'";
+  private static final String SIGNED_IN =
+      "NOT coalesce(u.demo, false) AND e.kind <> 'SIGN_IN_FAILED'";
+
+  private long count(String group) {
+    return ofGroup("count(*)", group);
   }
 
-  private long oldest(String account) {
+  private long oldest(String group) {
+    return ofGroup("min(e.id)", group);
+  }
+
+  private long ofGroup(String what, String group) {
     return jdbc.queryForObject(
-        "SELECT min(id) FROM access_event WHERE user_id " + account, Long.class);
+        "SELECT "
+            + what
+            + " FROM access_event e LEFT JOIN app_user u ON u.id = e.user_id WHERE "
+            + group,
+        Long.class);
   }
 
   private List<String> events() {
