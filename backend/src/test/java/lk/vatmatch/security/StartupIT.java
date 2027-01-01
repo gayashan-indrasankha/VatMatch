@@ -13,6 +13,8 @@ import lk.vatmatch.DatabaseTestBase;
 import lk.vatmatch.VatMatchApplication;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.WebApplicationType;
 import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.context.ConfigurableApplicationContext;
@@ -202,6 +204,166 @@ class StartupIT extends DatabaseTestBase {
       assertThat(jdbcOf(context).queryForObject("SELECT tin FROM company", String.class))
           .isEqualTo("999000042");
     }
+  }
+
+  // ---- the first administrator (docs/design.md "Accounts and sign-in") ----
+
+  private static final String ADMIN_ADDRESS = "Owner.Admin@vatmatch.example";
+  private static final String ADMIN = "--vatmatch.admin.email=" + ADMIN_ADDRESS;
+
+  private static String[] withoutDemo(String... more) {
+    List<String> settings =
+        new ArrayList<>(
+            List.of(
+                "--vatmatch.demo=false",
+                COMPANY,
+                COMPANY_NAME,
+                "--vatmatch.preparer.hash=" + PREPARER_HASH,
+                "--vatmatch.approver.hash=" + APPROVER_HASH));
+    settings.addAll(List.of(more));
+    return settings.toArray(String[]::new);
+  }
+
+  private static List<String> administrators(JdbcTemplate jdbc) {
+    return jdbc.queryForList(
+        "SELECT username || ' ' || display_name || ' ' || email || ' ' || state || ' '"
+            + " || coalesce(password_hash, '-') FROM app_user WHERE role = 'ADMIN'",
+        String.class);
+  }
+
+  @Test
+  @Tag("R25")
+  void createsTheFirstAdministratorAsInvitedAndOnlyOnce() throws Exception {
+    String url = freshDatabase();
+    String invited = "admin Administrator " + ADMIN_ADDRESS + " INVITED -";
+
+    try (var context = start(url, withoutDemo(ADMIN))) {
+      assertThat(administrators(jdbcOf(context))).containsExactly(invited);
+    }
+    // The same address again, written in another case.
+    try (var context =
+        start(url, withoutDemo("--vatmatch.admin.email=owner.admin@VATMATCH.example"))) {
+      assertThat(administrators(jdbcOf(context))).containsExactly(invited);
+    }
+  }
+
+  @Test
+  @Tag("R25")
+  void createsNoAdministratorWithoutTheSetting() throws Exception {
+    try (var context = start(freshDatabase(), "--vatmatch.demo=true", COMPANY, COMPANY_NAME)) {
+      assertThat(administrators(jdbcOf(context))).isEmpty();
+    }
+  }
+
+  @Test
+  @Tag("R19")
+  void givesTheDemoAccountsAnAddressThatNobodyCanOwn() throws Exception {
+    try (var context =
+        start(freshDatabase(), "--vatmatch.demo=true", COMPANY, COMPANY_NAME, ADMIN)) {
+      assertThat(
+              jdbcOf(context)
+                  .queryForList(
+                      "SELECT username || ' ' || email || ' ' || demo || ' ' || state FROM app_user"
+                          + " ORDER BY username",
+                      String.class))
+          .containsExactly(
+              "admin " + ADMIN_ADDRESS + " false INVITED",
+              "demo-approver demo-approver@vatmatch.example true ACTIVE",
+              "demo-preparer demo-preparer@vatmatch.example true ACTIVE");
+    }
+  }
+
+  @Test
+  void neverChangesAPasswordThatAPersonChose() throws Exception {
+    String url = freshDatabase();
+    String chosen = new BCryptPasswordEncoder().encode("a password that a person chose");
+    try (var context = start(url, withoutDemo(ADMIN))) {
+      JdbcTemplate jdbc = jdbcOf(context);
+      jdbc.update(
+          "UPDATE app_user SET password_hash = ?, state = 'ACTIVE' WHERE username = 'admin'",
+          chosen);
+      // A person who has the username of an account of the settings: it has an address.
+      jdbc.update(
+          "UPDATE app_user SET password_hash = ?, email = 'person@vatmatch.example',"
+              + " display_name = 'A Person' WHERE username = 'preparer'",
+          chosen);
+    }
+
+    try (var context = start(url, withoutDemo(ADMIN))) {
+      assertThat(
+              jdbcOf(context)
+                  .queryForList(
+                      "SELECT username || ' ' || display_name || ' ' || password_hash || ' '"
+                          + " || auth_version FROM app_user WHERE username IN ('admin', 'preparer')"
+                          + " ORDER BY username",
+                      String.class))
+          .containsExactly(
+              "admin Administrator " + chosen + " 0", "preparer A Person " + chosen + " 0");
+    }
+  }
+
+  @Test
+  @Tag("R25")
+  void stopsWhenAPreparerHasTheAddressOfTheAdministrator() throws Exception {
+    String url = freshDatabase();
+    try (var context = start(url, withoutDemo())) {
+      jdbcOf(context)
+          .update(
+              "UPDATE app_user SET email = 'owner.admin@vatmatch.example'"
+                  + " WHERE username = 'preparer'");
+    }
+
+    assertThatThrownBy(() -> start(url, withoutDemo(ADMIN)))
+        .hasStackTraceContaining("VATMATCH_ADMIN_EMAIL is the address of a preparer or approver")
+        .satisfies(e -> assertThat(stackTraceOf(e)).doesNotContainIgnoringCase(ADMIN_ADDRESS));
+  }
+
+  @Test
+  @Tag("R25")
+  void createsNoSecondAdministratorWhenTheAddressChangesAndOneIsActive() throws Exception {
+    String url = freshDatabase();
+    try (var context = start(url, withoutDemo(ADMIN))) {
+      jdbcOf(context)
+          .update(
+              "UPDATE app_user SET password_hash = ?, state = 'ACTIVE' WHERE username = 'admin'",
+              PREPARER_HASH);
+    }
+
+    try (var context =
+        start(url, withoutDemo("--vatmatch.admin.email=somebody.else@vatmatch.example"))) {
+      assertThat(
+              jdbcOf(context)
+                  .queryForList("SELECT email FROM app_user WHERE role = 'ADMIN'", String.class))
+          .containsExactly(ADMIN_ADDRESS);
+    }
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"INVITED", "DISABLED"})
+  @Tag("R25")
+  void stopsWhenTheAddressChangesAndNoAdministratorIsActive(String state) throws Exception {
+    String url = freshDatabase();
+    try (var context = start(url, withoutDemo(ADMIN))) {
+      jdbcOf(context).update("UPDATE app_user SET state = ? WHERE username = 'admin'", state);
+    }
+    String other = "somebody.else@vatmatch.example";
+
+    assertThatThrownBy(() -> start(url, withoutDemo("--vatmatch.admin.email=" + other)))
+        .hasStackTraceContaining("no administrator is active")
+        .satisfies(e -> assertThat(stackTraceOf(e)).doesNotContain(other, ADMIN_ADDRESS));
+
+    // The old setting still starts, and there is still one administrator.
+    try (var context = start(url, withoutDemo(ADMIN))) {
+      assertThat(administrators(jdbcOf(context))).hasSize(1);
+    }
+  }
+
+  @Test
+  void stopsWithoutShowingAnAdministratorAddressThatIsNotOne() throws Exception {
+    assertThatThrownBy(() ->
+            start(freshDatabase(), withoutDemo("--vatmatch.admin.email=marker-without-at-sign")))
+        .hasStackTraceContaining("VATMATCH_ADMIN_EMAIL is not an email address")
+        .satisfies(e -> assertThat(stackTraceOf(e)).doesNotContain("marker-without-at-sign"));
   }
 
   private static String stackTraceOf(Throwable error) {

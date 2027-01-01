@@ -5,12 +5,20 @@
 CREATE TABLE app_user (
     id            bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     username      text NOT NULL UNIQUE,
-    password_hash text NOT NULL,
+    password_hash text,                       -- empty only while the state is not ACTIVE
     display_name  text NOT NULL,
-    role          text NOT NULL CHECK (role IN ('PREPARER', 'APPROVER')),
+    role          text NOT NULL,
     auth_version  integer NOT NULL DEFAULT 0,   -- raised to end every session of the account
+    email         text,                         -- empty for the accounts that the hash settings make
+    state         text NOT NULL DEFAULT 'ACTIVE'
+        CONSTRAINT app_user_state_check CHECK (state IN ('INVITED', 'ACTIVE', 'DISABLED')),
+    demo          boolean NOT NULL DEFAULT false,  -- usable only in demo mode
+    CONSTRAINT app_user_role_check CHECK (role IN ('PREPARER', 'APPROVER', 'ADMIN')),
+    CONSTRAINT app_user_password_check CHECK (state <> 'ACTIVE' OR password_hash IS NOT NULL),
     UNIQUE (id, role)                       -- lets other tables insist on a role
 );
+-- One account for one address, whatever the case of its letters.
+CREATE UNIQUE INDEX app_user_email_lower ON app_user (lower(email));
 
 -- Always one row. Every import, approval and reset locks it first, so they take turns.
 CREATE TABLE company (

@@ -19,6 +19,8 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.WebApplicationType;
 import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.context.ConfigurableApplicationContext;
@@ -103,6 +105,26 @@ class SessionIT extends DatabaseTestBase {
       assertThat(me(http, preparer).body()).contains("\"displayName\":\"Renamed\"");
     } finally {
       jdbc.update("UPDATE app_user SET display_name = 'Preparer' WHERE username = 'preparer'");
+    }
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"DISABLED", "INVITED"})
+  @Tag("R25")
+  void anAccountThatIsNotActiveCannotSignInAndItsOpenSessionEnds(String state) throws Exception {
+    Http.Who preparer = signInAsPreparer();
+
+    jdbc.update("UPDATE app_user SET state = ? WHERE username = 'preparer'", state);
+    try {
+      assertThat(me(http, preparer).statusCode()).isEqualTo(401);
+      assertThat(sessions()).isZero();
+      String xsrf = http.anonymousToken();
+      HttpResponse<String> refused =
+          signIn(new Http.Who("XSRF-TOKEN=" + xsrf, xsrf), PREPARER_PASSWORD);
+      assertThat(refused.statusCode()).isEqualTo(401);
+      assertThat(refused.body()).contains("The username or the password is wrong.");
+    } finally {
+      jdbc.update("UPDATE app_user SET state = 'ACTIVE' WHERE username = 'preparer'");
     }
   }
 
