@@ -59,7 +59,8 @@ Sizes are estimates of the agents' time from start to merge, with checks, review
 | [VM-68](#vm-68-tell-a-full-demo-from-a-broken-release) | Tell a full demo from a broken release | platform-engineer | S | 6 | VM-33, VM-62, VM-66 | - |
 | [VM-69](#vm-69-measure-matching-and-speed-again) | Measure matching and speed again | qa-engineer | S | 6 | VM-32, VM-63, VM-66 | Q1, Q2, Q3 |
 | [VM-70](#vm-70-check-the-readme-before-it-is-public) | Check the README before it is public | lead | S | 6 | VM-33, VM-67, VM-68, VM-69 | - |
-| [VM-34](#vm-34-go-live) | Go live | platform-engineer | M | 6 | VM-29, VM-32, VM-33, VM-61, VM-62, VM-63, VM-70 | R19 |
+| [VM-71](#vm-71-remove-the-unused-hibernate) | Remove the unused Hibernate | lead | S | 6 | VM-70 | - |
+| [VM-34](#vm-34-go-live) | Go live | platform-engineer | M | 6 | VM-29, VM-32, VM-33, VM-61, VM-62, VM-63, VM-70, VM-71 | R19 |
 | [VM-35](#vm-35-compare-the-documents-with-the-code) | Compare the documents with the code | lead | S | 7 | VM-33, VM-34 | - |
 | [VM-36](#vm-36-write-the-video-script) | Write the video script | lead | S | 7 | VM-34 | - |
 | [VM-37](#vm-37-release-version-100) | Release version 1.0.0 | lead | S | 7 | VM-35, VM-36 | - |
@@ -774,6 +775,17 @@ A README and documents that fit the finished code, before strangers can read the
   - The README has the numbers of VM-69 and their commits, and no longer says that they have to be measured again
   - README and screens promise nothing that is not there
   - What README.md, docs/requirements.md, docs/design.md and docs/security.md say about behaviour was compared with the code. Each difference is corrected here or listed for VM-35 in docs/status/findings.md. A wrong promise on a screen becomes a new task
+
+## VM-71 Remove the unused Hibernate
+
+A build that holds only the libraries that the code uses.
+
+- **Who and where:** lead, on `fix/VM-71-remove-the-unused-hibernate`, in `backend/pom.xml`, `backend/src/main/resources/application.properties`, `docs/**`
+- **Read first:** [decisions.md, what became of decisions 7 and 16](../decisions.md#what-became-of-decisions-7-and-16)
+- **Checked with:** `mvnw -B -ntp verify`, `node scripts/check-docs.mjs`
+- **Accepted when:**
+  - The build has no Hibernate and no JPA, and every backend test passes
+  - The decisions name what Gayashan decided on 1 January 2027, and no document says that the library is still there
 
 ## VM-34 Go live
 
