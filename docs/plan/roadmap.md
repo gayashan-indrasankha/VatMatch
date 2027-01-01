@@ -14,6 +14,7 @@ Draft 2, 24 December 2026. Day 1 is the day Gayashan chooses. Every task with it
 | G4 | Everything is built and proven, features are frozen | Proof, Demo, Delivery | U10 |
 | G5 | It is safe and ready to be shown | | |
 | G6 | Version 1.0.0 | Release | |
+| G7 | Version 1.1.0: real accounts, and the gaps found after the first release are closed | Accounts, Gaps | |
 
 ## The order
 
@@ -104,6 +105,7 @@ VM-01 then opens the first pull request from the PC and checks who GitHub shows.
 | **G4** Features are frozen | **Gayashan** | R1 to R22 have passing tests, and so has C13. The speed was measured alone. A later merge reached staging within 15 minutes without a stored password, and `/api/info` shows it. Gayashan has used the application for 20 minutes, and decided what is cut |
 | **G5** Ready for the public | **Gayashan** | No High finding is open. The whole history has no secret. Pull request 44 still shows a path of a PC in its first commit, and Gayashan has decided what to do about it. README and screens promise nothing that is not there. Costs are known. After the yes, VM-34 makes the repository public, protects `main` and puts the address online |
 | **G6** Version 1.0.0 | **Gayashan** | The full list in [quality.md](../quality.md#gates). After the last merge, the tag, the image and the running application are the same commit |
+| **G7** Version 1.1.0 | **Gayashan** | No High or Medium gap in [the gap list](../status/gaps.md) is open without a written reason. Sign-in with a real mailbox was tried on staging. After the last merge, the tag, the image and the running application are the same commit |
 
 The lead may pass G1 to G3 alone, because they can be undone. It tells Gayashan in a few lines.
 
