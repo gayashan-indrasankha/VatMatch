@@ -36,7 +36,7 @@ The tables below are the reports of 26 December 2026 and were not changed. Since
 - Gayashan answered the four questions below, and the answers are built: 2.2 and 2.6 got limits (VM-32), a note no longer says that the result changed when only the number of possible invoices grew (2.7, VM-32), and the screens have links to download the sample files (3.7, VM-61).
 - **Open:** 1.5, where a speed test is named for more than it does, and 1.8, where more than two uploads can use the temporary disk. Both are Low.
 
-For the check of everything before the release (VM-35):
+Small things that were known at the check before the release (VM-35). None of them was changed for version 1:
 
 - In the upload dialog, the browser's own text "No file chosen" can stand above the name of the chosen sample file.
 - `DemoFullIT` does not check the whole sentence about the reset.

@@ -213,7 +213,7 @@ The first name belongs to the identity of staging, and the second to the identit
 | What | How |
 |---|---|
 | Is it alive? | `/actuator/health/liveness` and `/readiness`. They do not ask the database, so checking them does not keep it awake |
-| Is it right? | A scheduled run of `deploy/smoke.mjs` once a day, from VM-34 on. GitHub sends an email when it fails |
+| Is it right? | A scheduled run of `deploy/smoke.mjs` once a day (`.github/workflows/watch.yml`). GitHub sends an email when it fails |
 | What happened? | The log of the container, in plain text: the start, the automatic reset and unexpected errors. It has no line for each request. Who did what is on the screen History. Kept 31 days in Log Analytics |
 | What does it cost? | A budget alert at 5 US dollars a month. An alert only tells. It does not stop anything |
 
@@ -225,7 +225,7 @@ No service is used to keep the application awake. That would use up the free dat
 |---|---|
 | A bad release | Go back to the digest before |
 | The demo is full or a mess | Press reset. When the application wakes up more than 20 hours after the last reset, it also resets by itself |
-| The data is damaged | Neon can go back up to 6 hours. After that, restore the last `pg_dump` into a new branch and switch to it. In demo mode, a copy whose last reset is older than 20 hours is emptied when the application starts, so such a copy is only looked at with demo mode off. VM-34 tries this once |
+| The data is damaged | Neon can go back up to 6 hours. After that, restore the last `pg_dump` into a new branch and switch to it. In demo mode, a copy whose last reset is older than 20 hours is emptied when the application starts, so such a copy is only looked at with demo mode off. On 1 January 2027 a copy of production was restored into an empty database on the PC, with the same number of rows in every table. Restoring into a new Neon branch and switching to it was not tried |
 | The free database hours are used up | Requests that need the database fail with an error, and the application cannot start, until the next month or until Gayashan agrees to a paid plan. This was not tried |
 | Azure refuses the region or the subscription | Deploy from the PC with `az`, try the other region, or fall back to the image on the PC with a recorded demo |
 | A dependency has a hole | Dependabot alerts. Fix it within a week if it is High, and release |

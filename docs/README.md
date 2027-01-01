@@ -1,6 +1,6 @@
 # VatMatch: all documents
 
-Draft 2, 24 December 2026. **Approved by Gayashan on 24 December 2026.** The application is being built. What works today is in the [README](../README.md), and what is done, running and next is shown by `node scripts/task.mjs`.
+Draft 2, 24 December 2026. **Approved by Gayashan on 24 December 2026.** The features of version 1 are built, and the demo is public. What works today is in the [README](../README.md), and what is done, running and next is shown by `node scripts/task.mjs`.
 
 If you have half an hour, read in this order: this page, [the requirements](requirements.md), [risks and decisions](plan/risks.md), [the seven days](plan/roadmap.md).
 
