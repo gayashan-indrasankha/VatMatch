@@ -78,20 +78,22 @@ The order of checks is: size of the upload, zip or XML by its first bytes, count
 
 ## Who may do what
 
-This table is the source for `RoleMatrixIT`. The test calls every endpoint as each kind of user. It asks Spring for the endpoints of all classes below `lk.vatmatch` and fails if one is missing here, which is why every one is named. Endpoints that come from libraries are in the first line, or refused by the last one.
+This table is the source for `RoleMatrixIT`. The test calls every endpoint as each kind of user: nobody, a preparer, an approver and an administrator. It asks Spring for the endpoints of all classes below `lk.vatmatch` and fails if one is missing here, which is why every one is named. Endpoints that come from libraries are in the first line, or refused by the last one.
 
-| Endpoint | Nobody signed in | Preparer | Approver |
-|---|---|---|---|
-| `GET /api/info`, `POST /api/login`, the screens, `/actuator/health/**`, `/v3/api-docs/**`, `/v3/api-docs.yaml`, `/swagger-ui.html`, `/swagger-ui/**` | Yes | Yes | Yes |
-| `POST /api/logout`, `GET /api/me`, `GET /api/history`, `GET /api/record-history` | 401 | Yes | Yes |
-| `GET /api/months`, and below `/api/months/{month}`: `GET overview`, `suppliers`, `records`, `supplier-list`, `supplier-list.csv` | 401 | Yes | Yes |
-| `GET /api/records/{id}`, `GET /api/imports`, `GET /api/imports/{id}/problems` | 401 | Yes | Yes |
-| `GET /api/unrecorded-invoices`, `GET /api/waiting-credit-notes`, `GET /api/approvals/changed-later` | 401 | Yes | Yes |
-| `GET /api/months/{month}/record-ids`, `POST /api/approvals` | 401 | 403 | Yes |
-| `POST /api/months/{month}/purchases`, `POST /api/supplier-documents`, `POST /api/records/{id}/notes` | 401 | Yes | 403 |
-| `GET /api/demo/samples`, `GET /api/demo/samples/{name}`, `POST /api/demo/reset` | 401 | Yes, or 404 without demo mode | Yes, or 404 without demo mode |
-| Anything else below `/api` or `/actuator` | 401 | 403 | 403 |
+| Endpoint | Nobody signed in | Preparer | Approver | Administrator |
+|---|---|---|---|---|
+| `GET /api/info`, `POST /api/login`, the screens, `/actuator/health/**`, `/v3/api-docs/**`, `/v3/api-docs.yaml`, `/swagger-ui.html`, `/swagger-ui/**` | Yes | Yes | Yes | Yes |
+| `POST /api/logout`, `GET /api/me`, `GET /api/history`, `GET /api/record-history` | 401 | Yes | Yes | Yes |
+| `GET /api/months`, and below `/api/months/{month}`: `GET overview`, `suppliers`, `records`, `supplier-list`, `supplier-list.csv` | 401 | Yes | Yes | Yes |
+| `GET /api/records/{id}`, `GET /api/imports`, `GET /api/imports/{id}/problems` | 401 | Yes | Yes | Yes |
+| `GET /api/unrecorded-invoices`, `GET /api/waiting-credit-notes`, `GET /api/approvals/changed-later` | 401 | Yes | Yes | Yes |
+| `GET /api/months/{month}/record-ids`, `POST /api/approvals` | 401 | 403 | Yes | 403 |
+| `POST /api/months/{month}/purchases`, `POST /api/supplier-documents`, `POST /api/records/{id}/notes` | 401 | Yes | 403 | 403 |
+| `GET /api/demo/samples`, `GET /api/demo/samples/{name}` | 401 | Yes, or 404 without demo mode | Yes, or 404 without demo mode | Yes, or 404 without demo mode |
+| `POST /api/demo/reset` | 401 | Yes, or 404 without demo mode | Yes, or 404 without demo mode | 403 |
+| Anything else below `/api` or `/actuator` | 401 | 403 | 403 | 403 |
 
+- An administrator reads every screen, and does none of the work of the two roles: no import, note, approval or reset (R25). The database refuses an import or an approval in that name as well.
 - A refused approval or upload because of the role is written to the history, with the user's name. A missing CSRF token is refused with its own code and is not written there, because it says nothing about the person.
 - Passwords are stored as BCrypt hashes. A wrong name and a wrong password get the same answer.
 - The API description is public on purpose, because it is part of the portfolio. It shows nothing that is not in this repository.

@@ -486,8 +486,11 @@ export interface components {
          * @example 1800.00
          */
         Money: string;
-        /** @enum {string} */
-        Role: "PREPARER" | "APPROVER";
+        /**
+         * @description ADMIN reads every screen, and can neither import, note, approve nor reset (R25)
+         * @enum {string}
+         */
+        Role: "PREPARER" | "APPROVER" | "ADMIN";
         /** @enum {string} */
         Result: "MATCHED" | "AMOUNT_DIFFERS" | "POSSIBLE_DUPLICATE" | "NOT_REPORTED" | "UNCLEAR";
         /** @enum {string} */
@@ -499,6 +502,8 @@ export interface components {
             /** @description The commit this copy was built from */
             commit: string;
             demo: boolean;
+            /** @description Whether this copy has a mail server and can send emails */
+            mail: boolean;
             /** @description Empty unless demo mode is on. These passwords are public on purpose */
             demoAccounts: components["schemas"]["DemoAccount"][];
         };

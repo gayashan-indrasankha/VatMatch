@@ -655,7 +655,10 @@ components:
       pattern: '^-?\d{1,18}\.\d{2}$'
       description: Rupees as text with two decimals. Turn it into whole cents before adding
       examples: ['1800.00']
-    Role: { type: string, enum: [PREPARER, APPROVER] }
+    Role:
+      type: string
+      enum: [PREPARER, APPROVER, ADMIN]
+      description: ADMIN reads every screen, and can neither import, note, approve nor reset (R25)
     Result: { type: string, enum: [MATCHED, AMOUNT_DIFFERS, POSSIBLE_DUPLICATE, NOT_REPORTED, UNCLEAR] }
     Reason:
       type: string
@@ -676,11 +679,12 @@ components:
 
     Info:
       type: object
-      required: [version, commit, demo, demoAccounts]
+      required: [version, commit, demo, mail, demoAccounts]
       properties:
         version: { type: string }
         commit: { type: string, description: The commit this copy was built from }
         demo: { type: boolean }
+        mail: { type: boolean, description: Whether this copy has a mail server and can send emails }
         demoAccounts:
           type: array
           description: Empty unless demo mode is on. These passwords are public on purpose
