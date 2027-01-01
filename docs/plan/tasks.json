@@ -739,7 +739,7 @@
       "read": ["docs/decisions.md#what-became-of-decisions-7-and-16"],
       "deliver": "A build that holds only the libraries that the code uses",
       "accept": [
-        "The build has no Hibernate and no JPA, and every backend test passes",
+        "The build has no Hibernate ORM and no JPA, and every backend test passes",
         "The decisions name what Gayashan decided on 1 January 2027, and no document says that the library is still there"
       ],
       "tests": [], "verify": ["backend", "docs"]

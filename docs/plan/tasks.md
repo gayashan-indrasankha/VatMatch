@@ -785,7 +785,7 @@ A build that holds only the libraries that the code uses.
 - **Read first:** [decisions.md, what became of decisions 7 and 16](../decisions.md#what-became-of-decisions-7-and-16)
 - **Checked with:** `mvnw -B -ntp verify`, `node scripts/check-docs.mjs`
 - **Accepted when:**
-  - The build has no Hibernate and no JPA, and every backend test passes
+  - The build has no Hibernate ORM and no JPA, and every backend test passes
   - The decisions name what Gayashan decided on 1 January 2027, and no document says that the library is still there
 
 ## VM-34 Go live

@@ -133,7 +133,7 @@ GitHub Actions runs these at the same time. The token can only read, every actio
 - `task.mjs` knows which jobs have to be there. A job that is missing is not green.
 - A merge to `main` that changes the application or its release files builds the image and updates staging. The same checks also run on `main`, because minutes are free for a public repository. While it was private they were not repeated there, and `task.mjs gate` proved that `main` had the same files as the branch that was checked.
 
-GitHub Free cannot protect `main` of a private repository. The repository is public now, but the rule is not set yet, so the Git hook and the merge script still do that job on the PC. With VM-34, `main` gets a rule that requires a pull request and green checks, and refuses forced pushes. It asks for no approval, because nobody can approve their own pull request.
+Since 1 January 2027, a rule on GitHub protects `main` (`deploy/main-ruleset.json`). It requires a pull request and the nine checks, refuses forced pushes and deletion, and nobody can bypass it. A direct push was tried and refused. While the repository was private, GitHub Free could not do this, so the Git hook and the merge script did it on the PC. They still run. The rule asks for no approval, because nobody can approve their own pull request.
 
 ## The image
 
@@ -145,7 +145,7 @@ The package is public, so Azure loads it without a password. The image contains 
 
 ## Where it runs
 
-Production does not exist yet. It comes with VM-34.
+Staging runs since 26 December 2026, and production since 1 January 2027: https://vatmatch-production.graystone-9cc779eb.southeastasia.azurecontainerapps.io
 
 | | Local | Tests | Staging | Production |
 |---|---|---|---|---|
@@ -177,14 +177,14 @@ On the PC, Docker needs care: only 2.5 GB of memory and 14.6 GB on `C:` were fre
 
 ## Azure and Neon
 
-Staging was created after Gayashan said yes (VM-29). **Nothing for production is created before the next yes** (VM-34).
+Staging was created after Gayashan said yes (VM-29), and production after the next yes (VM-34).
 
 | Part | Choice | Why |
 |---|---|---|
 | Application | Azure Container Apps, 0 to 1 copies, half a core and 1 GB | It sleeps when nobody uses it, and costs nothing then |
 | Database | Neon PostgreSQL 18, Free plan | It sleeps too. Azure's own PostgreSQL runs all day |
 | Region | `southeastasia` (Singapore), with Neon in `aws-ap-southeast-1` (Singapore). If Azure refuses Container Apps or its free plan in `southeastasia`, use `malaysiawest`, still with Neon in Singapore | The subscription allows only `austriaeast`, `uaenorth`, `malaysiawest`, `eastasia` and `southeastasia`, as Gayashan read in the portal on 25 December 2026. Neon has no region in India or Sri Lanka, and an import sends many small queries, so the database stays close to the application |
-| Sign-in for GitHub | One managed identity for staging, and from VM-34 on a second one for production, each with one federated credential | No password is stored anywhere, and no workflow can change production without Gayashan's approval on GitHub ([decision 28](decisions.md)) |
+| Sign-in for GitHub | One managed identity for staging and a second one for production, each with one federated credential | No password is stored anywhere, and no workflow can change production without Gayashan's approval on GitHub ([decision 28](decisions.md)) |
 
 **The regions were the biggest unknown.** An Azure for Students subscription only allows a few regions, chosen by the policy "Allowed resource deployment regions". Gayashan read them in the portal on 25 December 2026, and the region row above uses them.
 
@@ -195,18 +195,18 @@ staging      repo:gayashan-indrasankha@171343211/VatMatch@1508925925:ref:refs/he
 production   repo:gayashan-indrasankha@171343211/VatMatch@1508925925:environment:production
 ```
 
-The first name belongs to the identity of staging, and the second to the identity of production, which VM-34 makes. Each may change its own application and join it to the shared Container Apps environment. It can do nothing else. The client id of production is a variable of the GitHub environment `production`. The names above come from GitHub's documentation and this repository's numbers. The first name was right: the first runs on `main` after VM-29 signed in to Azure with it. The second is used for the first time in VM-34.
+The first name belongs to the identity of staging, and the second to the identity of production. Each may change its own application and join it to the shared Container Apps environment. It can do nothing else. The client id of production is a variable of the GitHub environment `production`. The names above come from GitHub's documentation and this repository's numbers. The first name was right: the first runs on `main` after VM-29 signed in to Azure with it. The second was right too: the first release signed in with it on 1 January 2027.
 
 ## Releasing
 
 1. The lead shows which commit is on staging, its checks, and what changed.
 2. Gayashan says yes. For production, the workflow also waits for Gayashan in GitHub's `production` environment.
-3. A copy of the production database is saved with `pg_dump`. This step comes with VM-34 and is not merged yet.
+3. A copy of the production database is saved with `pg_dump`. Gayashan runs it, because it asks for the database password ([how](runbook.md#production-the-steps-in-order)). No workflow checks that it was done.
 4. The workflow starts the image that staging already runs, by its digest. If it does not become healthy, the old version kept answering in the trial on staging, while it was awake. This was not tried after the old version had gone to sleep, so go back at once with the command that `release.sh` prints.
 5. `deploy/smoke.mjs` checks the public address: the commit in `/api/info`, both sign-ins, one refused request for each role, and the security headers.
 6. For a release, the lead tags the commit that is running, such as `v1.0.0`, and publishes the release notes, which were written from the merge messages and passed `node scripts/check-git.mjs text <file>`. Then the tag, the image and `/api/info` name the same commit.
 
-**Going back** is the same workflow with the digest of the version before. It was tried on staging, and the time it took is in [the runbook](runbook.md). For production it is tried once before the first release.
+**Going back** is the same workflow with the digest of the version before. It was tried on staging and on production, and the times are in [the runbook](runbook.md).
 
 ## Watching it run
 
