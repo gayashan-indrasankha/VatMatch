@@ -65,7 +65,7 @@ Sizes are estimates of the agents' time from start to merge, with checks, review
 | [VM-73](#vm-73-let-the-demo-test-run-on-the-public-address) | Let the demo test run on the public address | qa-engineer | S | 6 | VM-72 | - |
 | [VM-35](#vm-35-compare-the-documents-with-the-code) | Compare the documents with the code | lead | S | 7 | VM-33, VM-34, VM-72 | - |
 | [VM-36](#vm-36-write-the-video-script) | Write the video script | lead | S | 7 | VM-34 | - |
-| [VM-37](#vm-37-release-version-100) | Release version 1.0.0 | lead | S | 7 | VM-35, VM-36 | - |
+| [VM-37](#vm-37-release-version-100) | Release version 1.0.0 | lead | S | 7 | VM-35, VM-36, VM-73 | - |
 | [VM-41](#vm-41-use-the-azure-regions-the-subscription-allows) | Use the Azure regions the subscription allows | lead | S | 4 | VM-01 | - |
 | [VM-43](#vm-43-give-the-focus-to-the-dialog-after-an-approval) | Give the focus to the dialog after an approval | frontend-engineer | S | 5 | VM-23 | Q5 |
 | [VM-45](#vm-45-keep-values-of-a-failed-request-out-of-the-log) | Keep values of a failed request out of the log | backend-engineer | S | 5 | VM-27 | T19 |

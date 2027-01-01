@@ -811,7 +811,7 @@
     },
     {
       "id": "VM-37", "title": "Release version 1.0.0", "kind": "docs", "epic": "Release", "day": 7,
-      "agent": "lead", "size": "S", "after": ["VM-35", "VM-36"], "covers": [],
+      "agent": "lead", "size": "S", "after": ["VM-35", "VM-36", "VM-73"], "covers": [],
       "files": ["CHANGELOG.md", "docs/status/**"],
       "read": ["docs/quality.md#gates", "docs/delivery.md#releasing"],
       "deliver": "The release notes and the final status in the log, ready to be tagged",
