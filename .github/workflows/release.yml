@@ -3,6 +3,8 @@
 # the same workflow also goes back to an older version. See docs/delivery.md#releasing.
 # Before VM-34 nothing here can succeed: the environment, its sign-in credential in Azure and the production entry in
 # deploy/environments.json do not exist yet.
+# Production signs in as its own identity. vars.AZURE_CLIENT_ID below is the variable of the environment "production", which
+# wins over the repository variable of the same name, and the credential of that identity is for this environment only.
 name: Release
 
 on:

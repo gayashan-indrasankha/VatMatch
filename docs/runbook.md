@@ -1,6 +1,6 @@
 # VatMatch: runbook
 
-How to run VatMatch on a PC and in Azure, and what to do when something breaks. Staging exists and has been tried, except what is marked "not tried yet" below. Production does not exist yet. VM-34 creates it and adds its steps here.
+How to run VatMatch on a PC and in Azure, and what to do when something breaks. Staging exists and has been tried, except what is marked "not tried yet" below. Production was created on 1 January 2027, and [its steps](#production-the-steps-in-order) say what has been done.
 
 ## What exists
 
@@ -10,7 +10,7 @@ How to run VatMatch on a PC and in Azure, and what to do when something breaks. 
 | Staging | Container App `vatmatch-staging` in resource group `vatmatch-staging-rg`, region `southeastasia` | [delivery.md](delivery.md#azure-and-neon) |
 | Database | Neon project in `aws-ap-southeast-1`, branch `staging` | the same |
 | Names and settings | `deploy/environments.json`. Nothing in it is secret | |
-| Scripts | `deploy/azure.sh` (create), `deploy/release.sh` (release and go back), `deploy/try-bad-release.sh` (the trial of a bad release), `deploy/smoke.mjs` (check from outside) | |
+| Scripts | `deploy/azure.sh` (create), `deploy/release.sh` (release and go back), `deploy/backup.sh` (copy and restore trial), `deploy/try-bad-release.sh` (the trial of a bad release), `deploy/smoke.mjs` (check from outside) | |
 
 ## Free limits, read on 26 December 2026
 
@@ -34,7 +34,28 @@ The pages below were read on 26 December 2026, before anything was created. Page
 
 **Stop rule.** If the portal shows a price for anything on this list, or the Azure CLI asks for a payment method, nothing more is created and Gayashan is told. `bash deploy/azure.sh cleanup` deletes the resource group with everything in it.
 
-**The identity for GitHub.** It gets a custom role, "VatMatch staging deployer" (`deploy/deployer-role.json`), assigned on the one application and on its environment, and nowhere else. Its rights are `containerApps/read`, `containerApps/write`, `containerApps/revisions/read`, `managedEnvironments/read` and `managedEnvironments/join/action`. It has no delete, no `listSecrets`, no wildcard and no `Microsoft.Authorization` action, so it cannot remove the application, read the database password or change roles. The built-in role Container Apps Contributor was not used, because it allows `containerApps/*/delete` and `*/action`, which includes `listSecrets`. `azure.sh identity` reads the role and its assignments back from Azure, and fails unless the actions are exactly those of `deploy/deployer-role.json` (held to the list of five by `deploy/deployer-role.test.mjs`), no other role is assigned, and the assignments are on exactly the application and its environment. The identity phase has been run once; the strict comparison was added after that run and has not been run yet. **Tried on 26 December 2026:** `az containerapp update --image` works with this role, without `listSecrets`. The job "Staging" of the Publish runs 51935008165 (started by hand) and 51944825509 (started by the merge of VM-58) signed in as this identity and released the new image. No right was added.
+**The identities for GitHub.** There is one for staging and one for production, decided by Gayashan on 1 January 2027.
+
+| Identity | Who can use it (its only federated credential) | Where GitHub finds its client id | Its rights |
+|---|---|---|---|
+| `vatmatch-staging-deployer` (exists) | A run on the branch `main` that names no GitHub environment | The repository variable `AZURE_CLIENT_ID` | The role on `vatmatch-staging` and on `vatmatch-staging-env` |
+| `vatmatch-production-deployer` (not made yet) | A job of the GitHub environment `production`, which waits for Gayashan and takes only `main` | The variable `AZURE_CLIENT_ID` of the environment `production` | The role on `vatmatch-production` and on `vatmatch-staging-env` |
+
+Both get the same custom role, "VatMatch staging deployer" (`deploy/deployer-role.json`). Its name still says staging. Its rights are `containerApps/read`, `containerApps/write`, `containerApps/revisions/read`, `managedEnvironments/read` and `managedEnvironments/join/action`. It has no delete, no `listSecrets`, no wildcard and no `Microsoft.Authorization` action, so it cannot remove an application, ask Azure for its secrets or change roles. The built-in role Container Apps Contributor was not used, because it allows `containerApps/*/delete` and `*/action`, which includes `listSecrets`.
+
+**What is shared, and what each identity can do with it.** On the Container Apps environment, both have `managedEnvironments/read` and `join/action`, and nothing that changes it. The three `containerApps` rights of the role do nothing there, because an application is not a child of the environment in Azure. Neither identity has a right on the resource group, the log workspace or the other identity. So the staging identity cannot change the production application or the environment through Azure.
+
+**What two identities do not protect against.**
+
+- The right to write an application includes its image. Whoever can use an identity can run any code in that application, which can then read that application's database password. Staging's password differs from production's.
+- The staging identity can raise the size and the number of copies of staging. That uses the free amount, and the core limit of the environment, that production shares, and can cost money. The budget alert only tells.
+- Both applications run in one environment and can reach each other over its network, as any visitor can reach them.
+- The production release accepts the image that staging runs, and the staging identity decides what that is. The image must still be in this repository's registry and carry the commit that was typed, and Gayashan still approves. Read the image and the commit before approving.
+- The approval guards what runs from GitHub. Gayashan's own sign-in on this PC (`az`, and `gh`, which can change the rules of the environment) reaches everything, and so does an agent that uses these sessions.
+
+`azure.sh identity` reads the role, and the assignments and federated credentials of every identity that exists, back from Azure. `deploy/identity-check.mjs` fails unless the actions are exactly those of `deploy/deployer-role.json` (held to the list of five by `deploy/deployer-role.test.mjs`), no other role is assigned, each identity has exactly its own application and the environment, and it has exactly one credential with the subject in `deploy/environments.json`. The identity phase has been run once, for staging; the comparison was added after that run and has not been run against Azure yet. **Tried on 26 December 2026:** `az containerapp update --image` works with this role on staging, without `listSecrets`. The job "Staging" of the Publish runs 51935008165 (started by hand) and 51944825509 (started by the merge of VM-58) signed in as the staging identity and released the new image. No right was added. Whether the role would also work with fewer than five rights was not tried.
+
+GitHub's rules for the two variables, read on 1 January 2027: a variable of an environment [wins over the repository variable of the same name](https://docs.github.com/en/actions/reference/workflows-and-actions/variables#configuration-variable-precedence), and is [only available to jobs that name the environment](https://docs.github.com/en/actions/reference/workflows-and-actions/deployments-and-environments#environment-variables). If the variable of `production` is missing, the production job gets staging's client id, and the sign-in fails because that identity has no credential for `production`. This was not tried.
 
 ## Staging: the steps in order
 
@@ -55,7 +76,7 @@ Who does each step: **Gayashan** (a sign-in, the browser, a password) or **agent
 | 11 | agent | The application, from the pinned digest, at zero to one copies | `bash deploy/azure.sh app ghcr.io/gayashan-indrasankha/vatmatch@sha256:<digest>`. Then write the printed address as `url` in `deploy/environments.json` and commit | Free, see the table |
 | 12 | Gayashan | Type the database password. Azure portal, the container app `vatmatch-staging`, Security, Secrets, `db-password`, replace the placeholder text, Save. The password comes from Neon, Connect, and goes nowhere else | Browser | Nothing |
 | 13 | agent | Restart so the secret is read, then check staging from outside | `bash deploy/azure.sh restart`, then `node deploy/smoke.mjs staging --commit <commit of the image>` | Nothing |
-| 14 | agent | The identity for GitHub: federated credential for `main`, the custom role, its two assignments, and the repository variables `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID` (identifiers, not secrets) | `bash deploy/azure.sh identity` | Free, see the table |
+| 14 | agent | The identity for GitHub for staging: federated credential for `main`, the custom role, its two assignments, and the repository variables `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID` (identifiers, not secrets) | `bash deploy/azure.sh identity` | Free, see the table |
 | 15 | agent | Switch the delivery on. From now on every merge that changes the image reaches staging | `gh variable set DELIVERY --body on` | GitHub minutes |
 | 16 | Gayashan | Cost alert. Azure portal, Cost Management, Budgets, Add: scope the subscription, amount 5 US dollars, monthly, alerts at 80% and 100% of the actual cost, your e-mail. Done as `vatmatch-monthly-5`. The second reading of the free limits is described above | Browser | Nothing. An alert tells, it does not stop anything |
 | 17 | agent | The trial of a bad release, then back to the good one, timed | `bash deploy/try-bad-release.sh`, then `bash deploy/release.sh staging <image>` | Free, see the table |
@@ -109,9 +130,51 @@ bash deploy/release.sh staging ghcr.io/gayashan-indrasankha/vatmatch@sha256:<dig
 | Second run, 26 December 2026, at 2148fb5 | All three checks passed. The revision `vatmatch-staging--0000003` (bad database address) was Unhealthy and Failed after 120 s, with `trafficWeight` 100 (information only). The revision `vatmatch-staging--0000002` stayed active, Healthy and RunningAtMaxScale. Smoke passed 13 of 13. The restore with `release.sh` and the same image passed smoke after 104 s, but with the same image that smoke may have been answered by the old revision. The new revision `vatmatch-staging--0000004` was Healthy at 07:20:28 UTC and was the only revision from 07:21:12 UTC, and smoke passed again then. A release of a new commit is judged by `smoke --commit`, which can tell the versions apart |
 | Limit of check (a) | It also passes for a revision that was never started (a health state of None or Unknown). The recorded runs show Unhealthy and Failed, so Azure did start the bad revision. The check was not changed again |
 
-**Production:** going back is the Release workflow in GitHub Actions, never a command on a PC, because the workflow waits for Gayashan's approval. Fill in the image and the commit that `release.sh` printed, and tick `going_back`. Without the tick, the workflow refuses every image that staging does not run now. With it, the owner of the image and the commit in its label are still checked. **Not tried yet**, because production does not exist before VM-34.
+**Production:** going back is the Release workflow in GitHub Actions, never a command on a PC, because the workflow waits for Gayashan's approval. Fill in the image and the commit that `release.sh` printed, and tick `going_back`. Without the tick, the workflow refuses every image that staging does not run now. With it, the owner of the image and the commit in its label are still checked. **Not tried yet on production.** Step 13 below does that once.
 
-Production is not created. `.github/workflows/release.yml` is written for it and waits for VM-34. **Before release.yml is started once, VM-34 must limit the deployment branches of the GitHub environment `production` to `main`.** The sign-in name `...:environment:production` has no branch in it, and GitHub creates the environment with no rules if it does not exist. Production also needs its own identity ([decision 28](decisions.md)), with one federated credential (`...:environment:production`) and its own role assignments. The credential is never added to the identity of staging. The client id of the new identity is a variable of the GitHub environment `production`. What is missing too is a `production` entry in `deploy/environments.json`. The copy of the production database with `pg_dump` before a release (delivery.md, releasing) is not written yet either.
+The steps of production are below. **Before release.yml is started once, the GitHub environment `production` must exist and allow only `main`** (step 6). The sign-in name `...:environment:production` has no branch in it, and GitHub creates the environment with no rules if it does not exist.
+
+## Production: the steps in order
+
+Gayashan said yes at gate G5 on 1 January 2027. Steps 1 to 6 were done on that day, except that the last part of step 6 is checked again by step 9. Steps 7 and 8 were done on the same day with the image of commit 3159868, and `node deploy/smoke.mjs production` passed. Steps 9 to 16 have not been run. The application is created before the merge, because the check of VM-34 asks the public address. **agent** means a command that an agent runs after that yes, for exactly that step.
+
+**What is shared with staging.** Production is a second container app, `vatmatch-production`, in the same resource group and the same Container Apps environment, with the same log workspace. It has its own identity for GitHub (see above). A second environment is not possible here: `az containerapp list-usages -l southeastasia`, read on 31 December 2026, showed a limit of 1 managed environment with 1 used. [Microsoft's quota page](https://learn.microsoft.com/en-us/azure/container-apps/quotas) (updated 16 October 2026) says that the default depends on the type of the subscription, and gives no number for students. Both applications share the free 180,000 vCPU-seconds, so about 100 hours awake a month together, and Neon's 100 compute hours. The daily check wakes production for a few minutes, a few hours a month by estimate. A public address can also be visited by anybody, so the budget alert matters.
+
+| # | Who | What | Command or action | Creates or costs | Can it be undone? |
+|---|---|---|---|---|---|
+| 1 | Gayashan | Say yes to a public deployment (G5) | | Nothing | |
+| 2 | Gayashan | Neon console: a branch `production` from `staging`. Reset the password of `vatmatch_app` on the new branch, so that it differs from staging's. Open Connect, switch off connection pooling, and tell the agent the host name | Browser | Free, shares the limits above | Yes, the branch can be deleted |
+| 3 | agent | In `deploy/environments.json`, under `production`: the address as `SPRING_DATASOURCE_URL`, in the form of staging's, and `url` as `https://vatmatch-production.graystone-9cc779eb.southeastasia.azurecontainerapps.io` (the name of the app before the domain of the environment; step 7 prints it, and the two must agree). Commit | Edit and commit | Nothing | Yes |
+| 4 | Gayashan | Make the repository public. **Done:** GitHub showed it as public on 1 January 2027, and Gayashan confirmed it | | Free. Actions became free | **No.** It can be made private again, but what was copied stays copied |
+| 5 | agent | Protect `main`: a pull request, the nine checks, no forced push, no deletion, no approval, no bypass. A job that its `if` skips reports success and does not block. `Changes` is required too, so a failure of it cannot let the jobs that it skips through | `gh api --method POST repos/gayashan-indrasankha/VatMatch/rulesets --input deploy/main-ruleset.json` | Free | Yes, in Settings, Rules |
+| 6 | agent, then Gayashan | The environment `production`: reviewer Gayashan, who may approve their own run, and only the branch `main`. Then Gayashan, in Settings, Environments, `production`, clears "Allow administrators to bypass configured protection rules" | `gh api --method PUT repos/gayashan-indrasankha/VatMatch/environments/production --input deploy/production-environment.json`, then `gh api --method POST repos/gayashan-indrasankha/VatMatch/environments/production/deployment-branch-policies -f name=main -f type=branch` | Free | Yes |
+| 7 | agent | Create the application from image **A**, which staging runs at that moment. It is public from this moment | `ENVIRONMENT=production bash deploy/azure.sh app <A>` | Free within the shared limits | The application can be deleted by Gayashan. What visitors saw cannot |
+| 8 | Gayashan, then agent | Type the password of the Neon branch `production` into the secret `db-password` of `vatmatch-production` in the portal. Then restart and check | `ENVIRONMENT=production bash deploy/azure.sh restart`, then `node deploy/smoke.mjs production --commit <commit of A>` | Nothing | Yes |
+| 9 | agent | The identity for production, `vatmatch-production-deployer`: one federated credential for the GitHub environment `production`, the role on `vatmatch-production` and on the Container Apps environment, and the variable `AZURE_CLIENT_ID` of that GitHub environment. It needs step 6, and stops if there is no reviewer, if administrators can skip the approval, or if anything but the branch `main` may deploy. The run must end with `ok exactly ... the identity of staging for staging only, the identity of production for production only` | `ENVIRONMENT=production bash deploy/azure.sh identity` | A managed identity, a credential and two assignments. Free (not confirmed, see the table) | Yes: remove its two role assignments, then the identity, then the variable (commands below the table) |
+| 10 | Gayashan, then agent | Copy the database, and try the copy (see below) | `bash deploy/backup.sh dump production`, then `bash deploy/backup.sh restore <file>` | A file on this PC | Yes |
+| 11 | lead | Merge the pull request of VM-34. `deploy/environments.json` changes, so Publish puts a new image on staging. Note its digest: **B** | `node scripts/task.mjs merge VM-34` | Nothing | By a revert |
+| 12 | agent, then Gayashan | Release image B by the workflow. Gayashan approves it on the run's page | `gh workflow run release.yml --ref main -f image=<B> -f commit=<commit of B>` | Free | By step 13 |
+| 13 | agent, then Gayashan | The drill, below | `gh workflow run release.yml ...` | Free | |
+| 14 | agent | Show that the daily check works, and that the check can fail | `gh workflow run watch.yml --ref main`, then `node deploy/smoke.mjs production --commit 0000000000000000000000000000000000000000 --wait 0`, which must FAIL | GitHub minutes, free when public | |
+| 15 | Gayashan | Show that a push to `main` is refused. Use a commit that is already reviewed and harmless, because if the rule is wrong it stays on `main`. `--no-verify` passes by the Git hook of the PC, so that GitHub answers | `git push --no-verify origin <commit>:main`, which GitHub must refuse with a rule violation | Nothing | **No**, if it is accepted |
+| 16 | Gayashan | Do the main story on the public address by hand, then reset the demo | Browser | Nothing | |
+
+**Undoing step 9**, only after Gayashan's yes. `az role assignment list --assignee <principalId> --all` shows its two assignments, and `az role assignment delete --ids <id of the first> <id of the second>` removes them. List them again: nothing may be left. Then `az identity delete -n vatmatch-production-deployer -g vatmatch-staging-rg` removes the identity with its credential. The principal id is shown by `az identity show` with the same two names, so read it first. Then `gh variable delete AZURE_CLIENT_ID --env production`. These commands have not been run.
+
+**The drill of going back** (step 13). Each run waits for Gayashan's approval.
+
+1. Start the Release workflow with image A and **without** `going_back`. It must fail, because staging runs B. This shows that the guard works.
+2. Start it with image A and `-f going_back=true`. Time it twice: from the start of the run to "All checks passed" (with the wait for the approval), and from the approval to that line.
+3. `node deploy/smoke.mjs production --commit <commit of A>` must pass.
+4. Start it with image B and without `going_back`, and check with `--commit <commit of B>`.
+
+| Measured on production | Result |
+|---|---|
+| Going back, start to passing check | not tried yet |
+| Going back, approval to passing check | not tried yet |
+| Copy of the Neon database, restored and compared | not tried yet |
+
+**The copy before a release.** Before every release to production, Gayashan runs `bash deploy/backup.sh dump production` in a terminal and types the database password when asked. A workflow cannot do this without the password stored in GitHub, so nothing forces this step. The copy and its row counts are written to `vatmatch-backups` in the home folder of this PC (or the folder in `VATMATCH_BACKUPS`). There is no second copy elsewhere. It holds the password hashes, so it stays out of the repository. `bash deploy/backup.sh restore <file>` restores it into a PostgreSQL container without a network, compares the rows of every table with SQL, and removes the container. No application touches that database, so the demo reset cannot empty it first. Neither command has been run against a real database yet: only their tests with a fake `docker` have run.
 
 ## Checks on a running copy
 
@@ -163,7 +226,16 @@ Run them in Git Bash in the main folder. Windows PowerShell 5.1 changes the byte
 | The same copy with every time in the history moved back by 21 hours, started in demo mode | The application reset the demo at start. None of the 4 approved records was left |
 | The same old copy, started with `VATMATCH_DEMO=false` and two hashes | No reset. The 4 approved records were there with Rs 18,540.00 |
 
-The application was a local trial merge of main with VM-32, 33, 61, 62, 63 and 65. **Not tried yet:** a copy of a Neon database, with its commands. VM-34 does that once and writes them here.
+The application was a local trial merge of main with VM-32, 33, 61, 62, 63 and 65.
+
+**A copy of a Neon database** is made and tried with `deploy/backup.sh` (see "Production: the steps in order"). To put a copy back into Neon, make a new branch and in it a new, empty database (Neon console, Databases), then run these two in Git Bash in the main folder. Each asks for the password in the terminal, and the copy is mounted and named by its path. **Neither has been run.**
+
+```text
+MSYS_NO_PATHCONV=1 docker run --rm -it -e PGSSLMODE=require -v "C:/Users/<name>/vatmatch-backups:/backup:ro" postgres:18 pg_restore -h <host> -U vatmatch_app -d <empty database> -W --no-owner --no-privileges --exit-on-error --single-transaction /backup/<file>.dump
+MSYS_NO_PATHCONV=1 docker run --rm -it -e PGSSLMODE=require -v "$(pwd -W)/deploy:/deploy:ro" postgres:18 psql -h <host> -U vatmatch_app -d <empty database> -W -X -q -At -f /deploy/counts.sql
+```
+
+The second prints the rows of every table, which must be the lines of the `.counts` file beside the copy. Compare them before the application is pointed at the new database, and keep in mind what demo mode does to an old copy (above).
 
 ## The slowest known month, with the limits of staging
 

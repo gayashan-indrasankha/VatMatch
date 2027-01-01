@@ -7,8 +7,11 @@
 #   app <image>  The application, from deploy/app.template.yaml, with the image given as ghcr.io/...@sha256:...
 #   restart      Restarts the newest revision, after the database password was typed into the portal.
 #                Works in WorkloadProfiles mode. The Express mode of the extension refused it, which is why Express is not used.
-#   identity     The identity for GitHub with its federated credential, the two role assignments, and GitHub's variables.
-#   cleanup      Deletes the resource group and everything in it. Asks for the name of the group first.
+#   identity     The identity for GitHub of this environment: its one federated credential, its two role assignments (the
+#                application and the Container Apps environment) and GitHub's variables. Staging and production each have their
+#                own identity. They share the resource group and the Container Apps environment (the limit read from this
+#                student subscription is one environment in the region). For production, GitHub's environment must exist first.
+#   cleanup      Deletes the resource group and everything in it, so staging and production together. Asks for its name first.
 # No password is read, written or printed anywhere here. The database password is typed by Gayashan into the portal.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -108,6 +111,20 @@ case "$phase" in
     ;;
   identity)
     identity="$(cfg identity)"; subject="$(cfg oidcSubject)"
+    # The application comes first. A credential for one that does not exist would stop every later run of this phase.
+    az containerapp show -n "$app" -g "$group" -o none
+    # A subject that ends in ":environment:<name>" has no branch in it, so the rules of that GitHub environment are what
+    # protects the identity. They are read before anything is made: a reviewer must approve,
+    # administrators cannot skip that, and only the branch main may deploy.
+    github_environment=""
+    if [[ "$subject" =~ :environment:([A-Za-z0-9_-]+)$ ]]; then
+      github_environment="${BASH_REMATCH[1]}"
+      rules="$(gh api "repos/$repository/environments/$github_environment" --jq '[.protection_rules[].type] + (if .can_admins_bypass == false then [] else ["admins_may_bypass"] end) | join(" ")' | tr -d '\r')"
+      [[ " $rules " == *" required_reviewers "* ]] || { echo "FAIL The GitHub environment $github_environment has no required reviewer"; exit 1; }
+      [[ " $rules " != *" admins_may_bypass "* ]] || { echo "FAIL Administrators can skip the approval of the GitHub environment $github_environment. Gayashan clears that in Settings, Environments"; exit 1; }
+      branches="$(gh api "repos/$repository/environments/$github_environment/deployment-branch-policies" --jq '[.branch_policies[] | .type + ":" + .name] | join(" ")' | tr -d '\r')"
+      [[ "$branches" == "branch:main" ]] || { echo "FAIL The GitHub environment $github_environment must allow the branch main and nothing else, not: $branches"; exit 1; }
+    fi
     az identity create -n "$identity" -g "$group" -l "$location" -o none
     client_id="$(az identity show -n "$identity" -g "$group" --query clientId -o tsv)"
     principal_id="$(az identity show -n "$identity" -g "$group" --query principalId -o tsv)"
@@ -138,7 +155,8 @@ case "$phase" in
     else
       az role definition create --role-definition "$(native_path "$scratch/role.json")" -o none
     fi
-    # Two scopes and nothing wider: the one application, and the environment it joins.
+    # This identity may change the application of this environment, and join it to the Container Apps environment. Nothing
+    # wider, and nothing of another environment.
     app_id="$(az containerapp show -n "$app" -g "$group" --query id -o tsv)"
     env_id="$(az containerapp env show -n "$env_name" -g "$group" --query id -o tsv)"
     for scope in "$app_id" "$env_id"; do
@@ -147,32 +165,37 @@ case "$phase" in
           --role "$role_name" --scope "$scope" -o none
       fi
     done
-    # These three are identifiers, not secrets. They are variables of the repository, not secrets.
-    gh variable set AZURE_CLIENT_ID --repo "$repository" --body "$client_id"
+    # These three are identifiers, not secrets. The client id differs between the environments: staging's is a variable of the
+    # repository, and production's is a variable of the GitHub environment, which wins there and is not seen elsewhere.
+    variable_of=()
+    [[ -z "$github_environment" ]] || variable_of=(--env "$github_environment")
+    gh variable set AZURE_CLIENT_ID --repo "$repository" "${variable_of[@]}" --body "$client_id"
     gh variable set AZURE_TENANT_ID --repo "$repository" --body "$(az account show --query tenantId -o tsv)"
     gh variable set AZURE_SUBSCRIPTION_ID --repo "$repository" --body "$subscription"
-    # Proof, read back from Azure and printed. It must be exactly this role, with exactly the actions of deploy/deployer-role.json
-    # (the test deployer-role.test.mjs holds that file to the list of five), on exactly the application and its environment.
-    az role assignment list --assignee "$principal_id" --all --query "[].{role:roleDefinitionName, scope:scope}" -o table
-    assignments="$(az role assignment list --assignee "$principal_id" --all --query "[].{role:roleDefinitionName, scope:scope}" -o json)"
-    definition="$(az role definition list --name "$role_name" --custom-role-only true --query "[0].{actions:permissions[0].actions, notActions:permissions[0].notActions, dataActions:permissions[0].dataActions, notDataActions:permissions[0].notDataActions, scopes:assignableScopes}" -o json)"
-    ASSIGNMENTS="$assignments" DEFINITION="$definition" APP_ID="$app_id" ENV_ID="$env_id" GROUP_SCOPE="$group_scope" node -e '
-      const fs = require("fs");
-      const want = JSON.parse(fs.readFileSync("deploy/deployer-role.json", "utf8"));
-      const found = JSON.parse(process.env.DEFINITION) ?? {};
-      const assignments = JSON.parse(process.env.ASSIGNMENTS);
-      const same = (x, y) => JSON.stringify([...(x ?? [])].map((v) => v.toLowerCase()).sort()) === JSON.stringify([...(y ?? [])].map((v) => v.toLowerCase()).sort());
-      const problems = [];
-      if (!same(found.actions, want.Actions)) problems.push("the actions in Azure are not those of deployer-role.json: " + JSON.stringify(found.actions));
-      for (const k of ["notActions", "dataActions", "notDataActions"]) if ((found[k] ?? []).length) problems.push(k + " is not empty");
-      if (!same(found.scopes, [process.env.GROUP_SCOPE])) problems.push("the role can be assigned outside the resource group: " + JSON.stringify(found.scopes));
-      for (const r of assignments) if (r.role !== want.Name) problems.push("another role is assigned: " + r.role + " on " + r.scope);
-      if (!same(assignments.map((r) => r.scope), [process.env.APP_ID, process.env.ENV_ID])) problems.push("the scopes are not exactly the application and the environment: " + JSON.stringify(assignments.map((r) => r.scope)));
-      if (problems.length) { console.error("FAIL " + problems.join("; ")); process.exit(1); }
-      console.log("ok exactly " + want.Name + " with " + want.Actions.length + " actions, on exactly the application and its environment");
-    '
+    # Proof, read back from Azure and printed, for every identity of environments.json that exists, not only this one.
+    # deploy/identity-check.mjs fails on anything wider: another role or action, another scope (so also a right on the
+    # application of the other environment), or another credential.
+    az role definition list --name "$role_name" --custom-role-only true --query "[0].{actions:permissions[0].actions, notActions:permissions[0].notActions, dataActions:permissions[0].dataActions, notDataActions:permissions[0].notDataActions, scopes:assignableScopes}" -o json > "$scratch/definition.json"
+    existing_identities="$(az identity list -g "$group" --query "[].name" -o tsv | tr -d '\r')"
+    checked=()
+    for name in $(node deploy/config.mjs names); do
+      other_identity="$(node deploy/config.mjs get "$name" identity)"
+      grep -qx "$other_identity" <<< "$existing_identities" || continue
+      checked+=("$name")
+      other_group="$(node deploy/config.mjs get "$name" resourceGroup)"
+      other_principal="$(az identity show -n "$other_identity" -g "$other_group" --query principalId -o tsv)"
+      az containerapp show -n "$(node deploy/config.mjs get "$name" app)" -g "$other_group" --query id -o tsv > "$scratch/$name.scopes"
+      az containerapp env show -n "$(node deploy/config.mjs get "$name" environment)" -g "$other_group" --query id -o tsv >> "$scratch/$name.scopes"
+      echo "$other_identity:"
+      az role assignment list --assignee "$other_principal" --all --query "[].{role:roleDefinitionName, scope:scope}" -o table
+      az role assignment list --assignee "$other_principal" --all --query "[].{role:roleDefinitionName, scope:scope}" -o json > "$scratch/$name.assignments.json"
+      az identity federated-credential list --identity-name "$other_identity" -g "$other_group" --query "[].{name:name, issuer:issuer, subject:subject, audiences:audiences}" -o json > "$scratch/$name.credentials.json"
+    done
+    GROUP_SCOPE="$group_scope" node deploy/identity-check.mjs "$scratch" "${checked[@]}"
     ;;
   cleanup)
+    echo "Applications in $group, all of which would be deleted:"
+    az containerapp list -g "$group" --query "[].name" -o tsv
     read -r -p "Type the name of the resource group to delete everything in it ($group): " typed
     [[ "$typed" == "$group" ]] || { echo "Not deleted"; exit 1; }
     az group delete -n "$group" --yes

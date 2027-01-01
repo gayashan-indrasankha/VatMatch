@@ -1,7 +1,7 @@
 {
   "Name": "VatMatch staging deployer",
   "IsCustom": true,
-  "Description": "Starts a new image on the staging container app and nothing else. It cannot delete, cannot read secrets and cannot change roles.",
+  "Description": "Starts a new image on the container apps of VatMatch that it is assigned to, and nothing else. It cannot delete, cannot read secrets and cannot change roles.",
   "Actions": [
     "Microsoft.App/containerApps/read",
     "Microsoft.App/containerApps/write",
