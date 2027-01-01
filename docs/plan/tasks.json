@@ -774,6 +774,18 @@
       "tests": [], "verify": ["scripts", "production"]
     },
     {
+      "id": "VM-73", "title": "Let the demo test run on the public address", "kind": "fix", "epic": "Release", "day": 6,
+      "agent": "qa-engineer", "size": "S", "after": ["VM-72"], "covers": [],
+      "files": ["frontend/e2e/demo.spec.ts"],
+      "read": ["docs/quality.md#gates"],
+      "deliver": "A demo test that proves the same on the PC and behind the gateway of Azure",
+      "accept": [
+        "The test for a file name that leaves the folder accepts the 403 of the address after the gateway tidied it, and still fails when a file comes out",
+        "All of demo.spec.ts passes on the public address and against the image on the PC"
+      ],
+      "tests": [], "verify": ["browser"]
+    },
+    {
       "id": "VM-35", "title": "Compare the documents with the code", "kind": "docs", "epic": "Release", "day": 7,
       "agent": "lead", "size": "S", "after": ["VM-33", "VM-34", "VM-72"], "covers": [],
       "files": ["docs/**", "README.md"],
@@ -799,7 +811,7 @@
     },
     {
       "id": "VM-37", "title": "Release version 1.0.0", "kind": "docs", "epic": "Release", "day": 7,
-      "agent": "lead", "size": "S", "after": ["VM-35", "VM-36"], "covers": [],
+      "agent": "lead", "size": "S", "after": ["VM-35", "VM-36", "VM-73"], "covers": [],
       "files": ["CHANGELOG.md", "docs/status/**"],
       "read": ["docs/quality.md#gates", "docs/delivery.md#releasing"],
       "deliver": "The release notes and the final status in the log, ready to be tagged",

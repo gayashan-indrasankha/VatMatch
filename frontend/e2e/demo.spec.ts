@@ -51,8 +51,11 @@ test.describe('The public demo', () => {
       expect((await file.body()).length, sample.name).toBeGreaterThan(100);
     }
     expect((await page.request.get('/api/demo/samples/nothing.csv')).status()).toBe(404);
-    // A name that tries to leave the folder never gives a file. The server may answer 400 or 404.
-    expect([400, 404]).toContain((await page.request.get('/api/demo/samples/..%2F..%2Fetc%2Fpasswd')).status());
+    // A name that tries to leave the folder never gives a file. The application answers 400 or 404. On the public address the
+    // gateway of Azure first turns this address into /api/etc/passwd, which the application answers with 403, as every unknown one.
+    const escaping = await page.request.get('/api/demo/samples/..%2F..%2Fetc%2Fpasswd');
+    expect([400, 403, 404]).toContain(escaping.status());
+    expect(escaping.headers()['content-disposition']).toBeUndefined();
   });
 
   test('[R19] the reset asks once, says that everybody loses their uploads, and brings back the sample month', async ({ browser, baseURL }) => {
