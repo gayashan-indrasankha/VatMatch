@@ -7,6 +7,7 @@ import java.time.Clock;
 import lk.vatmatch.common.DemoFullException;
 import lk.vatmatch.common.Problems;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -36,6 +37,7 @@ import org.springframework.web.servlet.FlashMapManager;
  * names it. Sign-in and sign-out are in {@link SignInController}.
  */
 @Configuration
+@EnableConfigurationProperties(Limits.class)
 class SecurityConfiguration {
 
   /** Exactly the line in docs/security.md. */

@@ -25,14 +25,18 @@ class AccountService implements UserDetailsService {
     this.mode = mode;
   }
 
-  /** An account that the settings made, for the sign-in with a password alone (until VM-83). */
+  /**
+   * An account that the settings made, for the sign-in with a password alone (until VM-83). An
+   * account that a person made is never found here, whatever it is called: it needs a code.
+   */
   @Override
   public UserDetails loadUserByUsername(String username) {
     // Asked first, so a typed text that is none of these names never reaches the database.
     if (!mode.usernames().contains(username)) {
       throw new UsernameNotFoundException("No account");
     }
-    return find("username = ?", username)
+    String madeBySettings = mode.demo() ? "demo" : "email IS NULL AND NOT demo";
+    return find(madeBySettings + " AND username = ?", username)
         .orElseThrow(() -> new UsernameNotFoundException("No account"));
   }
 

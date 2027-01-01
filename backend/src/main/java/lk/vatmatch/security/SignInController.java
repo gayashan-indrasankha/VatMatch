@@ -17,14 +17,7 @@ import org.springframework.security.authentication.InternalAuthenticationService
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.AuthenticationException;
-import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.security.web.authentication.session.SessionAuthenticationStrategy;
-import org.springframework.security.web.context.SecurityContextRepository;
-import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
-import org.springframework.security.web.csrf.CsrfAuthenticationStrategy;
-import org.springframework.security.web.csrf.CsrfToken;
-import org.springframework.session.jdbc.JdbcIndexedSessionRepository;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -41,33 +34,35 @@ class SignInController {
       @NotNull @Size(max = 100) String username, @NotNull @Size(max = 72) String password) {}
 
   private final AuthenticationManager authentication;
-  private final SecurityContextRepository contexts;
-  private final SessionAuthenticationStrategy newCsrfToken;
+  private final SessionStart sessionStart;
   private final SignedIn signedIn;
-  private final JdbcIndexedSessionRepository sessions;
   private final AccessEvents events;
   private final Mode mode;
+  private final SignInLimits limits;
 
   SignInController(
       AuthenticationManager authentication,
-      SecurityContextRepository contexts,
+      SessionStart sessionStart,
       SignedIn signedIn,
-      CookieCsrfTokenRepository csrfTokens,
-      JdbcIndexedSessionRepository sessions,
       AccessEvents events,
-      Mode mode) {
+      Mode mode,
+      SignInLimits limits) {
     this.authentication = authentication;
-    this.contexts = contexts;
+    this.sessionStart = sessionStart;
     this.signedIn = signedIn;
-    this.sessions = sessions;
     this.events = events;
     this.mode = mode;
-    this.newCsrfToken = new CsrfAuthenticationStrategy(csrfTokens);
+    this.limits = limits;
   }
 
   @PostMapping(path = "/api/login", produces = MediaType.APPLICATION_JSON_VALUE)
   CurrentUser login(
       @Valid @RequestBody Login login, HttpServletRequest request, HttpServletResponse response) {
+    if (!Passwords.fitBcrypt(login.password())) {
+      throw SignInRefused.notValid();
+    }
+    var counted =
+        limits.countPassword(login.username(), NetworkAddress.networkOf(request.getRemoteAddr()));
     Authentication result;
     try {
       result =
@@ -85,28 +80,8 @@ class SignInController {
       events.add(AccessEvents.Kind.SIGN_IN_FAILED, account, request.getRemoteAddr());
       throw new WrongCredentials();
     }
-    // Before the session is made, so that there is no sign-in without its event.
-    events.add(AccessEvents.Kind.SIGNED_IN, result.getName(), request.getRemoteAddr());
-    // A session from before sign-in must not stay valid after it (T15). It is ended and not only
-    // renamed, so that the 12 hours count from this sign-in.
-    HttpSession before = request.getSession(false);
-    if (before != null) {
-      before.invalidate();
-    }
-    // No timer deletes the sessions whose time is over, because it would keep the database awake.
-    sessions.cleanUpExpiredSessions();
-    // Like Spring's own form login: the browser gets a new XSRF-TOKEN cookie with the sign-in.
-    newCsrfToken.onAuthentication(result, request, response);
-    // The strategy deletes the old cookie and only prepares a new token. Reading it makes the
-    // answer carry the new cookie, so the next change request needs no GET first.
-    if (request.getAttribute(CsrfToken.class.getName()) instanceof CsrfToken fresh) {
-      fresh.getToken();
-    }
-    SecurityContext context = SecurityContextHolder.createEmptyContext();
-    context.setAuthentication(result);
-    SecurityContextHolder.setContext(context);
-    contexts.saveContext(context, request, response);
-    return signedIn.require();
+    limits.notWrong(counted);
+    return sessionStart.start(result, request, response);
   }
 
   /** The same answer for an unknown name, a wrong password and a closed account. */
