@@ -104,7 +104,10 @@ describe('CodeScreen', () => {
   });
 
   it.each([
-    [() => refused(429, 'TOO_MANY_ATTEMPTS', 7200), 'There were too many attempts. Wait 2 hours, then try again.'],
+    [() => refused(429, 'TOO_MANY_ATTEMPTS', 600), 'There were too many attempts. Wait 10 minutes, then try again.'],
+    // A code lives 10 minutes, so after a longer wait there is nothing left to try here.
+    [() => refused(429, 'TOO_MANY_ATTEMPTS', 601), 'There were too many attempts. Wait 11 minutes, then sign in again from the start.'],
+    [() => refused(429, 'TOO_MANY_ATTEMPTS', 18000), 'There were too many attempts. Wait 5 hours, then sign in again from the start.'],
     [() => refused(400, 'INVALID_REQUEST'), 'The code has six digits. Check it and try again.'],
     [() => refused(403, 'CSRF_TOKEN_MISSING'), 'This page is out of date. Reload it and try again.'],
     [unexpected, 'The code could not be checked. Try again in a moment.'],

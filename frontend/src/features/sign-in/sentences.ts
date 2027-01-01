@@ -44,7 +44,14 @@ export function passwordRefusal(error: unknown, byUsername: boolean): string {
   return anyStep(error) ?? 'You could not be signed in. Try again in a moment.';
 }
 
+/** How long a code works, in seconds (api.yaml). */
+const CODE_LIFE = 600;
+
 export function codeRefusal(error: unknown): string {
+  // Each try also uses up one of the five, so a wait that outlasts the code is no reason to try again here.
+  if (error instanceof ApiError && error.status === 429 && error.retryAfter && error.retryAfter > CODE_LIFE) {
+    return `There were too many attempts. Wait ${waitWords(error.retryAfter)}, then sign in again from the start.`;
+  }
   if (codeOf(error) === 'WRONG_CODE') return 'The code is wrong. Check the newest code and type it again.';
   if (codeOf(error) === 'INVALID_REQUEST') return 'The code has six digits. Check it and try again.';
   return anyStep(error) ?? 'The code could not be checked. Try again in a moment.';
