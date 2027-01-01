@@ -58,6 +58,7 @@ describe('RecordScreen', () => {
     ['a duplicate with another amount', { result: 'POSSIBLE_DUPLICATE', reason: 'INVOICE_ALREADY_USED', difference: null, net: '30000.00' }, plain, {}, ['same', 'same', 'different', 'same']],
     ['a matched record with a short number', { result: 'MATCHED', reason: 'SHORT_NUMBER', difference: null, invoiceNumber: '140' }, plain, {}, ['accepted', 'same', 'same', 'same']],
     ['an approved record whose invoice got a credit note later', { result: 'MATCHED', reason: 'SAME_NUMBER', difference: null, approved: true }, invoice, { approval: { approvedBy: 'kamala', approvedAt: '2026-10-31T11:00:00+05:30', net: '40000.00', vat: '7200.00', changedLater: true } }, ['same', 'same', 'different', 'different']],
+    ['an approved record of a few cents whose invoice has nothing left', { result: 'MATCHED', reason: 'SAME_NUMBER', difference: null, approved: true, net: '0.90', vat: '0.16' }, { ...invoice, netLeft: '0.00', vatLeft: '0.00' }, {}, ['same', 'same', 'different', 'different']],
     ['no invoice', { result: 'NOT_REPORTED', reason: 'NOTHING_FOUND', difference: null }, null, {}, ['nothing', 'nothing', 'nothing', 'nothing']],
   ])('[R11] puts the sign of the matching rules between the two sides: %s', async (_, patch, theirs, rest, wanted) => {
     serve(() => HttpResponse.json(detail({ record: { ...row, ...patch }, invoice: theirs, ...rest })));
@@ -125,6 +126,14 @@ describe('RecordScreen', () => {
     const number = (await screen.findByRole('rowheader', { name: 'Invoice number' })).closest('tr') as HTMLElement;
     expect(within(number).getAllByRole('cell').map((cell) => cell.textContent)).toEqual([ours, theirs]);
     expect(within(number).getAllByRole('mark').map((mark) => mark.textContent)).toEqual(marks);
+  });
+
+  it.each<[string, string[]]>([['26OCT_COL_00113', ['13', '31']], ['131', []]])('[R11] marks a slip of a duplicate, and nothing in a short number: %s', async (ours, marks) => {
+    const duplicate: RecordRow = { ...row, invoiceNumber: ours, result: 'POSSIBLE_DUPLICATE', reason: 'INVOICE_ALREADY_USED', difference: null };
+    serve(() => HttpResponse.json(detail({ record: duplicate, invoice: { ...plain, number: '26OCT_COL_00131' } })));
+    renderApp('/months/2026-10/records/2');
+    const number = (await screen.findByRole('rowheader', { name: 'Invoice number' })).closest('tr') as HTMLElement;
+    expect(within(number).queryAllByRole('mark').map((mark) => mark.textContent)).toEqual(marks);
   });
 
   it('[R8] says how many invoices an unclear record could be, and that nothing is chosen', async () => {

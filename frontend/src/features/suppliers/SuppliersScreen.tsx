@@ -4,7 +4,7 @@ import { useMe } from '../../app/session';
 import { getSupplierList, listSuppliers, supplierCsvAddress } from '../../api/client';
 import type { SupplierToAsk } from '../../api/types';
 import { Icon } from '../../ui/icons';
-import { agree, formatDate, formatMoney, formatMonth, isMonth, plural } from '../../ui/money';
+import { agree, formatDate, formatMoney, formatMonth, isMonth, plural, somethingLeft } from '../../ui/money';
 import { ResultLabel } from '../../ui/ResultLabel';
 import { OfMonth, Screen, partHeading } from '../../ui/Screen';
 import { Empty, Loading, NotAMonth, QueryError } from '../../ui/states';
@@ -16,11 +16,13 @@ import { Empty, Loading, NotAMonth, QueryError } from '../../ui/states';
 const COLUMNS = 'grid grid-cols-[7.5rem_minmax(9.25rem,1.4fr)_6rem_minmax(6.5rem,1fr)_minmax(6rem,0.9fr)_minmax(10rem,1.4fr)_minmax(6.5rem,1fr)_minmax(5.5rem,0.9fr)]';
 const amount = 'text-right whitespace-nowrap';
 
-/** An amount of the supplier. It is marked where it differs from the amount of the record by more than the rules accept. */
-function Theirs({ amount: theirs, yours }: { amount: string | null; yours: string }) {
+/** An amount of the supplier. It is marked where it differs from the amount of the record by more than the rules accept, or when nothing is left on the invoice. */
+function Theirs({ amount: theirs, yours, left }: { amount: string | null; yours: string; left: boolean }) {
   if (theirs === null) return <span className="text-ink-3">None</span>;
-  return <span className={agree(theirs, yours) ? '' : '-mx-1 rounded-sm bg-red-soft px-1 font-semibold text-red-ink'}>{formatMoney(theirs)}</span>;
+  return <span className={left && agree(theirs, yours) ? '' : '-mx-1 rounded-sm bg-red-soft px-1 font-semibold text-red-ink'}>{formatMoney(theirs)}</span>;
 }
+
+const isLeft = (row: SupplierToAsk['records'][number]) => row.supplierNet !== null && row.supplierVat !== null && somethingLeft(row.supplierNet, row.supplierVat);
 
 function SupplierBlock({ month, supplier }: { month: string; supplier: SupplierToAsk }) {
   const headingId = `supplier-${supplier.supplierTin}`;
@@ -61,8 +63,8 @@ function SupplierBlock({ month, supplier }: { month: string; supplier: SupplierT
                 <td role="cell" className={`${amount} pr-3`}>{formatMoney(row.net)}</td>
                 <td role="cell" className={`${amount} pr-3`}>{formatMoney(row.vat)}</td>
                 <td role="cell" className={`pr-3 pl-6 ${row.supplierInvoiceNumber === null ? 'text-ink-3' : 'number wrap-anywhere'}`}>{row.supplierInvoiceNumber ?? 'Not reported'}</td>
-                <td role="cell" className={`${amount} pr-3`}><Theirs amount={row.supplierNet} yours={row.net} /></td>
-                <td role="cell" className={amount}><Theirs amount={row.supplierVat} yours={row.vat} /></td>
+                <td role="cell" className={`${amount} pr-3`}><Theirs amount={row.supplierNet} yours={row.net} left={isLeft(row)} /></td>
+                <td role="cell" className={amount}><Theirs amount={row.supplierVat} yours={row.vat} left={isLeft(row)} /></td>
                 <td role="cell" className="col-start-2 col-end-[-1] mt-2 grid grid-cols-[12rem_1fr] items-start">
                   <span><ResultLabel outcome={row.result} /></span> <span className="pt-px text-ink-2">{row.message}</span>
                 </td>

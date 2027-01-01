@@ -4,7 +4,7 @@ import { Link, useParams } from 'react-router';
 import { ApiError, getRecord } from '../../api/client';
 import type { Invoice, RecordDetail } from '../../api/types';
 import { Sign, type Comparison } from '../../ui/icons';
-import { agree, formatCents, formatDate, formatDateTime, formatMoney, formatMonth, isMonth, plural, toCents } from '../../ui/money';
+import { agree, formatCents, formatDate, formatDateTime, formatMoney, formatMonth, isMonth, plural, somethingLeft, toCents } from '../../ui/money';
 import { ResultLabel } from '../../ui/ResultLabel';
 import { Screen, partHeading } from '../../ui/Screen';
 import { Empty, Loading, NotAMonth, QueryError } from '../../ui/states';
@@ -26,7 +26,7 @@ function groupsOf(number: string) {
   });
 }
 
-/** The two numbers with the characters that differ marked, for a number that has one slip. What the rules ignore, such as capitals and separators, is not marked. */
+/** The two numbers with the characters that differ marked, for a number that has one slip. Any other pair stays as it is. What the rules ignore, such as capitals and separators, is not marked. */
 function slip(ours: string, theirs: string): [ReactNode, ReactNode] {
   const a = groupsOf(ours);
   const b = groupsOf(theirs);
@@ -69,16 +69,17 @@ function Sides({ detail, invoice }: { detail: RecordDetail; invoice: Invoice | n
   const { record } = detail;
   const none = <span className="text-ink-3">No invoice</span>;
   // The signs follow the matching rules. An invoice is only named here when its number fits, so the number is never a fault, and
-  // amounts agree within Rs 1.00. The server says which amounts differ when that is the result, also when nothing is left.
+  // amounts agree within Rs 1.00. Nothing agrees with an invoice that has nothing left. The server says which amounts differ when that is the result.
   const numberSign: Comparison = !invoice ? 'nothing' : invoice.number === record.invoiceNumber ? 'same' : 'accepted';
   // The date does not decide whether an invoice fits, so another date is neither accepted nor a fault.
   const dateSign: Comparison = invoice?.issueDate === record.invoiceDate ? 'same' : 'nothing';
   const amountSign = (name: 'NET' | 'VAT', ours: string, theirs: string | undefined): Comparison => {
-    if (theirs === undefined) return 'nothing';
+    if (!invoice || theirs === undefined) return 'nothing';
+    if (!somethingLeft(invoice.netLeft, invoice.vatLeft)) return 'different';
     const fits = record.difference ? record.difference !== 'BOTH' && record.difference !== name : agree(ours, theirs);
     return !fits ? 'different' : ours === theirs ? 'same' : 'accepted';
   };
-  const [ourNumber, theirNumber] = invoice && record.reason === 'MISTYPED_NUMBER' ? slip(record.invoiceNumber, invoice.number) : [record.invoiceNumber, invoice?.number];
+  const [ourNumber, theirNumber] = invoice ? slip(record.invoiceNumber, invoice.number) : [record.invoiceNumber, null];
   return (
     <table className="w-full table-fixed border-separate border-spacing-0 tabular-nums">
       <caption className="sr-only">Your record and the supplier's invoice</caption>
