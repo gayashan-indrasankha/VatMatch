@@ -1,6 +1,6 @@
 # VatMatch: decisions
 
-Each entry says what was chosen, why, and what it costs. Decisions 1 to 9 were made in draft 1. Decisions 10 to 27 are new in draft 2. Gayashan approved them with the plan on 24 December 2026.
+Each entry says what was chosen, why, and what it costs. Decisions 1 to 9 were made in draft 1. Decisions 10 to 27 are new in draft 2. Gayashan approved them with the plan on 24 December 2026. Later ones name their own date.
 
 To change one, add a new entry that names the old one, and update the document it affects in the same pull request. Never edit the reason of an accepted decision afterwards. Agents may propose a decision, but only Gayashan accepts one that changes the scope, the architecture, the cost or the release.
 
@@ -40,6 +40,7 @@ To change one, add a new entry that names the old one, and update the document i
 | 25 | A check or a review counts for one commit only, and a passed gate is a Git tag | Nobody has to believe a report, and no status can be out of date | Proof of unfinished tasks stays on one PC and may have to be made again |
 | 26 | While the repository is private, checks run on pull requests and are not repeated on `main` | The free minutes are limited, and a script proves that `main` has the same files as the branch that was checked | One more thing the script has to get right. Once the repository is public, the checks run on `main` too |
 | 27 | Development needs no secret. `compose.yaml` has a made-up password for a database that only answers on the PC | Agents may never read a secret, so there must not be one that they need | Nobody may use this file for a real server |
+| 28 | Staging and production have separate identities for GitHub in Azure. Gayashan decided this on 1 January 2027 | With one shared identity, a workflow started from `main` could change production without an approval | One more identity to set up and to check. Both applications still share the Container Apps environment and its free amount |
 
 ## 2. One lock and a run number
 
