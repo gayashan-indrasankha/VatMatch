@@ -87,11 +87,11 @@ function Frame({ name, role }: { name: string; role: string }) {
     <>
       <Strip>{info.data?.demo ? <DemoReset /> : null}</Strip>
       <div className="lg:grid lg:grid-cols-[14rem_minmax(0,1fr)]">
-        <header className="on-navy grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-3 px-5 pt-4 lg:sticky lg:top-9 lg:flex lg:h-[calc(100dvh-2.25rem)] lg:flex-col lg:items-stretch lg:gap-0 lg:overflow-y-auto lg:px-3 lg:pb-3">
+        <header className="on-navy grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-3 px-5 pt-4 lg:sticky lg:top-9 lg:flex lg:h-[calc(100dvh-2.25rem)] lg:flex-col lg:items-stretch lg:gap-0 lg:overflow-y-auto lg:px-3 lg:pb-3">
           <Link to="/" className="flex items-center gap-2.5 justify-self-start rounded-md font-display text-lg font-semibold tracking-[-0.01em] text-white lg:mb-5 lg:px-2"><Mark />VatMatch</Link>
 
           {month && options.length > 0 ? (
-            <p className="max-lg:order-3 max-lg:col-span-2 max-lg:flex max-lg:items-center max-lg:gap-3 lg:mb-2 lg:space-y-1 lg:px-2">
+            <p className="max-lg:flex max-lg:items-center max-lg:justify-self-end max-lg:gap-2 lg:mb-2 lg:space-y-1 lg:px-2">
               <label htmlFor="month-list" className="label">Month</label>
               <select
                 id="month-list"
@@ -108,13 +108,13 @@ function Frame({ name, role }: { name: string; role: string }) {
               </select>
             </p>
           ) : (
-            <p className="text-xs max-lg:order-3 max-lg:col-span-2 lg:mb-3 lg:px-2" aria-live="polite">
+            <p className="text-xs max-lg:text-right lg:mb-3 lg:px-2" aria-live="polite">
               {months.isPending ? 'Month: loading' : months.isError ? 'Month: the months could not be loaded' : 'Month: none yet'}
             </p>
           )}
 
           {/* The first list is about the chosen month, the second one about all months. The menu says so, because the month list changes only the first. */}
-          <nav aria-label="Screens" className="text-sm max-lg:order-4 max-lg:col-span-2 max-lg:-mx-2.5 max-lg:flex max-lg:flex-wrap max-lg:gap-1 max-lg:pb-2">
+          <nav aria-label="Screens" className="text-sm max-lg:col-span-2 max-lg:-mx-2.5 max-lg:flex max-lg:flex-wrap max-lg:gap-1">
             {month ? (
               <ul className="flex gap-1 lg:flex-col lg:gap-0.5">
                 <MenuLink to={`/months/${month}`} end icon="month">Month</MenuLink>
@@ -130,19 +130,20 @@ function Frame({ name, role }: { name: string; role: string }) {
             </ul>
           </nav>
 
-          <div className="max-lg:contents lg:mt-auto lg:space-y-2.5 lg:border-t lg:border-navy-line lg:px-2 lg:pt-3">
-            <p className="text-xs font-medium text-white max-lg:order-2 max-lg:col-span-2 max-lg:-mt-2">
+          <div className="max-lg:col-span-2 max-lg:flex max-lg:flex-wrap max-lg:items-center max-lg:justify-between max-lg:gap-x-3 max-lg:gap-y-2 max-lg:border-t max-lg:border-navy-line max-lg:py-2 lg:mt-auto lg:space-y-2.5 lg:border-t lg:border-navy-line lg:px-2 lg:pt-3">
+            <p className="text-xs font-medium text-white">
               <span>{role}: {name}</span>
               {info.data?.demo && !name.endsWith('(demo)') ? <span> (demo)</span> : null}
             </p>
-            <button type="button" onClick={() => void signOut()} className="btn btn-secondary btn-small max-lg:order-1 lg:w-full">
+            {/* Next to the button, because the top of the page can be out of sight. */}
+            {signOutFailed ? <p role="alert" className="notice notice-bad text-xs max-lg:w-full">Sign out did not work. You are still signed in. Reload the page and try again.</p> : null}
+            <button type="button" onClick={() => void signOut()} className="btn btn-secondary btn-small lg:w-full">
               Sign out
             </button>
           </div>
         </header>
         <main className="min-w-0 px-5 pt-6 pb-16 lg:px-8 lg:pt-8 2xl:px-10">
           <div className="max-w-[90rem]">
-            {signOutFailed ? <p role="alert" className="notice notice-bad mb-5">Sign out did not work. You are still signed in. Reload the page and try again.</p> : null}
             <Outlet />
           </div>
         </main>
