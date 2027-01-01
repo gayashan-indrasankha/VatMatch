@@ -61,7 +61,8 @@ Sizes are estimates of the agents' time from start to merge, with checks, review
 | [VM-70](#vm-70-check-the-readme-before-it-is-public) | Check the README before it is public | lead | S | 6 | VM-33, VM-67, VM-68, VM-69 | - |
 | [VM-71](#vm-71-remove-the-unused-hibernate) | Remove the unused Hibernate | lead | S | 6 | VM-70 | - |
 | [VM-34](#vm-34-go-live) | Go live | platform-engineer | M | 6 | VM-29, VM-32, VM-33, VM-61, VM-62, VM-63, VM-70, VM-71 | R19 |
-| [VM-35](#vm-35-compare-the-documents-with-the-code) | Compare the documents with the code | lead | S | 7 | VM-33, VM-34 | - |
+| [VM-72](#vm-72-repair-the-update-of-the-azure-role) | Repair the update of the Azure role | platform-engineer | S | 6 | VM-34 | - |
+| [VM-35](#vm-35-compare-the-documents-with-the-code) | Compare the documents with the code | lead | S | 7 | VM-33, VM-34, VM-72 | - |
 | [VM-36](#vm-36-write-the-video-script) | Write the video script | lead | S | 7 | VM-34 | - |
 | [VM-37](#vm-37-release-version-100) | Release version 1.0.0 | lead | S | 7 | VM-35, VM-36 | - |
 | [VM-41](#vm-41-use-the-azure-regions-the-subscription-allows) | Use the Azure regions the subscription allows | lead | S | 4 | VM-01 | - |
@@ -802,6 +803,17 @@ The public address, running the image that staging tested.
   - A backup was restored into an empty database and checked
   - The main story works on the public address, and a workflow checks the address once a day
   - The repository is public. GitHub refuses a push to main, and asks for a pull request with green checks
+
+## VM-72 Repair the update of the Azure role
+
+A script that gives production its identity, also when the role already exists.
+
+- **Who and where:** platform-engineer, on `fix/VM-72-repair-the-update-of-the-azure-role`, in `deploy/**`, `docs/runbook.md`
+- **Read first:** [runbook.md, production the steps in order](../runbook.md#production-the-steps-in-order)
+- **Checked with:** `node --test "scripts/**/*.test.mjs" "deploy/**/*.test.mjs"`, `node deploy/smoke.mjs production`
+- **Accepted when:**
+  - The pretended Azure of the tests refuses a role update that the real one refuses
+  - The script ran against Azure, and read back exactly the rights that each identity may have
 
 ## VM-35 Compare the documents with the code
 
