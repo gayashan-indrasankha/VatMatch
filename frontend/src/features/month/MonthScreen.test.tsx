@@ -90,6 +90,7 @@ describe('MonthScreen', () => {
     expect(await screen.findByText('This address does not name a month.')).toBeVisible();
     expect(within(screen.getByRole('main')).getByRole('link', { name: 'Go to the start' })).toHaveAttribute('href', '/');
     expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+    expect(screen.queryByRole('option', { name: /2026-00/ })).toBeNull();
     expect(asked).toBe(0);
   });
 

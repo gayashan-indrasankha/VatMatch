@@ -1,5 +1,6 @@
 import { createContext, useContext, useMemo, useState, type ReactNode } from 'react';
 import { useMatch } from 'react-router';
+import { isMonth } from '../ui/money';
 import { useMonths } from './session';
 
 type MonthChoice = {
@@ -12,12 +13,13 @@ type MonthChoice = {
 const Choice = createContext<MonthChoice | null>(null);
 
 /**
- * Which month the visitor looks at. An address with a month decides. Otherwise the last month that was opened or
+ * Which month the visitor looks at. An address with a real month decides. Otherwise the last month that was opened or
  * uploaded stays, as long as it still exists, and else it is the newest month. It lives as long as the signed-in frame.
  */
 export function MonthChoiceProvider({ children }: { children: ReactNode }) {
   const months = useMonths();
-  const fromAddress = useMatch('/months/:month/*')?.params.month;
+  const inAddress = useMatch('/months/:month/*')?.params.month;
+  const fromAddress = inAddress && isMonth(inAddress) ? inAddress : undefined;
   const [chosen, setChosen] = useState<string | null>(null);
 
   // A month in the address is remembered at once, in the same render, as React advises for state that follows a value.
