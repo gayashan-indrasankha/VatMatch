@@ -20,7 +20,7 @@ description: Java, Spring Boot, SQL and test conventions for the VatMatch backen
 - Flyway owns the tables. `docs/schema.sql` always equals the result of all migrations, and `SchemaDocumentIT` compares them.
 - Importing, approving and resetting take the lock on the `company` row first and read afterwards.
 - Up to 5,000 rows are written with one SQL statement or in batches, never one by one.
-- `spring.jpa.open-in-view` is off. Read models are queries that return records, not entities.
+- Read models are queries that return records, not entities.
 
 **API**
 - `docs/api.yaml` is the contract. If it is wrong, report it. Do not let the code differ.

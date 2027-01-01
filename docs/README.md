@@ -1,16 +1,16 @@
 # VatMatch: the documents
 
-What works today is in the [README](../README.md). These pages say how it works and why.
+What works today is in the [README](../README.md). These pages say how it works and why. They already describe version 1.1, which is being built now: accounts with a code by email (R23 to R27, T23 to T27) are not in the application yet. [The gaps after version 1.0.0](status/gaps.md) says what is planned, and [the progress page](status/log.md) what is merged.
 
 ## Start here
 
 | Read | For | Minutes |
 |---|---|---|
-| [Requirements](requirements.md) | What it must do, when each part counts as done, and what it leaves out | 8 |
-| [Design](design.md) | [How matching works](design.md#matching-rules-r6-to-r9), [how approving stays safe](design.md#approving-step-by-step-r13-to-r16), [how sign-in works](design.md#accounts-and-sign-in-step-by-step-r23-to-r27), and the database | 15 |
-| [Decisions](decisions.md) | What was chosen, what else was possible, and what each choice costs | 8 |
-| [Security](security.md) | The threats, what stops each one, and the test that proves it | 8 |
-| [Quality](quality.md) | How it is tested, and how the matching was measured | 8 |
+| [Requirements](requirements.md) | What it must do, when each part counts as done, and what it leaves out | 12 |
+| [Design](design.md) | [How matching works](design.md#matching-rules-r6-to-r9), [how approving stays safe](design.md#approving-step-by-step-r13-to-r16), [how sign-in works](design.md#accounts-and-sign-in-step-by-step-r23-to-r27), and the database | 20 for these parts, 45 for all |
+| [Decisions](decisions.md) | What was chosen, what else was possible, and what each choice costs | 10 |
+| [Security](security.md) | The threats, what stops each one, and the test that proves it | 12 |
+| [Quality](quality.md) | How it is tested, and how the matching was measured | 14 |
 
 ## For one question
 
@@ -36,7 +36,7 @@ VatMatch was built by AI coding agents under Gayashan's direction. These pages w
 | [Roadmap](plan/roadmap.md) and [tasks](plan/tasks.md) | The order of the work, the gates, and every task with its criteria |
 | [Risks](plan/risks.md) | What could have gone wrong, and the decisions that were open at the start |
 | [The evidence for the plan](plan/review.md) | What was tried before the build, and what changed because of it |
-| [Progress](status/log.md) | Every merged task and passed gate, written from Git |
+| [Progress](status/log.md) | The merged tasks and passed gates, written from Git before each release. `node scripts/task.mjs` shows the newest state |
 
 ## The repository
 

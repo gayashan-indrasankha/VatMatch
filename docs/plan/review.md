@@ -1,6 +1,6 @@
 # VatMatch: what was checked before the plan
 
-24 December 2026. This is the evidence behind draft 2: what draft 1 said, what was tested, what two reviewers found, and what could not be checked. It is a record and will not be updated.
+24 December 2026. This is the evidence behind draft 2: what draft 1 said, what was tested, what two reviewers found, and what could not be checked. It is a record. Only the last two sections were moved here later, from the requirements and the design.
 
 ## Where the brief and draft 1 disagreed
 
@@ -131,7 +131,7 @@ The reviewer wrote a second version of the rules and of the test months, only fr
 
 ## What changed in the requirements between the two drafts
 
-Every row comes from comparing draft 1 with the project brief of 24 December, or from a test. The evidence is in [plan/review.md](review.md).
+Every row comes from comparing draft 1 with the project brief of 24 December, or from a test. The evidence is above.
 
 | Change | Why |
 |---|---|

@@ -88,7 +88,7 @@ These need Gayashan, because they need an account, a password or a decision.
 4. **Azure.** Sign in to the portal. Write down the kind of subscription and the allowed regions (Policy, Assignments, "Allowed resource deployment regions"). Create nothing.
 5. **Neon.** Create a free account, but no project yet. Its region has to match Azure's.
 6. **Write down `/usage`** in Claude Code.
-7. **Start.** Run `claude` in `D:\VatMatch`, say yes to trusting the folder, and paste the first prompt. Pasting it means that the plan is approved.
+7. **Start.** Run `claude` in `D:\VatMatch`, say yes to trusting the folder, and ask for the build to start. That means that the plan is approved.
 
 VM-01 then opens the first pull request from the PC and checks who GitHub shows. If anything other than Gayashan appears, everything stops there.
 

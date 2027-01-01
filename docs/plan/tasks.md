@@ -109,7 +109,7 @@ The approved plan and agent setup on main, a PC that passes the preflight, and p
 
 - **Who and where:** lead, on `docs/VM-01-add-the-development-plan`, in `docs/**`, `scripts/**`, `.claude/**`, `.githooks/**`, `.github/**`, `CLAUDE.md`, `README.md`, `.gitattributes`, `.gitignore`, `.gitleaksignore`
 - **Read first:** [roadmap.md, day 0 before the seven days](roadmap.md#day-0-before-the-seven-days), [delivery.md, who appears on github](../delivery.md#who-appears-on-github)
-- **Needs Gayashan's yes:** Pasting the master prompt approves the plan (G0)
+- **Needs Gayashan's yes:** Starting the build approves the plan (G0)
 - **Checked with:** `node --test "scripts/**/*.test.mjs" "deploy/**/*.test.mjs"`, `node scripts/check-docs.mjs`
 - **Accepted when:**
   - The requirements, the design, the decisions and docs/README.md say that they are approved, with the date

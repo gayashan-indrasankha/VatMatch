@@ -42,7 +42,7 @@
         "On GitHub, the author and committer of every commit in the first pull request are Gayashan, there is no trailer, and no app is named"
       ],
       "tests": [], "verify": ["scripts", "docs"],
-      "approval": "Pasting the master prompt approves the plan (G0)"
+      "approval": "Starting the build approves the plan (G0)"
     },
     {
       "id": "VM-02", "title": "Create the backend skeleton", "kind": "feature", "epic": "Foundation", "day": 1,

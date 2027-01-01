@@ -34,7 +34,7 @@ Usage credits are a third way. Set a spending limit first. All of this is Gayash
 | K4 | The scripts or hooks behave differently on Windows. They were only tested on Linux | Medium | A few hours | The preflight runs all their tests on the PC before anything is merged, and VM-01 plays the whole path once with a real pull request. Without hooks, the Git hooks and CI still check commits | A failed line in the preflight |
 | K5 | Agents copy examples for older versions of Spring, Jackson or TypeScript | High | Repeated failures | Agents look up current documentation, all libraries are fixed in VM-02 and VM-03, three failures stop an agent | The same error twice |
 | K6 | The code and its tests share one misunderstanding | Medium | Wrong matches that look right | Two agents, worked examples written before the code, protection removed on purpose, held-out seeds | A rule that no test can break |
-| K7 | Gayashan cannot explain the code in an interview | Medium | The purpose of the project | The learning notes in [docs/learn](../learn), notes for the five hard parts, one change by hand in each, practice questions | "The agent did that" as an answer |
+| K7 | Gayashan cannot explain the code in an interview | Medium | The purpose of the project | The [learning notes](../learn) for the five hard parts, one change by hand in each, practice questions | "The agent did that" as an answer |
 | K8 | The evaluation misses Q1 or Q2. In a simulation by an independent reviewer, both were met, but Q2 only by about half a percentage point | Medium | A weaker headline | Report the real number, or change the rules once and use new seeds. The rules prefer a person's decision over a wrong match | The building seeds in VM-25, before the final ones |
 | K9 | Another name or app appears on GitHub | Low | Gayashan's rule is broken in public | Settings, Git hooks, CI and a look at GitHub after each step. Web sessions never open pull requests | VM-01, or the script stops |
 | K10 | Work for TrafficTwin-AI takes the evenings | Medium | Days | Every merged task and gate is a safe place to stop | A gate that waits more than a day |
@@ -56,7 +56,7 @@ Usage credits are a third way. Set a spending limit first. All of this is Gayash
 
 ## Decisions for Gayashan
 
-The first five are needed before the first merge. The others can wait for their day. The recommendation is what happens if the master prompt is pasted without another answer.
+The first five are needed before the first merge. The others can wait for their day. The recommendation is what happens if the plan is approved without another answer.
 
 | No. | Question | Recommendation | Why |
 |---|---|---|---|
