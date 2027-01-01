@@ -56,6 +56,10 @@ Approving has to survive two approvers at once, a retry, and an import that fini
 
 The idempotency key is a unique column. A retry with the same key finds the saved approval and returns it. The hash of the user, the run and the sorted ids shows whether it is really the same request.
 
+## What became of decisions 7 and 16
+
+When the documents were compared with the code on 1 January 2027, the code used plain SQL through `JdbcTemplate` everywhere, and Hibernate nowhere. So there is only one way of reading data to learn, and the reason in decision 16 that names Hibernate does not apply. The order, deleting before inserting, is still needed. Gayashan has not decided yet whether the unused library is removed or used.
+
 ## 10. The database refuses what must never happen
 
 A foreign key can carry more than an id. `approval_item` points to `match_result` with the record, the invoice and the word `MATCHED`. So an approval of an unmatched record, or of a pair that was never matched, is refused by the database, and the match cannot be changed afterwards. In the same way, `approval` points to `app_user` with the word `APPROVER`.

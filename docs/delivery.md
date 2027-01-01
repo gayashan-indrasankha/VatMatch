@@ -18,7 +18,7 @@ Three limits of the platform, stated openly instead of worked around:
 
 - **Sessions of Claude on the web** reach GitHub through the Claude GitHub App. GitHub shows that app's badge on pull requests and comments made there, and nothing can switch it off. Such a session may push a branch with the right author and a name that follows the rule below, not the name it was given. It never opens, comments on or merges a pull request.
 - **A merge on GitHub** gets GitHub itself as its technical committer, as for everyone who uses the merge button. The author is Gayashan, and that is what the pages show.
-- **Commits show an email address.** Once the repository is public, anyone can read it. To hide it, switch Git to GitHub's no-reply address before Day 1. The first commit keeps the old one.
+- **Commits show an email address.** The repository is public, so anyone can read it.
 
 This rule is about GitHub. It does not change what is said about how VatMatch was made: the README, the CV and interviews say that AI agents did much of the work under Gayashan's direction.
 
@@ -117,11 +117,12 @@ GitHub Actions runs these at the same time. The token can only read, every actio
 
 | Job | What it runs | Fails when |
 |---|---|---|
+| Changes | Finds out which parts the pull request changed | It cannot tell. The jobs below only run when their part changed |
 | Backend | `mvnw verify` | A test, the formatter, the package rules or the schema comparison fails |
 | Matching | PIT, only if `matching` changed | Fewer than 85% of its changes are noticed |
 | Frontend | `npm run check` | The linter, types, tests, build or the generated API types fail |
 | Image | Builds the image and starts it once, from VM-19 on | It does not start within a minute, or runs as root |
-| Browser | `npm run e2e` against that image, from VM-28 on | A user story or the accessibility check fails |
+| Browser | Builds the same image again and runs `npm run e2e` against it, from VM-28 on | A user story or the accessibility check fails |
 | Policy | `scripts/check-git.mjs`, `check-docs.mjs`, `check-tests.mjs` | A commit or the pull request breaks the rules above, a link is dead, or a requirement has no test |
 | Secrets | gitleaks, over the whole history | Anything looks like a password or a key |
 | Dependencies | osv-scanner for the libraries of both halves, and Trivy for the image from VM-19 on | A known hole of level High or Critical has a fix |
@@ -130,29 +131,28 @@ GitHub Actions runs these at the same time. The token can only read, every actio
 - Bad examples of commit messages are only tried on the PC. They are never pushed.
 - A newer push stops the run of the older one. A job with nothing to check in a pull request is skipped, and that counts as green. Both save minutes.
 - `task.mjs` knows which jobs have to be there. A job that is missing is not green.
-- Merging to `main` builds the image and updates staging. While the repository is private, the tests are not repeated there, because the merged branch already contained the newest `main` and has the same files. `task.mjs gate` proves that they are the same. Once the repository is public, its minutes are free, and the same checks also run on `main`.
+- A merge to `main` that changes the application or its release files builds the image and updates staging. The same checks also run on `main`, because minutes are free for a public repository. While it was private they were not repeated there, and `task.mjs gate` proved that `main` had the same files as the branch that was checked.
 
-While the repository is private on GitHub Free, GitHub cannot protect `main` and does not offer environments with reviewers. Until it is public, the Git hook and the merge script do that job on the PC. On the day it becomes public (VM-34), `main` gets a rule that requires a pull request and green checks, and refuses forced pushes. It asks for no approval, because nobody can approve their own pull request.
+GitHub Free cannot protect `main` of a private repository. The repository is public now, but the rule is not set yet, so the Git hook and the merge script still do that job on the PC. With VM-34, `main` gets a rule that requires a pull request and green checks, and refuses forced pushes. It asks for no approval, because nobody can approve their own pull request.
 
 ## The image
 
 One image holds everything: the React files are built first and put inside the application. It runs as a normal user, contains only a Java runtime, and gets every setting from the environment. The same image goes to staging and production. CI labels it with the commit, and `GET /api/info` shows it.
 
-At first, CI only builds it, starts it and throws it away. It is stored on GitHub's registry (GHCR) in these steps:
+After a merge that changes the application or its release files, `publish.yml` builds the image, starts it, looks for known holes, stores it on GitHub's registry (GHCR) and puts it on staging. It can also be started by hand. It uses the token that GitHub gives to each run, so nobody signs in to the registry on the PC.
 
-1. VM-19 adds the workflow `publish.yml`, which only starts by hand. It stores the image of the newest `main` with the token that GitHub gives to each run, so nobody signs in to the registry on the PC.
-2. Gayashan is asked before VM-29. After a yes, the lead starts the workflow once.
-3. A new package is private. Gayashan makes it public in its settings on GitHub, because private packages are limited to 500 MB on GitHub Free, and Azure can load a public one without a password. **This cannot be undone.** The image contains no secret, but anybody can then take the compiled application apart, a day or two before the source is public.
-4. VM-29 starts the same workflow after every merge.
+The package is public, so Azure loads it without a password. The image contains no secret.
 
 ## Where it runs
+
+Production does not exist yet. It comes with VM-34.
 
 | | Local | Tests | Staging | Production |
 |---|---|---|---|---|
 | Application | `mvnw spring-boot:run`, which uses the profile `local`, and `npm run dev` | Started by the tests | Container Apps | Container Apps |
 | Database | PostgreSQL 18 from `compose.yaml` | PostgreSQL 18 from Testcontainers | Neon, branch `staging` | Neon, branch `production` |
 | Data | A sample month | Made for each test | The demo | The demo |
-| Updated by | Hand | Each run | Every merge to `main` | Gayashan's yes, for one tested image |
+| Updated by | Hand | Each run | Every merge to `main` that changes the image or its release files | Gayashan's yes, for one tested image |
 
 | Setting | Example | Secret |
 |---|---|---|
@@ -161,6 +161,8 @@ At first, CI only builds it, starts it and throws it away. It is stored on GitHu
 | `VATMATCH_DEMO` | `true` | No |
 | `VATMATCH_COMPANY_TIN`, `VATMATCH_COMPANY_NAME` | `999000001`, `VatMatch Demo Company` | No |
 | `VATMATCH_PREPARER_HASH`, `VATMATCH_APPROVER_HASH` | BCrypt hashes, only without demo mode | Yes |
+| `SERVER_FORWARD_HEADERS_STRATEGY` | `native` on Azure, so that the application knows that the visitor uses HTTPS | No |
+| `VATMATCH_COMMIT` | The commit, set when the image is built | No |
 
 On the PC none of them has to be set, because the profile `local` has values for all of them. What the application does with them, and that it stops when one is missing, is in [design.md](design.md#when-the-application-starts).
 
@@ -171,20 +173,20 @@ On the PC, Docker needs care: only 2.5 GB of memory and 14.6 GB on `C:` were fre
 - Flyway runs when the application starts. A migration that was merged is never edited. A mistake gets a new one.
 - **Add first, remove later.** While a new version starts, the old one still uses the same database. So a release may add a column or table, but only the release after it may remove what the old version needs. This is also what makes going back possible.
 - `docs/schema.sql` always describes the whole result, and a test compares it with the migrations.
-- Neon is used through its direct address and not the pooled one, because Flyway needs a lock that lasts for a whole session. One application instance has its own small pool, and lets go of idle connections so the database can sleep.
+- Neon is used through its direct address and not the pooled one, because Flyway needs a lock that lasts for a whole session. One application instance uses the default connection pool. When nobody uses the application, its last copy stops and the connections end, so the database can sleep.
 
 ## Azure and Neon
 
-**Nothing here is created before Gayashan says yes to it** (VM-29 for staging, VM-34 for production).
+Staging was created after Gayashan said yes (VM-29). **Nothing for production is created before the next yes** (VM-34).
 
 | Part | Choice | Why |
 |---|---|---|
 | Application | Azure Container Apps, 0 to 1 copies, half a core and 1 GB | It sleeps when nobody uses it, and costs nothing then |
 | Database | Neon PostgreSQL 18, Free plan | It sleeps too. Azure's own PostgreSQL runs all day |
 | Region | `southeastasia` (Singapore), with Neon in `aws-ap-southeast-1` (Singapore). If Azure refuses Container Apps or its free plan in `southeastasia`, use `malaysiawest`, still with Neon in Singapore | The subscription allows only `austriaeast`, `uaenorth`, `malaysiawest`, `eastasia` and `southeastasia`, as Gayashan read in the portal on 25 December 2026. Neon has no region in India or Sri Lanka, and an import sends many small queries, so the database stays close to the application |
-| Sign-in for GitHub | Two managed identities, one for staging and one for production, each with one federated credential | No password is stored anywhere, and no workflow can change production without Gayashan's approval on GitHub ([decision 28](decisions.md)) |
+| Sign-in for GitHub | One managed identity for staging, and from VM-34 on a second one for production, each with one federated credential | No password is stored anywhere, and no workflow can change production without Gayashan's approval on GitHub ([decision 28](decisions.md)) |
 
-**The biggest unknown is the subscription.** An Azure for Students subscription only allows a few regions, chosen by a policy. So on Day 0 Gayashan opens the portal, looks at the policy "Allowed resource deployment regions", and writes the regions in the log. Gayashan did this on 25 December 2026, and the region row above uses them.
+**The regions were the biggest unknown.** An Azure for Students subscription only allows a few regions, chosen by the policy "Allowed resource deployment regions". Gayashan read them in the portal on 25 December 2026, and the region row above uses them.
 
 **A trap that most guides miss.** GitHub changed how it names a repository in its sign-in token. Repositories created after 15 July 2026, as this one was, use names with numbers. The credential in Azure must match them exactly:
 
@@ -193,18 +195,18 @@ staging      repo:gayashan-indrasankha@171343211/VatMatch@1508925925:ref:refs/he
 production   repo:gayashan-indrasankha@171343211/VatMatch@1508925925:environment:production
 ```
 
-The first name belongs to the identity of staging, and the second to the identity of production, which VM-34 makes. Each may change its own application and join it to the shared Container Apps environment. It can do nothing else. The client id of production is a variable of the GitHub environment `production`. The names above come from GitHub's documentation and this repository's numbers. The first run on `main`, right after VM-29 is merged, shows whether they are right, because the first name only fits `main`.
+The first name belongs to the identity of staging, and the second to the identity of production, which VM-34 makes. Each may change its own application and join it to the shared Container Apps environment. It can do nothing else. The client id of production is a variable of the GitHub environment `production`. The names above come from GitHub's documentation and this repository's numbers. The first name was right: the first runs on `main` after VM-29 signed in to Azure with it. The second is used for the first time in VM-34.
 
 ## Releasing
 
 1. The lead shows which commit is on staging, its checks, and what changed.
 2. Gayashan says yes. For production, the workflow also waits for Gayashan in GitHub's `production` environment.
-3. A copy of the production database is saved with `pg_dump`.
-4. The workflow starts the image that staging already runs, by its digest. If it does not become healthy, Azure keeps the old one running.
+3. A copy of the production database is saved with `pg_dump`. This step comes with VM-34 and is not merged yet.
+4. The workflow starts the image that staging already runs, by its digest. If it does not become healthy, the old version kept answering in the trial on staging, while it was awake. This was not tried after the old version had gone to sleep, so go back at once with the command that `release.sh` prints.
 5. `deploy/smoke.mjs` checks the public address: the commit in `/api/info`, both sign-ins, one refused request for each role, and the security headers.
 6. For a release, the lead tags the commit that is running, such as `v1.0.0`, and publishes the release notes, which were written from the merge messages and passed `node scripts/check-git.mjs text <file>`. Then the tag, the image and `/api/info` name the same commit.
 
-**Going back** is the same workflow with the digest of the version before. It is tried once before the first release, and the time it took is written in the runbook.
+**Going back** is the same workflow with the digest of the version before. It was tried on staging, and the time it took is in [the runbook](runbook.md). For production it is tried once before the first release.
 
 ## Watching it run
 
@@ -212,7 +214,7 @@ The first name belongs to the identity of staging, and the second to the identit
 |---|---|
 | Is it alive? | `/actuator/health/liveness` and `/readiness`. They do not ask the database, so checking them does not keep it awake |
 | Is it right? | A scheduled run of `deploy/smoke.mjs` once a day, from VM-34 on. GitHub sends an email when it fails |
-| What happened? | One JSON line for each request and import, with a request number that also appears in error answers. Kept 31 days in Log Analytics |
+| What happened? | The log of the container, in plain text: the start, the automatic reset and unexpected errors. It has no line for each request. Who did what is on the screen History. Kept 31 days in Log Analytics |
 | What does it cost? | A budget alert at 5 US dollars a month. An alert only tells. It does not stop anything |
 
 No service is used to keep the application awake. That would use up the free database hours. The first visit after a pause is slow, and the README says so.
@@ -224,7 +226,7 @@ No service is used to keep the application awake. That would use up the free dat
 | A bad release | Go back to the digest before |
 | The demo is full or a mess | Press reset. When the application wakes up more than 20 hours after the last reset, it also resets by itself |
 | The data is damaged | Neon can go back up to 6 hours. After that, restore the last `pg_dump` into a new branch and switch to it. In demo mode, a copy whose last reset is older than 20 hours is emptied when the application starts, so such a copy is only looked at with demo mode off. VM-34 tries this once |
-| The free database hours are used up | The application answers 503 until the next month, or Gayashan agrees to a paid plan |
+| The free database hours are used up | Requests that need the database fail with an error, and the application cannot start, until the next month or until Gayashan agrees to a paid plan. This was not tried |
 | Azure refuses the region or the subscription | Deploy from the PC with `az`, try the other region, or fall back to the image on the PC with a recorded demo |
 | A dependency has a hole | Dependabot alerts. Fix it within a week if it is High, and release |
 
@@ -234,11 +236,11 @@ No service is used to keep the application awake. That would use up the free dat
 |---|---|---|
 | Container Apps | 180,000 vCPU-seconds and 360,000 GiB-seconds a month, about 100 hours awake | About 33 US dollars a month for one application that never sleeps |
 | Neon | 100 compute hours a month and 1 GB for the project | The database stops until the next month |
-| Log Analytics | 5 GB a month | Charged for each GB. JSON lines for a demo stay far below |
-| GitHub Actions | Use for 12 US dollars a month while private, which is 2,000 minutes on a normal Linux computer. Free when public. Our own estimate for the seven days is about 1,900 minutes, so the lead looks at the number at each gate | No check starts, so nothing can be merged until the next month. Before that, at 1,400 minutes, Gayashan chooses: a small budget on GitHub (500 minutes cost 3 US dollars), or a public repository sooner |
+| Log Analytics | 5 GB a month | Charged for each GB. The log of a demo stays far below |
+| GitHub Actions | Free for a public repository. While it was private, use for 12 US dollars a month was free, which is 2,000 minutes on a normal Linux computer | If it became private again and the minutes were used up, no check would start and nothing could be merged until the next month |
 | Images, code, Dependabot | Free | |
 
-The expected cost is zero. These numbers were read on 23 December 2026, some from pages that are not Azure's own, so VM-29 checks them again in the portal before anything is created. VatMatch is a portfolio demo. It has no uptime promise, no second region and no support.
+The expected cost is zero. These numbers were read on 23 December 2026, some from pages that are not Azure's own, and VM-29 checked them again before staging was created ([the runbook](runbook.md)). VatMatch is a portfolio demo. It has no uptime promise, no second region and no support.
 
 ## After the release
 

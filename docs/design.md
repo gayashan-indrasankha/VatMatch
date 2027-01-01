@@ -40,7 +40,7 @@ Versions were checked on 23 December 2026 by resolving every dependency together
 | Part | Choice |
 |---|---|
 | Backend | Java 21, Spring Boot 4.2.1 (Spring Security 7.2, Jackson 3.1 with packages under `tools.jackson`) |
-| Data access | Spring Data JPA with Hibernate 7.4, and Flyway 12.11 for schema changes |
+| Data access | Plain SQL through Spring's `JdbcTemplate`, and Flyway 12.11 for schema changes ([why this differs from decision 7](decisions.md#what-became-of-decisions-7-and-16)) |
 | Database | PostgreSQL 18 |
 | API | REST with JSON. [api.yaml](api.yaml) is the contract, and springdoc-openapi 3.3.1 publishes what the code really does |
 | Reading files | Apache Commons CSV 1.14.1, and Java's own XML and zip libraries |
@@ -63,7 +63,7 @@ Versions were checked on 23 December 2026 by resolving every dependency together
 | `demo` | Sample data, sample files and the reset button. Off unless demo mode is on. Its part `generator` makes the test months, and the evaluation uses it too | `imports`, `history` |
 | `common` | The error format, and small types such as the month and the signed-in user | Nothing |
 
-All of them are below `lk.vatmatch`, and every package except `matching` may also use `common`. A test checks this table, so a shortcut between packages fails the build. The repository has `backend/`, `frontend/` and `docs/`. The React screens are built into the backend, so there is one thing to deploy.
+All of them are below `lk.vatmatch`, and every package except `matching` may also use `common`. A test checks this table, so a shortcut between packages fails the build. The repository has `backend/`, `frontend/`, `deploy/`, `scripts/` and `docs/`. The React screens are built into the backend, so there is one thing to deploy.
 
 ### How the code is organised
 
@@ -71,11 +71,11 @@ These patterns are here because each solves a problem VatMatch has. They are als
 
 | Pattern | Where | What it solves |
 |---|---|---|
-| Value object | `InvoiceNumber`, `Amounts` in `matching` | Tidying and comparing live in one place, and cannot be skipped |
-| Ordered rules | The six leftover checks are a list of small classes | One class for one line of the specification, each with its own tests |
+| Value object | `InvoiceNumber` in `matching` | Tidying and comparing live in one place, and cannot be skipped. The rule for amounts is in `Amounts` |
+| Ordered rules | `LeftoverCheck` in `matching` | The six checks stand in one method, in the order of the specification, and the first one that applies decides |
 | Strategy | `MatchingMethod`, with four implementations in the evaluation | Four methods are compared on the same data (Q6) |
 | Plan, then write | `ImportPlan` in `imports` | What an upload would do is worked out in memory first, so it can be tested without a database and shown for confirmation (R2) |
-| Repository | Spring Data interfaces | Services do not contain queries |
+| Writer classes | `PurchaseWriter`, `DocumentWriter` in `imports` | The SQL that saves an upload is in one place |
 | Idempotent receiver | `approvals` | A repeated request returns the first answer (R15) |
 
 The `matching` package was reserved for the author to write by hand in draft 1. That rule is lifted. An agent may write it, but its pull requests need an explanation, an independent review and tests before they count as done (see [the learning plan](plan/interview.md)).
@@ -100,7 +100,7 @@ A UTF-8 CSV file for one month, which the preparer chooses when uploading. Examp
 
 Commas separate the columns, and quotes work as in any CSV file. Spaces around a value and empty lines are ignored. So is the invisible mark (BOM) that Excel puts at the start of a UTF-8 file.
 
-These refuse the whole file, and nothing is saved: a wrong header, text that is not UTF-8, more than 10,000 rows, or a quote that is not closed in its own line. Such a quote would swallow the rows after it, and they would then look as if they were missing. The answer names the line. A bad row is rejected alone. Three more cases need a rule:
+These refuse the whole file, and nothing is saved: a wrong header, text that is not UTF-8, more than 10,000 rows, or a quote that is not closed in its own line. Such a quote would swallow the rows after it, and they would then look as if they were missing. The answer names the line. A bad row is rejected alone, also when its line has more than 2,000 characters, or when it has a control character or a quote inside a value. Three more cases need a rule:
 
 - If several rows in the file share a `record_ref`, all of them are rejected, because VatMatch cannot know which one is right.
 - If a `record_ref` already belongs to another month, the row is rejected.
@@ -148,7 +148,7 @@ A credit note is linked to its invoice by supplier and exact number, not by a da
 
 | Refuses the whole upload, and nothing is saved | Rejects only that file, with a reason |
 |---|---|
-| More than 20 MB, a damaged zip, more than 5,000 files, or more than 100 MB after unzipping | More than 1 MB after unzipping, broken or unsafe XML, anything that is not XML (including another zip), and everything the contract above does not allow |
+| More than 20 MB, a damaged zip or one of a kind that the reader does not understand, more than 5,000 files, or more than 100 MB after unzipping | More than 1 MB after unzipping, broken or unsafe XML, anything that is not XML (including another zip), and everything the contract above does not allow |
 
 Sizes are counted while reading, because a zip file can lie about its own. A zip is recognised by its first bytes and not by its name. Everything else is read as one XML file. How the parser is made safe is in [security.md](security.md#reading-xml-safely).
 
@@ -256,7 +256,7 @@ An Unclear record says how many invoices it could be, and keeps the first 20 of 
 
 ### Worked examples
 
-These are the first tests to write. The records are the ones in [purchases.csv](samples/purchases.csv), and the invoices and the credit note are in [supplier-documents.zip](samples/supplier-documents.zip), so the same twelve results can be checked in the running application. Supplier A is 999100001 and supplier B is 999100002.
+`MatcherExamplesTest` checks these twelve results. The records are the ones in [purchases.csv](samples/purchases.csv), and the invoices and the credit note are in [supplier-documents.zip](samples/supplier-documents.zip), so the same twelve results can be checked in the running application. Supplier A is 999100001 and supplier B is 999100002.
 
 | Supplier | Invoice | Net | VAT |
 |---|---|---|---|
@@ -336,7 +336,7 @@ erDiagram
     app_user ||--o{ review_note : "wrote"
 ```
 
-`company` and `audit_event` stand alone in this picture. `record_change` and `review_note` keep the record's reference as text, so they outlive a record that is removed.
+`company` and `audit_event` stand alone in this picture. `record_change` and `review_note` keep the record's reference as text, so they outlive a record that is removed. `unrecorded_invoice` is not in the picture. It lists the supplier invoices that fit no record, and points to `supplier_invoice`.
 
 The database itself guarantees these, so a bug in the Java code cannot break them:
 
@@ -361,7 +361,7 @@ It answers no request before these steps are done, in this order:
 3. The two accounts are created, one for each role, or get the password of the current settings. With demo mode these are the demo accounts, whose passwords are public on purpose. Without it, the accounts are called `preparer` and `approver`, and their BCrypt hashes come from `VATMATCH_PREPARER_HASH` and `VATMATCH_APPROVER_HASH`. Accounts that do not belong to the current mode cannot sign in, so switching demo mode off also closes the public accounts.
 4. With demo mode, the application checks whether it has to [reset itself](#resetting-the-demo-step-by-step-r19).
 
-If a setting is missing or cannot be right, the application stops with one sentence that names the setting, and never shows its value. On the development PC no setting is needed: a local profile has the made-up company, demo mode, and the address of the database in `compose.yaml`.
+If a setting of the company or the accounts is missing or cannot be right, the application stops with one sentence that names the setting, and never shows its value. On the development PC no setting is needed: a local profile has the made-up company, demo mode, and the address of the database in `compose.yaml`.
 
 The settings are listed in [delivery.md](delivery.md#where-it-runs).
 
@@ -369,7 +369,7 @@ The settings are listed in [delivery.md](delivery.md#where-it-runs).
 
 1. Read and check the whole upload before touching the database. Keep only the fields above from each file, not the file itself.
 2. Start a transaction and lock the `company` row. Every import, approval and reset takes this lock, so they happen one at a time. In demo mode a note takes it too, so that two notes cannot both pass the limits of the demo, and it answers 503 when the wait ends.
-3. Compare the upload with what is saved, and work out the plan: what to add, change, remove, ignore and reject. If a purchase file would remove records and the preparer has not confirmed that number, stop and ask. If the plan would take the database above the limits in the settings, refuse the upload. Only the demo sets them ([T21](security.md#threats)).
+3. Compare the upload with what is saved, and work out the plan: what to add, change, remove, ignore and reject. If a purchase file would remove records and the preparer has not confirmed that number, stop and ask. If the plan would take a demo above its limits, refuse the upload. Without demo mode there are no such limits ([T21](security.md#threats)).
 4. If the plan changes nothing, save the supplier names and the import with the current run number, its counts and its problems, and go to step 8. No new run starts, so an approver's open list stays valid.
 5. Save the import with its counts and problems and the next run number, then what is new, changed or removed.
 6. Match all unapproved records again. Compare the new results with the saved ones, and write only those that changed, with the new run number. Bring `unrecorded_invoice` up to date.
@@ -380,12 +380,12 @@ If any step fails, nothing is saved. A result counts as changed if its reason, d
 
 Details that are easy to get wrong:
 
-- **Delete changed results first, then insert the new ones.** The rule that an invoice has one match is checked row by row. If PV-2 takes over an invoice from PV-1, writing PV-2 first fails. Hibernate runs inserts before deletes when it saves, so this step uses plain SQL.
-- **Ids come from database sequences in blocks of 50.** Hibernate cannot save rows in batches when the database creates each id (`IDENTITY`).
+- **Delete changed results first, then insert the new ones.** The rule that an invoice has one match is checked row by row. If PV-2 takes over an invoice from PV-1, writing PV-2 first fails. So `Rematch` deletes the changed results first and then inserts the new ones.
+- **Ids come from database sequences in blocks of 50.** The rows are saved in batches, so there can be gaps between the ids.
 - **A record's first result needs no `record_change` row.** It is the "before" of its first change, or the current result. This keeps a first import of 5,000 records from writing 5,000 extra rows.
 - **More possible invoices alone add no `record_change` row.** The result gets the new run number, because the approver should not rely on an old list. But both versions would look the same, and one new invoice with a common amount could write thousands of such rows.
 - **A refused file is still history.** The import is undone, so its `IMPORT_REFUSED` event needs a transaction of its own. Asking whether records may be removed is a question and not a refusal, so it writes no event.
-- **The demo checks its limits of notes and history events first.** In demo mode, an import, a note or an approval that would pass 50 notes for the record or 20,000 history events gets 507 `DEMO_FULL`. Nothing is carried out or judged, so there is no event to keep. Every action that is carried out, or refused for another reason, keeps its event.
+- **The demo checks its limits of notes and history events first.** In demo mode, a note that would be the 51st of its record gets 507 `DEMO_FULL`, and so does any import, note or approval that would pass 20,000 history events. Nothing is carried out or judged, so there is no event to keep. Every action that is carried out, or refused for another reason, keeps its event.
 - **A waiting import gives up after 10 seconds** if another one holds the lock, and the answer is 503 with `Retry-After`.
 
 ## Approving, step by step (R13 to R16)
@@ -435,7 +435,7 @@ WHERE purchase_id = ANY(:ids) AND result = 'MATCHED' AND changed_in_run <= :view
 Details that are easy to get wrong:
 
 - **Do not raise the isolation level.** With `REPEATABLE READ`, a transaction that waited for the lock still sees the data from before the wait, and misses the approval it waited for. A test on PostgreSQL 18 showed this.
-- **Lock first, then read.** Otherwise Hibernate may use rows it loaded before the lock.
+- **Lock first, then read.** Otherwise the code may use rows that it read before an import changed them.
 - **Read the run number before the rows** when a list is loaded. If an import finishes in between, the list looks older than it is, which is safe. The other way round, someone could approve a change they never saw.
 - **Save the supplier's amounts**, after credit notes, not the ones the company typed. They can differ by up to a rupee for each record, so the approver's list, total and dialog show the same amounts that will be saved. The API calls them the VAT to claim.
 - **A refused approval is undone**, so its history event is saved in a second transaction, after the first has ended and released the lock.
@@ -446,7 +446,7 @@ Approving does not start a new run, because it does not change any other record'
 
 ## Resetting the demo, step by step (R19)
 
-Only in demo mode. Any signed-in visitor can press the button. The application also resets by itself when it starts and the last reset is more than 20 hours old, or when there has been none. It is 20 hours and not 24, so that the [daily check](delivery.md#watching-it-run) wakes the application and does this, and not the first visitor of the day.
+Only in demo mode. Any signed-in visitor can press the button. The application also resets by itself when it starts and the last reset is more than 20 hours old, or when there has been none. It is 20 hours and not 24, so that the [daily check](delivery.md#watching-it-run), which comes with VM-34, wakes the application and does this, and not the first visitor of the day.
 
 In one transaction:
 
@@ -459,7 +459,7 @@ The sample month is September 2026. The generator makes it with 2,000 records of
 
 ## API
 
-[api.yaml](api.yaml) is the contract. The screens are built against it before the server exists, and a test fails if the server's own description differs from it. `{month}` is written like `2026-10`.
+[api.yaml](api.yaml) is the contract. The screens were built against it before the server was finished, and a test fails if the server's own description differs from it. `{month}` is written like `2026-10`.
 
 | Request | Who | What it does |
 |---|---|---|
@@ -473,7 +473,7 @@ The sample month is September 2026. The generator makes it with 2,000 records of
 | `POST /api/supplier-documents` | Preparer | Upload XML or a zip (R3 to R5) |
 | `GET /api/imports`, `GET /api/imports/{id}/problems` | Both | Past uploads, and what was rejected in one of them |
 | `GET /api/months/{month}/records` | Both | One page of records, filtered, searched and sorted (R11) |
-| `GET /api/months/{month}/record-ids` | Approver | The ids of all matched records that fit the filter and their VAT to claim, for Select all |
+| `GET /api/months/{month}/record-ids` | Approver | The ids of the matched records that fit the filter, at most 5,000 with the largest VAT first, and their VAT to claim, for Select all |
 | `GET /api/records/{id}` | Both | Both sides of one record, the reason, notes and earlier versions (R11, R21, R22) |
 | `GET /api/record-history?recordRef=PV-1006` | Both | Notes and earlier versions by reference, also after the record was removed (R22) |
 | `POST /api/records/{id}/notes` | Preparer | Add a note to a mismatch (R21) |
@@ -518,10 +518,13 @@ Errors use the standard problem format (RFC 9457), with a `code` that tests and 
 | Record | Both sides next to each other, the reason, notes, and earlier versions |
 | Suppliers | What each supplier needs to check, with one download for each supplier |
 | Not in your records | Supplier invoices that fit none of the records (R7), and credit notes that wait for their invoice (R5) |
+| Approved, changed later | Approved records that a later credit note changed, and that need an adjustment (R16) |
 | Imports | What each upload added, changed, removed and rejected |
 | History | Who did what, and when. Searching for a record's reference shows its earlier versions, also after it was removed |
 
 The month list. After signing in, the header of every screen has a list labelled "Month" with the months of `GET /api/months`, newest first, each written as "October 2026". It is a plain list of the browser, so it works with the keyboard. Choosing a month opens its Month screen.
+
+The drawings below are sketches. The words on the screens can differ.
 
 - **Which month it shows:** a month in the address always decides, also one that is not in the list yet, which then takes its place in the order. Without one, it shows the month the visitor last opened, chose or uploaded, if that month still exists. Otherwise it shows the newest month.
 - **Across the screens:** the links to Month, Records and Suppliers use that month. Not in your records, Imports and History belong to no month, so going there and back keeps it.
@@ -585,7 +588,7 @@ Earlier    Run 18: Matched became Amount differs (credit-notes.zip, uploaded by 
 
 How it must behave:
 
-- **One run at a time.** The approval sends the run of the list on the screen. If any answer comes from another run, the screen says so, clears the selection and starts again from the first page. The list is refreshed when the window gets focus again and not on a timer, because a timer would keep the free database awake all day.
+- **One run at a time.** The approval sends the run of the list on the screen. If any answer comes from another run, the screen says so, clears the selection and starts again from the first page. The list is refreshed when the window gets focus again and the data is older than 30 seconds. There is no timer, because a timer would keep the free database awake all day.
 - **Before approving**, a dialog repeats the number of records and the VAT to claim, which is exactly the total that will be saved. After a refusal, the list shows the changed records first, each with its reason.
 - **Results** always have an icon and a word, never only a colour. The pairs below come from Tailwind's palette and were measured. All are above the 4.5:1 that WCAG AA asks for.
 
@@ -598,10 +601,10 @@ How it must behave:
 | Unclear | `slate-800` on `slate-200` | 11.9 |
 | Approved | `teal-800` on `teal-100` | 6.7 |
 
-- **Every screen has four states:** loading, empty with a next step, error with a retry, and data. An expired session leads to the sign-in screen and back.
+- **Every screen has four states:** loading, empty with a next step, error with a retry, and data. An expired session leads to the sign-in screen and back. In the dialogs for uploading, approving and resetting, a message with a link to the sign-in screen appears instead.
 - **Keyboard:** everything is reachable with Tab in reading order, focus is visible, Escape closes a dialog, and focus returns to the button that opened it.
 - **Reload and bookmarks:** every screen has its own address. The server answers an address that is neither a file nor below `/api` with the page itself, and the page then opens the right screen. An unknown address below `/api` never gets the page.
-- **Width:** designed for a laptop. On a phone, Sign in and Month work fully and wide tables scroll sideways, because a visitor may open the link from a phone.
+- **Width:** designed for a laptop. Sign in and Month are made to fit a phone, and wide tables scroll sideways, because a visitor may open the link from a phone. No automatic test uses the size of a phone.
 - **Demo mode (R19)** adds three things: a button for each role on the sign-in screen, the sample files next to the file field in both upload dialogs, and **Reset the demo** on every page after signing in. The reset asks once and says that everybody's uploads go. Then it opens the Month screen of the newest month.
 - **Honesty line:** every screen shows the sentence from R20. The upload screen adds: "Upload made-up data only. Other visitors can see what you upload."
 

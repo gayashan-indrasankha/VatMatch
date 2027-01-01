@@ -34,7 +34,7 @@ A task is **done** when all of these are true for the same commit:
 
 | Kind | Tool | Name ends in | Needs Docker | Run with |
 |---|---|---|---|---|
-| Rules and readers | JUnit, Mockito | `Test` | No | `mvnw test` in `backend/` |
+| Rules and readers | JUnit | `Test` | No | `mvnw test` in `backend/` |
 | API, database, locks | JUnit, Testcontainers with PostgreSQL 18 | `IT` | Yes | `mvnw verify` in `backend/` |
 | Package rules | ArchUnit | `ArchitectureTest` | No | `mvnw test` |
 | Strength of the matching tests | PIT | | No | `mvnw test-compile org.pitest:pitest-maven:mutationCoverage` |
@@ -48,7 +48,7 @@ Four habits matter most, because agents write both the code and the tests:
 - **See it fail first.** A test for a High threat, a lock or a matching rule counts only after it has failed without the protection. The pull request says what was removed and which test failed.
 - **Change the code to test the tests.** PIT makes small changes in the `matching` package and checks that a test notices. At least 85% must be noticed.
 - **No sleeping.** Tests with two users hold a lock on purpose, wait until PostgreSQL says the second request is waiting, and only then let go.
-- **Mock only what is outside.** Mockito stands in for the clock and for failures that are hard to cause. The database is always a real PostgreSQL.
+- **Mock only what is outside.** Mockito stands in for a failure that is hard to cause and for one part of the web server, in two tests. The database is always a real PostgreSQL.
 
 ## Which test covers what
 
@@ -138,7 +138,7 @@ On top of that: one record in five is off by up to 60 cents, 3% of supplier invo
 
 A low number of mistakes means little on a small sample. If no mistake is seen in *n* matches, the real rate can still be up to about 3 divided by *n*. The final evaluation therefore uses 64 months of 5,000 records, 16 for each column of the table above, about 320,000 records in all. Q1 and Q2 are decided on all 64 months together, and every column is printed too, because the messy ones will be worse. Next to the measured rate of wrong matches stands the highest real rate that would still fit it (the exact 95% limit for the number of mistakes that were seen).
 
-**Fair play.** Seeds 1 to 100 are for building and tuning. Seeds 9001 to 9064 are for the final numbers. Nobody runs them before the reviewer has passed the rules and the evaluation at the end of VM-25. The results are then the last commit of that task, and it changes nothing else. From then on the rules are frozen. If Q1 or Q2 is missed, Gayashan hears it the same day and decides: change the rules and use new seeds, or publish the number as it is. If they change after that, the final run uses new seeds, and the log says why. Repeating the final run is always allowed, because it has to give the same counts.
+**Fair play.** Seeds 1 to 100 are for building and tuning. Seeds 9001 to 9064 are for the final numbers. Nobody runs them before the reviewer has passed the rules and the evaluation at the end of VM-25. The results are then the last commit of that task, and it changes nothing else. From then on the rules are frozen. If Q1 or Q2 is missed, Gayashan hears it the same day and decides: change the rules and use new seeds, or publish the number as it is. If they change after that, the final run uses new seeds, and the log says why. Repeating the final run is always allowed, because it has to give the same counts. After VM-25 the code was made faster without changing a rule, and the repeated final run gave the same counts ([results](benchmarks/matching.md)).
 
 ### How to run it
 
@@ -155,7 +155,7 @@ The small evaluation notices when a change breaks the rules. It fails above 3 wr
 
 ## Approving at the same time
 
-`ApprovalConcurrencyIT` and `ApprovalIT` run against a real PostgreSQL, with real transactions on separate connections.
+`ApprovalConcurrencyIT`, `ApprovalIT`, `DemoIT` (C13) and `DatabaseRulesIT` (C14) run against a real PostgreSQL, with real transactions on separate connections.
 
 | No. | What happens | What must be true |
 |---|---|---|
@@ -174,7 +174,7 @@ The small evaluation notices when a change breaks the rules. It fails above 3 wr
 | C13 | The demo is reset while someone is reviewing (tested with the demo, VM-26) | 409. Old ids never approve new records |
 | C14 | Direct SQL tries to break each guarantee in [design.md](design.md#database) | PostgreSQL refuses every one. For money, the test looks at the column types, because PostgreSQL rounds a third decimal place instead of refusing it |
 
-The SQL behind C1 to C5, C7 to C9 and C11 to C14 already passed on PostgreSQL 18, with two sessions where the row needs two. That tested the design, not the application.
+The SQL behind C1 to C5, C7 to C9 and C11 to C14 already passed on PostgreSQL 18, with two sessions where the row needs two. That was a test of the design, before the application existed. The tests named above now run these cases against the application.
 
 ## Speed (Q3)
 
@@ -186,7 +186,7 @@ Speed is measured on the development PC, by hand, with nothing else running. It 
 | Import and match supplier files through the API | A zip of 5,000 | Under 15 seconds |
 | Approve through the API | 5,000 records | Under 2 seconds |
 
-Each is run twice to warm up and then five times. The median, the fastest and the slowest are written to `docs/benchmarks/speed.md`, with the processor, memory, Java and PostgreSQL versions and the commit. If a target is missed, the real number is reported and the target stays.
+Each is run twice to warm up and then five times. `mvnw verify -Pspeed` in `backend/` writes the median, the fastest and the slowest to `target/speed-result.md`. They are copied by hand to `docs/benchmarks/speed.md`, with the processor, memory, Java and PostgreSQL versions and the commit. If a target is missed, the real number is reported and the target stays.
 
 ## Gates
 
@@ -194,7 +194,7 @@ The gates are listed in [the roadmap](plan/roadmap.md#gates). At each one, the l
 
 | Condition | Proof |
 |---|---|
-| Essential requirements are implemented | The tag check finds a passing test for R1 to R22 |
+| Essential requirements are implemented | The tag check finds a test for each of R1 to R22, and the checks that run these tests pass |
 | Core workflows work from end to end | `demo.spec.ts` on the public address |
 | Unit and integration tests pass | CI on the released commit |
 | XML security tests pass | `XmlAttackTest`, `ZipAttackTest` |
