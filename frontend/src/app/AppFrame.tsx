@@ -9,7 +9,7 @@ import { Strip } from '../ui/Strip';
 import { ErrorWithRetry, Loading } from '../ui/states';
 import { formatMonth } from '../ui/money';
 import { MonthChoiceProvider, useMonthChoice } from './monthChoice';
-import { useInfo, useMe, useMonths } from './session';
+import { SESSION_ENDED, useInfo, useMe, useMonths } from './session';
 
 const roleWord = { PREPARER: 'Preparer', APPROVER: 'Approver', ADMIN: 'Administrator' } as const;
 
@@ -17,12 +17,15 @@ const roleWord = { PREPARER: 'Preparer', APPROVER: 'Approver', ADMIN: 'Administr
 export function AppFrame() {
   const me = useMe();
   const location = useLocation();
+  // Without this, a session that ended looks like one that never was.
+  const [wasSignedIn, setWasSignedIn] = useState(false);
+  if (me.data && !wasSignedIn) setWasSignedIn(true);
 
   if (me.isPending) return <Bare title="Checking your session"><Loading what="your session" /></Bare>;
   if (me.isError) return <Bare title="Your session"><ErrorWithRetry what="Your session" onRetry={() => void me.refetch()} /></Bare>;
   if (me.data === null) {
     const next = location.pathname + location.search;
-    return <Navigate to={`/sign-in?next=${encodeURIComponent(next)}`} replace />;
+    return <Navigate to={`/sign-in?next=${encodeURIComponent(next)}`} replace state={wasSignedIn ? SESSION_ENDED : null} />;
   }
   return <MonthChoiceProvider><Frame name={me.data.displayName} role={roleWord[me.data.role]} /></MonthChoiceProvider>;
 }

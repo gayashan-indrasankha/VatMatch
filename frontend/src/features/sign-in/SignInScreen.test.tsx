@@ -2,7 +2,7 @@ import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { HttpResponse, http } from 'msw';
 import { describe, expect, it } from 'vitest';
-import { renderApp } from '../../test/render';
+import { queryClientOf, renderApp } from '../../test/render';
 import { codeSent, info, nimal, notSignedIn, refused, server, signedInHandlers, unexpected } from '../../test/server';
 import { HONESTY_LINE } from '../../ui/HonestyLine';
 
@@ -152,6 +152,39 @@ describe('SignInScreen', () => {
     const router = renderApp(from);
     await waitFor(() => expect(router.state.location.pathname).toBe(to));
     expect(await screen.findByText(/Preparer: Nimal/)).toBeVisible();
+  });
+
+  describe('after a session has ended', () => {
+    const SENTENCE = 'Your session has ended. Sign in again to go on.';
+
+    it('says so when a screen is refused, and leads back to the same screen', async () => {
+      server.use(...signedInHandlers(false));
+      server.use(http.get('/api/history', () => {
+        server.use(http.get('/api/me', notSignedIn));
+        return notSignedIn();
+      }));
+      const router = renderApp('/history');
+      expect(await screen.findByRole('alert')).toHaveTextContent(SENTENCE);
+      expect(router.state.location.pathname).toBe('/sign-in');
+      expect(router.state.location.search).toBe('?next=%2Fhistory');
+      expect(screen.getByLabelText('Email address or username')).toHaveFocus();
+    });
+
+    it('says so when the session is found to be over while a screen is open', async () => {
+      server.use(...signedInHandlers(false));
+      renderApp('/history');
+      await screen.findByText(/Preparer: Nimal/);
+      server.use(http.get('/api/me', notSignedIn));
+      await queryClientOf().invalidateQueries({ queryKey: ['me'] });
+      expect(await screen.findByRole('alert')).toHaveTextContent(SENTENCE);
+    });
+
+    it('says nothing about a session to somebody who opens a screen without one', async () => {
+      signedOut(false);
+      renderApp('/history');
+      await password();
+      expect(screen.queryByRole('alert')).toBeNull();
+    });
   });
 
   it('keeps the form usable and offers a retry when the facts about this copy cannot be loaded', async () => {

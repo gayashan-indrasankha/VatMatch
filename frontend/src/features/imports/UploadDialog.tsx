@@ -4,6 +4,7 @@ import { createPortal } from 'react-dom';
 import { Link } from 'react-router';
 import { useMonthChoice } from '../../app/monthChoice';
 import { ApiError, fetchSample, importPurchases, importSupplierDocuments, listImportProblems, listSamples, removalsOf } from '../../api/client';
+import { SESSION_ENDED } from '../../app/session';
 import type { Import, RemovalsProblem } from '../../api/types';
 import { Icon } from '../../ui/icons';
 import { formatCount, formatMonth, isMonth, plural } from '../../ui/money';
@@ -272,7 +273,7 @@ export function UploadDialog({ kind, defaultMonth, demo, onClose }: { kind: Uplo
             /> : null}
             {problem ? (
               <p role="alert" className="notice notice-bad">
-                {problem.text} {problem.signIn ? <Link to="/sign-in" className="link">Sign in again</Link> : null}
+                {problem.text} {problem.signIn ? <Link to="/sign-in" state={SESSION_ENDED} className="link">Sign in again</Link> : null}
               </p>
             ) : null}
             <div className="dialog-actions">

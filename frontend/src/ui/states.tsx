@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { Link, Navigate, useLocation } from 'react-router';
 import { ApiError } from '../api/client';
+import { SESSION_ENDED } from '../app/session';
 import { Screen } from './Screen';
 
 export function Loading({ what }: { what: string }) {
@@ -31,7 +32,7 @@ export function Empty({ children }: { children: ReactNode }) {
 export function QueryError({ error, what, onRetry }: { error: unknown; what: string; onRetry: () => void }) {
   const location = useLocation();
   if (error instanceof ApiError && error.status === 401) {
-    return <Navigate to={`/sign-in?next=${encodeURIComponent(location.pathname + location.search)}`} replace />;
+    return <Navigate to={`/sign-in?next=${encodeURIComponent(location.pathname + location.search)}`} replace state={SESSION_ENDED} />;
   }
   return <ErrorWithRetry what={what} onRetry={onRetry} />;
 }

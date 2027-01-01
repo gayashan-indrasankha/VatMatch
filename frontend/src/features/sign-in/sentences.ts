@@ -19,9 +19,10 @@ function anyStep(error: unknown): string | undefined {
 }
 
 /** Why the first step is shown again. */
-export type Why = 'over' | 'no-tries' | 'reload';
+export type Why = 'over' | 'no-tries' | 'reload' | 'ended';
 
 export const WHY: Record<Why, string> = {
+  ended: 'Your session has ended. Sign in again to go on.',
   over: 'This sign-in has ended. Enter your email address and password again to get a new code.',
   'no-tries': 'There were too many wrong codes. Enter your email address and password again to get a new code.',
   reload: 'This page no longer knows your sign-in, for example after a reload. Enter your email address and password again.',

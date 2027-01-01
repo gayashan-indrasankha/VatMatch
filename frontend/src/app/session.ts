@@ -27,5 +27,8 @@ export function useMe({ ask = false }: { ask?: boolean } = {}) {
   });
 }
 
+/** What the sign-in page is told when a session that was open has ended, so that it can say so. */
+export const SESSION_ENDED = { why: 'ended' } as const;
+
 export const useInfo = () => useQuery({ queryKey: keys.info, queryFn: getInfo, retry: false });
 export const useMonths = (enabled = true) => useQuery({ queryKey: keys.months, queryFn: listMonths, retry: false, enabled });
