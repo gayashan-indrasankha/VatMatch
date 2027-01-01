@@ -136,6 +136,10 @@ test.describe('Approving with more than one person [R14] [R15]', () => {
   test('[R14] nothing is approved when a colleague approved the same records first', async ({ browser, baseURL }) => {
     const first = await visitor(browser, baseURL, 'Approver');
     const second = await visitor(browser, baseURL, 'Approver');
+    // Two people and not one person in two windows: a session is never lent to two open visitors.
+    const sessionOf = async (who: typeof first) => (await who.context.cookies()).find((c) => c.name === 'SESSION')?.value;
+    expect(await sessionOf(first)).toBeTruthy();
+    expect(await sessionOf(second)).not.toBe(await sessionOf(first));
     await selectMatched(first.page);
     await selectMatched(second.page);
 

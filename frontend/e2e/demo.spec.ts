@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { changedPurchases, csrfHeader, openImports, openRecords, resetDemo, signInAs, upload, uploadOctoberSamples, visitor } from './helpers';
+import { changedPurchases, csrfHeader, openImports, openRecords, resetDemo, signInAs, signInOnScreen, upload, uploadOctoberSamples, visitor } from './helpers';
 
 // Every test starts from the sample month, whatever an earlier test or visitor left behind.
 test.beforeEach(async ({ browser, baseURL }) => {
@@ -9,26 +9,21 @@ test.beforeEach(async ({ browser, baseURL }) => {
 });
 
 test.describe('The public demo', () => {
-  test('[R19] a visitor signs in with one click for each role and sees the sample month', async ({ page }) => {
+  test('[R19] a visitor signs in from the sign-in page as each role and sees the sample month', async ({ page }) => {
     await page.goto('/');
-    await expect(page.getByRole('heading', { level: 1, name: 'Sign in' })).toBeVisible();
-    await expect(page.getByRole('button', { name: /^Sign in as Preparer / })).toBeVisible();
-    await expect(page.getByRole('button', { name: /^Sign in as Approver / })).toBeVisible();
-
-    await page.getByRole('button', { name: /^Sign in as Preparer / }).click();
+    await signInOnScreen(page, 'Preparer');
     await expect(page.getByRole('heading', { level: 1, name: 'Month, September 2026' })).toBeVisible();
     await expect(page.getByText(/^Preparer: .*\(demo\)/)).toBeVisible();
 
     await page.getByRole('button', { name: 'Sign out' }).click();
-    await expect(page.getByRole('heading', { level: 1, name: 'Sign in' })).toBeVisible();
-    await page.getByRole('button', { name: /^Sign in as Approver / }).click();
+    await signInOnScreen(page, 'Approver');
     await expect(page.getByText(/^Approver: .*\(demo\)/)).toBeVisible();
   });
 
   test('[R19] a screen address without a session leads to sign-in and back again', async ({ page }) => {
     await page.goto('/history');
     await expect(page).toHaveURL(/\/sign-in\?next=%2Fhistory$/);
-    await page.getByRole('button', { name: /^Sign in as Approver / }).click();
+    await signInOnScreen(page, 'Approver');
     await expect(page.getByRole('heading', { level: 1, name: 'History' })).toBeVisible();
   });
 

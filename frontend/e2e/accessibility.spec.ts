@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test, type Page } from '@playwright/test';
-import { changedPurchases, openRecords, resetDemo, tabTo, upload, uploadOctoberSamples, visitor } from './helpers';
+import { expect, test, type Locator, type Page } from '@playwright/test';
+import { changedPurchases, openRecords, resetDemo, signInOnScreen, tabTo, upload, uploadOctoberSamples, visitor } from './helpers';
 
 const RULES = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 
@@ -10,6 +10,12 @@ async function expectNoViolations(page: Page, where: string) {
   expect(summary, `Accessibility problems on ${where}`).toEqual([]);
 }
 
+/** Uses a control with the keyboard alone: Tab until it has the focus, then Enter. */
+const pressEnter = (page: Page) => async (control: Locator, what: string) => {
+  await tabTo(page, control, what);
+  await page.keyboard.press('Enter');
+};
+
 test.beforeEach(async ({ browser, baseURL }) => {
   const { page, context } = await visitor(browser, baseURL, 'Preparer');
   await resetDemo(page);
@@ -18,11 +24,10 @@ test.beforeEach(async ({ browser, baseURL }) => {
 });
 
 test.describe('Every screen passes the accessibility check [Q5]', () => {
-  test('[Q5] the sign-in screen has no accessibility problem', async ({ page }) => {
+  test('[Q5] the sign-in screen and the demo way in have no accessibility problem', async ({ page }) => {
     await page.goto('/sign-in');
-    await expect(page.getByRole('heading', { level: 1, name: 'Sign in' })).toBeVisible();
-    await expect(page.getByRole('button', { name: /^Sign in as Approver / })).toBeVisible();
-    await expectNoViolations(page, 'sign-in');
+    await signInOnScreen(page, 'Approver', { look: (where) => expectNoViolations(page, where) });
+    await expect(page.getByRole('heading', { level: 1, name: /^Month, / })).toBeVisible();
   });
 
   test('[Q5] the check does find a problem when a page has one', async ({ page }) => {
@@ -132,9 +137,7 @@ test.describe('Every screen passes the accessibility check [Q5]', () => {
 test.describe('Everything works with the keyboard alone [Q5]', () => {
   test('[Q5] sign in, choose a result, select, approve and read the history without a mouse', async ({ page }) => {
     await page.goto('/sign-in');
-    const approver = page.getByRole('button', { name: /^Sign in as Approver / });
-    await tabTo(page, approver, 'the demo button of the approver');
-    await page.keyboard.press('Enter');
+    await signInOnScreen(page, 'Approver', { press: pressEnter(page) });
     await expect(page.getByRole('heading', { level: 1, name: /^Month, / })).toBeVisible();
 
     const screens = page.getByRole('navigation', { name: 'Screens' });
@@ -206,8 +209,7 @@ test.describe('Everything works with the keyboard alone [Q5]', () => {
 
   test('[Q5] a preparer uploads a file and writes a note without a mouse', async ({ page }) => {
     await page.goto('/sign-in');
-    await tabTo(page, page.getByRole('button', { name: /^Sign in as Preparer / }), 'the demo button of the preparer');
-    await page.keyboard.press('Enter');
+    await signInOnScreen(page, 'Preparer', { press: pressEnter(page) });
     await expect(page.getByRole('heading', { level: 1, name: /^Month, / })).toBeVisible();
 
     await page.goto('/imports');
@@ -322,8 +324,9 @@ test.describe('No result is shown by colour alone [Q5]', () => {
     await openRecords(page, '2026-09');
     const words = /^(Matched|Amount differs|Possible duplicate|Not reported by supplier|Unclear|Approved)/;
     const cells = page.getByRole('table').getByRole('row').filter({ has: page.getByRole('rowheader') });
+    // count() does not wait, and the heading is there before the rows are.
+    await expect.poll(() => cells.count(), { message: 'rows of the table' }).toBeGreaterThan(10);
     const count = await cells.count();
-    expect(count).toBeGreaterThan(10);
     for (let i = 0; i < count; i++) {
       const last = cells.nth(i).getByRole('cell').last();
       await expect(last, `row ${i + 1}`).toHaveText(words);
