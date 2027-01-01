@@ -167,11 +167,28 @@ describe('CodeScreen', () => {
 
   it('[R26] says how long to wait when no new code can be sent yet', async () => {
     await codeStep({ resendAfterSeconds: 0 });
-    server.use(http.post('/api/sign-in/resend', () => refused(429, 'TOO_MANY_ATTEMPTS', 540)));
+    server.use(http.post('/api/sign-in/resend', () => refused(429, 'TOO_MANY_ATTEMPTS', 20)));
     await userEvent.click(sendAgain());
-    expect(await screen.findByRole('alert')).toHaveTextContent('A new code cannot be sent yet. Wait 9 minutes. The code you have may still work.');
+    expect(await screen.findByRole('alert')).toHaveTextContent('A new code cannot be sent yet. Wait 20 seconds. The code you have may still work.');
     expect(sendAgain()).toBeDisabled();
-    expect(sendAgain()).toHaveAccessibleDescription('You can ask for a new code in 9 minutes.');
+    expect(sendAgain()).toHaveAccessibleDescription('You can ask for a new code in 20 seconds.');
+  });
+
+  // After the third new code the server names the time until this sign-in ends (api.yaml), so no code comes after it.
+  it.each([31, 570])('[R26] promises no new code after a wait of %i seconds, and offers to start again', async (seconds) => {
+    const { router, field } = await codeStep({ resendAfterSeconds: 0 }, '/sign-in?next=%2Fhistory');
+    server.use(http.post('/api/sign-in/resend', () => refused(429, 'TOO_MANY_ATTEMPTS', seconds)));
+    await userEvent.click(sendAgain());
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('No new code can be sent for this sign-in. The newest code may still work. Otherwise, sign in again from the start.');
+    expect(screen.queryByRole('button', { name: 'Send a new code' })).toBeNull();
+    expect(screen.queryByText(/You can ask for a new code/)).toBeNull();
+    expect(field).toHaveFocus();
+
+    await userEvent.click(within(alert).getByRole('link', { name: 'sign in again from the start' }));
+    expect(await screen.findByLabelText('Password')).toBeVisible();
+    expect(router.state.location.pathname).toBe('/sign-in');
+    expect(router.state.location.search).toBe('?next=%2Fhistory');
   });
 
   it.each([

@@ -1,10 +1,13 @@
 import { useRef, useState, useSyncExternalStore, type FormEvent } from 'react';
-import { Navigate, useNavigate, useSearchParams } from 'react-router';
+import { Link, Navigate, useNavigate, useSearchParams } from 'react-router';
 import { ApiError, resendCode, signInWithCode } from '../../api/client';
 import { Screen } from '../../ui/Screen';
 import { DemoEmail } from './DemoEmail';
 import { codeRefusal, resendRefusal, startsOver, waitWords, type Why } from './sentences';
 import { useEnter, useSignInSteps, waitingFor, withNext, type Waiting } from './steps';
+
+/** The longest wait between two codes (api.yaml). A longer one means that this sign-in gets no new code at all. */
+const LONGEST_WAIT = 30;
 
 /** The second step of the sign-in: the code from the email (R23). */
 export function CodeScreen() {
@@ -36,6 +39,7 @@ function CodeStep({ waiting: { sent, resendAt } }: { waiting: Waiting }) {
   const [busy, setBusy] = useState<'code' | 'resend'>();
   const [problem, setProblem] = useState<{ text: string; ofCode: boolean }>();
   const [done, setDone] = useState<string>();
+  const [noMore, setNoMore] = useState(false);
   const field = useRef<HTMLInputElement>(null);
   const seconds = useSecondsUntil(resendAt);
   const demo = sent.demoCode !== null;
@@ -88,10 +92,14 @@ function CodeStep({ waiting: { sent, resendAt } }: { waiting: Waiting }) {
       );
       ready();
     } catch (error) {
-      if (error instanceof ApiError && error.status === 429 && error.retryAfter) {
-        setPending({ sent, resendAt: Date.now() + error.retryAfter * 1000 });
+      const wait = error instanceof ApiError && error.status === 429 ? error.retryAfter : undefined;
+      if (wait !== undefined && wait > LONGEST_WAIT) {
+        setNoMore(true);
+        ready();
+      } else {
+        if (wait !== undefined) setPending({ sent, resendAt: Date.now() + wait * 1000 });
+        refused(error, resendRefusal(error), false);
       }
-      refused(error, resendRefusal(error), false);
     }
     setBusy(undefined);
   }
@@ -135,14 +143,21 @@ function CodeStep({ waiting: { sent, resendAt } }: { waiting: Waiting }) {
         </button>
       </form>
 
-      <div className="mt-6 flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-line pt-4">
-        <button type="button" onClick={() => void sendNew()} disabled={busy !== undefined || seconds > 0} aria-describedby="resend-wait" className="btn btn-secondary">
-          Send a new code
-        </button>
-        <p id="resend-wait" className="text-xs text-ink-2 tabular-nums">
-          {seconds > 0 ? `You can ask for a new code in ${waitWords(seconds)}.` : 'You can ask for a new code now.'}
+      {noMore ? (
+        <p role="alert" className="notice notice-warn mt-6">
+          No new code can be sent for this sign-in. The newest code may still work. Otherwise,{' '}
+          <Link to={withNext('/sign-in', next)} className="link">sign in again from the start</Link>.
         </p>
-      </div>
+      ) : (
+        <div className="mt-6 flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-line pt-4">
+          <button type="button" onClick={() => void sendNew()} disabled={busy !== undefined || seconds > 0} aria-describedby="resend-wait" className="btn btn-secondary">
+            Send a new code
+          </button>
+          <p id="resend-wait" className="text-xs text-ink-2 tabular-nums">
+            {seconds > 0 ? `You can ask for a new code in ${waitWords(seconds)}.` : 'You can ask for a new code now.'}
+          </p>
+        </div>
+      )}
       {done ? <p role="status" className="notice notice-good mt-3">{done}</p> : null}
 
       {sent.demoCode === null ? null : <DemoEmail to={sent.sentTo} code={sent.demoCode} primary={false} busy={busy !== undefined} onUse={() => void send(sent.demoCode ?? '')} />}
