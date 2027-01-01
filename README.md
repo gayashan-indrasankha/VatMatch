@@ -2,7 +2,9 @@
 
 Sri Lanka is introducing e-invoicing. A buyer then reviews and approves the invoices that its suppliers reported, before it claims the VAT back. VatMatch is a demo of that review. It compares a company's purchase records with the reported invoices, explains every mismatch, and lets an approver approve up to 5,000 matched records in one step.
 
-**Status: in development.** The features of version 1 are built and tested, and a copy for testing runs in Azure. There is no public demo yet. A review of the whole code was done on 26 December 2026, and its High and Medium findings are fixed. The first release is still to come.
+**[Open the demo](https://vatmatch-production.graystone-9cc779eb.southeastasia.azurecontainerapps.io)** and sign in as the preparer or the approver with one click. The first visit can be slow, because the application sleeps when nobody uses it. Everybody uses the same demo, so another visitor can change or reset what you see.
+
+**Status:** the features of version 1 are built and tested. A review of the whole code was done on 26 December 2026, and its High and Medium findings are fixed. Version 1.0.0 is not released yet.
 
 ## What it does
 

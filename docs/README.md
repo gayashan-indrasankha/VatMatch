@@ -1,6 +1,6 @@
 # VatMatch: all documents
 
-Draft 2, 24 December 2026. **Approved by Gayashan on 24 December 2026.** The application is being built. What works today is in the [README](../README.md), and what is done, running and next is shown by `node scripts/task.mjs`.
+Draft 2, 24 December 2026. **Approved by Gayashan on 24 December 2026.** The features of version 1 are built, and the demo is public. What works today is in the [README](../README.md), and what is done, running and next is shown by `node scripts/task.mjs`.
 
 If you have half an hour, read in this order: this page, [the requirements](requirements.md), [risks and decisions](plan/risks.md), [the seven days](plan/roadmap.md).
 
@@ -58,6 +58,7 @@ Every planning document from the brief has a place. Many share a file, because s
 | Monitoring and Maintenance Plan | [Watching it run](delivery.md#watching-it-run), [After the release](delivery.md#after-the-release) |
 | Dependency and Risk Register | [risks.md](plan/risks.md), and the versions in [Technology](design.md#technology) |
 | Seven-Day Implementation Roadmap | [roadmap.md](plan/roadmap.md), [tasks.md](plan/tasks.md) |
+| Script of the demo video | [demo-script.md](demo-script.md) |
 | Agent Architecture and Orchestration Guide | [team.md](plan/team.md) |
 | Definition of Ready and Definition of Done | [Ready and done](quality.md#ready-and-done) |
 | Project Progress and Decision Log | `node scripts/task.mjs`, [status/log.md](status/log.md), [decisions.md](decisions.md) |
@@ -96,7 +97,7 @@ What draft 1 said, what was tested, and what could not be checked is in [review.
     hooks/                  refuse forbidden commands and foreign files, show the state at the start
   .githooks/                check every commit and push on the PC
   .github/                  pull request template
-    workflows/              checks, the image and staging after a merge, release to production
+    workflows/              checks, the image and staging after a merge, release to production, the daily check
   scripts/                  task status and proof, checks for Git and documents, preflight, their tests
   docs/                     this folder
     learn/                  notes for the five core parts

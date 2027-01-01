@@ -58,7 +58,7 @@ The idempotency key is a unique column. A retry with the same key finds the save
 
 ## What became of decisions 7 and 16
 
-When the documents were compared with the code on 1 January 2027, the code used plain SQL through `JdbcTemplate` everywhere, and Hibernate nowhere. So there is only one way of reading data to learn, and the reason in decision 16 that names Hibernate does not apply. The order, deleting before inserting, is still needed. Gayashan decided on the same day to remove the unused library before the first release, and VM-71 did that.
+When the documents were compared with the code on 1 January 2027, the code used plain SQL through `JdbcTemplate` everywhere, and Hibernate nowhere. So there is only one way of reading data to learn, and the reason in decision 16 that names Hibernate does not apply. The order, deleting before inserting, is still needed. Gayashan decided on the same day to remove the unused library before the first release, and VM-71 did that. It removed Hibernate ORM and JPA. Hibernate Validator stays, because Spring Boot uses it to check requests. Only the name is the same. The comment about the sequences in migration V1 still names Hibernate, because a migration that has run is never edited. `docs/schema.sql` has the right comment.
 
 ## 10. The database refuses what must never happen
 

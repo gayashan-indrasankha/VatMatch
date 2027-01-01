@@ -853,12 +853,13 @@ A three-minute script that Gayashan can record in one take.
 
 The release notes and the final status in the log, ready to be tagged.
 
-- **Who and where:** lead, on `docs/VM-37-release-version-1-0-0`, in `CHANGELOG.md`, `docs/status/**`
+- **Who and where:** lead, on `docs/VM-37-release-version-1-0-0`, in `CHANGELOG.md`, `backend/pom.xml`, `docs/api.yaml`, `docs/status/**`, `README.md`, `.github/workflows/release.yml`
 - **Read first:** [quality.md, gates](../quality.md#gates), [delivery.md, releasing](../delivery.md#releasing)
 - **Needs Gayashan's yes:** The final release (G6)
-- **Checked with:** `node scripts/check-docs.mjs`, `node deploy/smoke.mjs production`
+- **Checked with:** `mvnw -B -ntp verify`, `node scripts/check-docs.mjs`, `node deploy/smoke.mjs production`
 - **Accepted when:**
   - The notes say what version 1.0.0 can do, what it cannot do, and where the measured numbers are
+  - The version in pom.xml and api.yaml is 1.0.0, so /api/info of the released image says it, and the README no longer says that the release is still to come
   - Every line of the last gate has its proof, except the ones about the release itself. Those are shown after the merge
 
 ## VM-41 Use the Azure regions the subscription allows

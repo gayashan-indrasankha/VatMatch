@@ -812,14 +812,15 @@
     {
       "id": "VM-37", "title": "Release version 1.0.0", "kind": "docs", "epic": "Release", "day": 7,
       "agent": "lead", "size": "S", "after": ["VM-35", "VM-36", "VM-73"], "covers": [],
-      "files": ["CHANGELOG.md", "docs/status/**"],
+      "files": ["CHANGELOG.md", "backend/pom.xml", "docs/api.yaml", "docs/status/**", "README.md", ".github/workflows/release.yml"],
       "read": ["docs/quality.md#gates", "docs/delivery.md#releasing"],
       "deliver": "The release notes and the final status in the log, ready to be tagged",
       "accept": [
         "The notes say what version 1.0.0 can do, what it cannot do, and where the measured numbers are",
+        "The version in pom.xml and api.yaml is 1.0.0, so /api/info of the released image says it, and the README no longer says that the release is still to come",
         "Every line of the last gate has its proof, except the ones about the release itself. Those are shown after the merge"
       ],
-      "tests": [], "verify": ["docs", "production"],
+      "tests": [], "verify": ["backend", "docs", "production"],
       "approval": "The final release (G6)"
     },
     {

@@ -1,4 +1,4 @@
--- VatMatch database, draft 2. When building starts, this becomes the first Flyway migration.
+-- VatMatch database: the whole result of the Flyway migrations. SchemaDocumentIT compares the two.
 -- The rules that matter most are constraints here, so a bug in the Java code cannot break them.
 -- Money is numeric(15,2), never floating point. Tested on PostgreSQL 18 (see plan/review.md).
 
