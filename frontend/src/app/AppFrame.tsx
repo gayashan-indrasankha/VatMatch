@@ -3,8 +3,9 @@ import { useState, type ReactNode } from 'react';
 import { Link, NavLink, Navigate, Outlet, useLocation, useMatch, useNavigate } from 'react-router';
 import { ApiError, logout } from '../api/client';
 import { DemoReset } from '../features/demo/DemoReset';
-import { HonestyLine } from '../ui/HonestyLine';
+import { Icon, Mark, type IconName } from '../ui/icons';
 import { Screen } from '../ui/Screen';
+import { Strip } from '../ui/Strip';
 import { ErrorWithRetry, Loading } from '../ui/states';
 import { formatMonth } from '../ui/money';
 import { MonthChoiceProvider, useMonthChoice } from './monthChoice';
@@ -29,10 +30,29 @@ export function AppFrame() {
 /** The frame before the session is known: a title, the one h1 and the honesty line, and no links. */
 function Bare({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <main className="mx-auto max-w-3xl space-y-3 p-4">
-      <HonestyLine />
-      <Screen title={title}>{children}</Screen>
-    </main>
+    <>
+      <Strip />
+      <main className="mx-auto max-w-3xl px-5 py-10">
+        <p className="mb-8 flex items-center gap-2.5 font-display text-lg font-semibold"><Mark />VatMatch</p>
+        <Screen title={title}>{children}</Screen>
+      </main>
+    </>
+  );
+}
+
+/** One link of the menu. On a phone the menu is a row, so the icons stay away. */
+function MenuLink({ to, icon, end = false, children }: { to: string; icon: IconName; end?: boolean; children: string }) {
+  return (
+    <li>
+      <NavLink
+        to={to}
+        end={end}
+        className={({ isActive }) =>
+          `flex h-8.5 items-center gap-2.5 rounded-md px-2.5 whitespace-nowrap ${isActive ? 'bg-navy-2 font-semibold text-white [&>svg]:text-teal' : 'font-medium hover:bg-navy-2/60 hover:text-white'}`}
+      >
+        <Icon name={icon} className="size-4 max-lg:hidden" />{children}
+      </NavLink>
+    </li>
   );
 }
 
@@ -63,67 +83,70 @@ function Frame({ name, role }: { name: string; role: string }) {
     navigate('/sign-in', { replace: true });
   }
 
-  const link = ({ isActive }: { isActive: boolean }) =>
-    `rounded px-2 py-1 ${isActive ? 'bg-blue-800 text-white' : 'text-blue-900 underline hover:bg-blue-50'}`;
-
   return (
-    <div className="mx-auto max-w-6xl space-y-3 p-4">
-      <header className="space-y-2 border-b border-slate-300 pb-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <Link to="/" className="text-lg font-bold text-blue-900">VatMatch</Link>
-          <p className="text-sm">
-            <span>{role}: {name}</span>
-            {info.data?.demo && !name.endsWith('(demo)') ? <span> (demo)</span> : null}
-          </p>
-          <div className="flex gap-2">
-            {info.data?.demo ? <DemoReset /> : null}
-            <button type="button" onClick={() => void signOut()} className="rounded border border-slate-500 px-3 py-1 text-sm hover:bg-slate-100">
+    <>
+      <Strip>{info.data?.demo ? <DemoReset /> : null}</Strip>
+      <div className="lg:grid lg:grid-cols-[14rem_minmax(0,1fr)]">
+        <header className="on-navy grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-3 px-5 pt-4 lg:sticky lg:top-9 lg:flex lg:h-[calc(100dvh-2.25rem)] lg:flex-col lg:items-stretch lg:gap-0 lg:overflow-y-auto lg:px-3 lg:pb-3">
+          <Link to="/" className="flex items-center gap-2.5 justify-self-start rounded-md font-display text-lg font-semibold tracking-[-0.01em] text-white lg:mb-5 lg:px-2"><Mark />VatMatch</Link>
+
+          {month && options.length > 0 ? (
+            <p className="max-lg:order-3 max-lg:col-span-2 max-lg:flex max-lg:items-center max-lg:gap-3 lg:mb-2 lg:space-y-1 lg:px-2">
+              <label htmlFor="month-list" className="label">Month</label>
+              <select
+                id="month-list"
+                value={month}
+                onChange={(event) => {
+                  choose(event.target.value);
+                  // Arrow keys on the closed list can fire a change for every month they pass. On a Month screen the next month replaces
+                  // the entry, so Back is one step. From any other screen the first month is a new entry, so Back returns to that screen.
+                  void navigate(`/months/${event.target.value}`, { replace: onMonthScreen });
+                }}
+                className="field w-full font-semibold"
+              >
+                {options.map((item) => <option key={item.month} value={item.month}>{formatMonth(item.month)}</option>)}
+              </select>
+            </p>
+          ) : (
+            <p className="text-xs max-lg:order-3 max-lg:col-span-2 lg:mb-3 lg:px-2" aria-live="polite">
+              {months.isPending ? 'Month: loading' : months.isError ? 'Month: the months could not be loaded' : 'Month: none yet'}
+            </p>
+          )}
+
+          {/* The first list is about the chosen month, the second one about all months. The menu says so, because the month list changes only the first. */}
+          <nav aria-label="Screens" className="text-sm max-lg:order-4 max-lg:col-span-2 max-lg:-mx-2.5 max-lg:flex max-lg:flex-wrap max-lg:gap-1 max-lg:pb-2">
+            {month ? (
+              <ul className="flex gap-1 lg:flex-col lg:gap-0.5">
+                <MenuLink to={`/months/${month}`} end icon="month">Month</MenuLink>
+                <MenuLink to={`/months/${month}/records`} icon="records">Records</MenuLink>
+                <MenuLink to={`/months/${month}/suppliers`} icon="suppliers">Suppliers</MenuLink>
+              </ul>
+            ) : null}
+            <p id="menu-all-months" className="label mt-5 mb-1 px-2 max-lg:sr-only">All months</p>
+            <ul aria-labelledby="menu-all-months" className="flex gap-1 lg:flex-col lg:gap-0.5">
+              <MenuLink to="/unrecorded" icon="unrecorded">Not in your records</MenuLink>
+              <MenuLink to="/imports" icon="imports">Imports</MenuLink>
+              <MenuLink to="/history" icon="history">History</MenuLink>
+            </ul>
+          </nav>
+
+          <div className="max-lg:contents lg:mt-auto lg:space-y-2.5 lg:border-t lg:border-navy-line lg:px-2 lg:pt-3">
+            <p className="text-xs font-medium text-white max-lg:order-2 max-lg:col-span-2 max-lg:-mt-2">
+              <span>{role}: {name}</span>
+              {info.data?.demo && !name.endsWith('(demo)') ? <span> (demo)</span> : null}
+            </p>
+            <button type="button" onClick={() => void signOut()} className="btn btn-secondary btn-small max-lg:order-1 lg:w-full">
               Sign out
             </button>
           </div>
-        </div>
-        {signOutFailed ? <p role="alert" className="rounded border border-red-300 bg-red-50 p-2 text-sm text-red-900">Sign out did not work. You are still signed in. Reload the page and try again.</p> : null}
-        <HonestyLine />
-        {month && options.length > 0 ? (
-          <p className="flex items-center gap-2 text-sm font-medium">
-            <label htmlFor="month-list">Month</label>
-            <select
-              id="month-list"
-              value={month}
-              onChange={(event) => {
-                choose(event.target.value);
-                // Arrow keys on the closed list can fire a change for every month they pass. On a Month screen the next month replaces
-                // the entry, so Back is one step. From any other screen the first month is a new entry, so Back returns to that screen.
-                void navigate(`/months/${event.target.value}`, { replace: onMonthScreen });
-              }}
-              className="rounded border border-slate-500 bg-white px-2 py-1"
-            >
-              {options.map((item) => <option key={item.month} value={item.month}>{formatMonth(item.month)}</option>)}
-            </select>
-          </p>
-        ) : (
-          <p className="text-sm font-medium" aria-live="polite">
-            {months.isPending ? 'Month: loading' : months.isError ? 'Month: the months could not be loaded' : 'Month: none yet'}
-          </p>
-        )}
-        <nav aria-label="Screens">
-          <ul className="flex flex-wrap gap-1 text-sm">
-            {month ? (
-              <>
-                <li><NavLink to={`/months/${month}`} end className={link}>Month</NavLink></li>
-                <li><NavLink to={`/months/${month}/records`} className={link}>Records</NavLink></li>
-                <li><NavLink to={`/months/${month}/suppliers`} className={link}>Suppliers</NavLink></li>
-              </>
-            ) : null}
-            <li><NavLink to="/unrecorded" className={link}>Not in your records</NavLink></li>
-            <li><NavLink to="/imports" className={link}>Imports</NavLink></li>
-            <li><NavLink to="/history" className={link}>History</NavLink></li>
-          </ul>
-        </nav>
-      </header>
-      <main>
-        <Outlet />
-      </main>
-    </div>
+        </header>
+        <main className="min-w-0 px-5 pt-6 pb-16 lg:px-8 lg:pt-8 2xl:px-10">
+          <div className="max-w-[90rem]">
+            {signOutFailed ? <p role="alert" className="notice notice-bad mb-5">Sign out did not work. You are still signed in. Reload the page and try again.</p> : null}
+            <Outlet />
+          </div>
+        </main>
+      </div>
+    </>
   );
 }
