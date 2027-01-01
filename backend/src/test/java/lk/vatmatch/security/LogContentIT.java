@@ -2,12 +2,22 @@ package lk.vatmatch.security;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.verify;
 
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.List;
 import java.util.UUID;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import lk.vatmatch.imports.ImportTestBase;
 import lk.vatmatch.mail.Mail;
 import lk.vatmatch.support.ApiClient;
@@ -15,10 +25,13 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import tools.jackson.databind.JsonNode;
 
 /**
@@ -41,6 +54,8 @@ import tools.jackson.databind.JsonNode;
       // Nothing listens there, so every email fails.
       "spring.mail.host=localhost",
       "spring.mail.port=1",
+      // As on the hosted copies, so that a made-up network address can arrive with a request.
+      "server.forward-headers-strategy=native",
       "vatmatch.mail.from=" + LogContentIT.SENDER_ADDRESS
     })
 @ExtendWith(OutputCaptureExtension.class)
@@ -52,7 +67,14 @@ class LogContentIT extends ImportTestBase {
   private static final String RECIPIENT_ADDRESS = "recipient.log.marker@vatmatch.example";
   private static final String TYPED_ADDRESS = "typed.log.marker@vatmatch.example";
 
-  @Autowired Mail mail;
+  private static final String PERSON_ADDRESS = "person.log.marker@vatmatch.example";
+  private static final String PERSON_PASSWORD = "person-password-marker-3317";
+  private static final String NETWORK_ADDRESS = "203.0.113.177";
+
+  @MockitoSpyBean Mail mail;
+  @Autowired PasswordEncoder encoder;
+
+  private final HttpClient client = HttpClient.newHttpClient();
 
   private static final String WRONG_PASSWORD = "wrong-password-marker-7741";
   private static final String PASSWORD_IN_BROKEN_JSON = "broken-json-password-marker-5521";
@@ -77,6 +99,9 @@ class LogContentIT extends ImportTestBase {
                 SENDER_ADDRESS,
                 RECIPIENT_ADDRESS,
                 TYPED_ADDRESS,
+                PERSON_ADDRESS,
+                PERSON_PASSWORD,
+                NETWORK_ADDRESS,
                 TIN,
                 NET,
                 VAT,
@@ -111,6 +136,8 @@ class LogContentIT extends ImportTestBase {
     await()
         .atMost(Duration.ofSeconds(30))
         .until(() -> lines(output, "An email could not be sent.") == 2);
+
+    List<String> codesAndCookies = signInWithACode();
 
     // One file with the sample rows and one row of our own, because a second upload of a month
     // would have to confirm the removal of the first.
@@ -216,7 +243,97 @@ class LogContentIT extends ImportTestBase {
         found.add(secret + " at: " + context(log, secret));
       }
     }
+    for (String secret : codesAndCookies) {
+      // A code is six digits, so it counts only as a whole number.
+      if (Pattern.compile("(?<![0-9])" + Pattern.quote(secret) + "(?![0-9])").matcher(log).find()) {
+        found.add(secret + " at: " + context(log, secret));
+      }
+    }
     assertThat(found).as("values that must never be logged").isEmpty();
+  }
+
+  /**
+   * A person signs in with a code, with a wrong code and a new code on the way. Returns the codes
+   * and the values of the cookies, none of which may be in the log.
+   */
+  private List<String> signInWithACode() throws Exception {
+    jdbc.update(
+        "INSERT INTO app_user (username, password_hash, display_name, role, email)"
+            + " VALUES ('log-person', ?, 'Log Person', 'ADMIN', ?)",
+        encoder.encode(PERSON_PASSWORD),
+        PERSON_ADDRESS);
+    String xsrf = new Http(port).anonymousToken();
+    String cookies = "XSRF-TOKEN=" + xsrf;
+
+    assertThat(
+            post(
+                    "/api/sign-in",
+                    cookies,
+                    xsrf,
+                    "{\"email\":\"%s\",\"password\":\"%s\"}"
+                        .formatted(PERSON_ADDRESS, WRONG_PASSWORD))
+                .statusCode())
+        .isEqualTo(401);
+    assertThat(
+            post(
+                    "/api/sign-in",
+                    cookies,
+                    xsrf,
+                    "{\"email\":\"" + PERSON_ADDRESS + "\",\"password\":\"" + PERSON_PASSWORD)
+                .statusCode())
+        .isEqualTo(400);
+    HttpResponse<String> started =
+        post(
+            "/api/sign-in",
+            cookies,
+            xsrf,
+            "{\"email\":\"%s\",\"password\":\"%s\"}".formatted(PERSON_ADDRESS, PERSON_PASSWORD));
+    assertThat(started.statusCode()).isEqualTo(202);
+    String pending = Http.cookie(started, "VATMATCH_SIGN_IN");
+    var text = ArgumentCaptor.forClass(String.class);
+    verify(mail).send(eq(PERSON_ADDRESS), anyString(), text.capture());
+    Matcher digits = Pattern.compile("\\b[0-9]{6}\\b").matcher(text.getValue());
+    assertThat(digits.find()).isTrue();
+    String code = digits.group();
+    String wrong = "%06d".formatted((Integer.parseInt(code) + 1) % 1_000_000);
+    cookies = cookies + "; VATMATCH_SIGN_IN=" + pending;
+
+    assertThat(
+            post("/api/sign-in/code", cookies, xsrf, "{\"code\":\"" + wrong + "\"}").statusCode())
+        .isEqualTo(401);
+    assertThat(post("/api/sign-in/code", cookies, xsrf, "{\"code\":\"" + code).statusCode())
+        .isEqualTo(400);
+    assertThat(post("/api/sign-in/resend", cookies, xsrf, "").statusCode()).isEqualTo(429);
+    HttpResponse<String> signedIn =
+        post("/api/sign-in/code", cookies, xsrf, "{\"code\":\"" + code + "\"}");
+    assertThat(signedIn.statusCode()).isEqualTo(200);
+    assertThat(
+            jdbc.queryForList(
+                "SELECT DISTINCT e.network_address FROM access_event e"
+                    + " JOIN app_user u ON u.id = e.user_id WHERE u.username = 'log-person'",
+                String.class))
+        .as("the address that the proxy added, not one that a client wrote before it")
+        .containsExactly(NETWORK_ADDRESS);
+    String session = Http.cookie(signedIn, "SESSION");
+    return List.of(
+        code,
+        pending,
+        session,
+        new String(Base64.getDecoder().decode(session), StandardCharsets.UTF_8),
+        xsrf);
+  }
+
+  private HttpResponse<String> post(String path, String cookies, String xsrf, String body)
+      throws Exception {
+    return client.send(
+        HttpRequest.newBuilder(URI.create("http://localhost:" + port + path))
+            .header("Content-Type", "application/json")
+            .header("Cookie", cookies)
+            .header("X-XSRF-TOKEN", xsrf)
+            .header("X-Forwarded-For", "198.18.0.9, " + NETWORK_ADDRESS)
+            .POST(HttpRequest.BodyPublishers.ofString(body))
+            .build(),
+        HttpResponse.BodyHandlers.ofString());
   }
 
   @Test
@@ -243,6 +360,10 @@ class LogContentIT extends ImportTestBase {
   @AfterEach
   void removeTheInvitedAdministrator() {
     // The database is shared with other tests.
+    jdbc.update("DELETE FROM pending_sign_in");
+    jdbc.update("DELETE FROM attempt_count");
+    jdbc.update("DELETE FROM access_event");
+    jdbc.update("DELETE FROM app_user WHERE email = ?", PERSON_ADDRESS);
     jdbc.update("DELETE FROM app_user WHERE email = ?", ADMIN_ADDRESS);
   }
 

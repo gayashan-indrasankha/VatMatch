@@ -2,6 +2,7 @@ package lk.vatmatch.security;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 
 import jakarta.servlet.http.Cookie;
@@ -12,6 +13,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
@@ -65,6 +67,37 @@ class SignInWithoutDemoIT extends DatabaseTestBase {
     var result = SignIn.attempt(mvc, "approver", PREPARER_PASSWORD);
 
     assertThat(result.getResponse().getStatus()).isEqualTo(401);
+  }
+
+  /** This copy has no mail server, so no code could reach the person. */
+  @Test
+  @Tag("R23")
+  void refusesAPersonAtTheNewSignInBecauseNoEmailCanBeSent() throws Exception {
+    jdbc.update(
+        "INSERT INTO app_user (username, password_hash, display_name, role, email) VALUES"
+            + " ('without-mail', ?, 'Without Mail', 'ADMIN', 'without.mail@vatmatch.example')",
+        encoder.encode("a-made-up-password-1"));
+    try {
+      var answer =
+          mvc.perform(
+                  post("/api/sign-in")
+                      .with(SignIn.csrf(mvc))
+                      .contentType(MediaType.APPLICATION_JSON)
+                      .content(
+                          "{\"email\":\"without.mail@vatmatch.example\","
+                              + "\"password\":\"a-made-up-password-1\"}"))
+              .andReturn()
+              .getResponse();
+
+      assertThat(answer.getStatus()).isEqualTo(401);
+      assertThat(answer.getContentAsString()).contains("NOT_SIGNED_IN");
+      assertThat(jdbc.queryForObject("SELECT count(*) FROM pending_sign_in", Integer.class))
+          .isZero();
+    } finally {
+      jdbc.update("DELETE FROM access_event");
+      jdbc.update("DELETE FROM attempt_count");
+      jdbc.update("DELETE FROM app_user WHERE username = 'without-mail'");
+    }
   }
 
   @Test
