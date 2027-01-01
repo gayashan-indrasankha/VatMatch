@@ -143,11 +143,12 @@ case "$phase" in
     scratch="$(native_path "$(mktemp -d)")"; trap 'rm -rf "$scratch"' EXIT
     group_scope="$(az group show -n "$group" --query id -o tsv)"
     role_name="$(node -e 'console.log(JSON.parse(require("fs").readFileSync("deploy/deployer-role.json", "utf8")).Name)')"
-    role_id="$(az role definition list --name "$role_name" --custom-role-only true --query "[0].name" -o tsv)"
+    role_id="$(az role definition list --name "$role_name" --custom-role-only true --query "[0].id" -o tsv | tr -d '\r')"
     GROUP_SCOPE="$group_scope" ROLE_ID="$role_id" node -e '
       const fs = require("fs");
       const role = JSON.parse(fs.readFileSync("deploy/deployer-role.json", "utf8").replace("{{RESOURCE_GROUP_SCOPE}}", process.env.GROUP_SCOPE));
-      if (process.env.ROLE_ID) role.Id = process.env.ROLE_ID; // an update names the role it changes
+      // An update names the role it changes: with an id, az reads the name from RoleName (read in azure-cli 2.94.1).
+      if (process.env.ROLE_ID) { role.Id = process.env.ROLE_ID; role.RoleName = role.Name; delete role.Name; }
       fs.writeFileSync(process.argv[1], JSON.stringify(role, null, 2));
     ' "$scratch/role.json"
     if [[ -n "$role_id" ]]; then
