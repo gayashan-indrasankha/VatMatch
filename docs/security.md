@@ -100,7 +100,7 @@ Referrer-Policy: same-origin
 Strict-Transport-Security: max-age=31536000
 ```
 
-The page of the API description (`/swagger-ui/**`) works with the same policy, so it has no looser one.
+The page of the API description (`/swagger-ui/**`) has the same policy. Opened on staging on 1 January 2027, it listed all 26 operations, and the browser blocked one inline style of the page. So it has no looser policy.
 
 ## Secrets
 

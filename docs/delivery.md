@@ -117,7 +117,7 @@ GitHub Actions runs these at the same time. The token can only read, every actio
 
 | Job | What it runs | Fails when |
 |---|---|---|
-| Changes | Finds out which parts the pull request changed | It cannot tell. The jobs below only run when their part changed |
+| Changes | Finds out which parts the pull request changed | It cannot tell. Backend, Matching, Frontend, Image and Browser only run when their part changed. Policy, Secrets and Dependencies always run |
 | Backend | `mvnw verify` | A test, the formatter, the package rules or the schema comparison fails |
 | Matching | PIT, only if `matching` changed | Fewer than 85% of its changes are noticed |
 | Frontend | `npm run check` | The linter, types, tests, build or the generated API types fail |
