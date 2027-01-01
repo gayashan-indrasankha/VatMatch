@@ -1153,12 +1153,13 @@ The sign-in page is a form for email and password, then a page for the code. The
   - The demo page shows the code as the email that would have been sent, and a visitor is inside after two clicks
   - A password can be shown, an ended session is explained, and a signed-in person who opens the page is sent on
   - All browser tests sign in through the new steps
+  - Without demo mode, the accounts of the two hash settings can still sign in on this page until VM-83
 
 ## VM-80 Invite people, choose passwords and end sessions
 
 The addresses for links, passwords, people and access events as designed.
 
-- **Who and where:** backend-engineer, on `feature/VM-80-invite-people-choose-passwords-and-end-sessions`, in `backend/**`, `frontend/src/api/schema.d.ts`, `docs/api.yaml`, `docs/schema.sql`, `docs/security.md`, `frontend/src/features/sign-in/SignInScreen.tsx`, `frontend/src/features/history/HistoryScreen.tsx`, `frontend/src/test/server.ts`
+- **Who and where:** backend-engineer, on `feature/VM-80-invite-people-choose-passwords-and-end-sessions`, in `backend/**`, `frontend/src/api/schema.d.ts`, `docs/api.yaml`, `docs/schema.sql`, `docs/security.md`, `frontend/src/features/history/HistoryScreen.tsx`, `frontend/src/test/server.ts`
 - **Read first:** [design.md, accounts and sign in step by step r23 to r27](../design.md#accounts-and-sign-in-step-by-step-r23-to-r27), [security.md, who may do what](../security.md#who-may-do-what), [gaps.md](../status/gaps.md)
 - **Tests that must exist and pass:** `PasswordLinkIT`, `PeopleIT`, `AccessEventIT`, `RoleMatrixIT`, `ContractIT`, `LogContentIT`
 - **Checked with:** `mvnw -B -ntp verify`, `npm ci --no-audit --no-fund && npm run check`
@@ -1257,6 +1258,7 @@ The server side of the gaps B2, S7 and S12.
   - History, imports and notes carry the display name next to the username
   - The preparer can mark an approved record that changed later as adjusted, with a comment. It leaves the open list, stays in the history, and comes back if another credit note arrives
   - The migration follows the three rules for going back to 1.0.0 in docs/design.md
+  - New fields of an answer are optional in docs/api.yaml until VM-88 uses them
 
 ## VM-87 Give every screen a way on and a way back
 
