@@ -11,7 +11,7 @@
 
   <groupId>lk.vatmatch</groupId>
   <artifactId>vatmatch</artifactId>
-  <version>1.0.0-SNAPSHOT</version>
+  <version>1.0.0</version>
   <name>VatMatch</name>
   <description>Checks purchase records against supplier VAT invoices</description>
 
