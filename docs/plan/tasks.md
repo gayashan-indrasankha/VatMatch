@@ -109,7 +109,7 @@ The approved plan and agent setup on main, a PC that passes the preflight, and p
 
 - **Who and where:** lead, on `docs/VM-01-add-the-development-plan`, in `docs/**`, `scripts/**`, `.claude/**`, `.githooks/**`, `.github/**`, `CLAUDE.md`, `README.md`, `.gitattributes`, `.gitignore`, `.gitleaksignore`
 - **Read first:** [roadmap.md, day 0 before the seven days](roadmap.md#day-0-before-the-seven-days), [delivery.md, who appears on github](../delivery.md#who-appears-on-github)
-- **Needs Gayashan's yes:** Pasting the master prompt approves the plan (G0)
+- **Needs Gayashan's yes:** Starting the build approves the plan (G0)
 - **Checked with:** `node --test "scripts/**/*.test.mjs" "deploy/**/*.test.mjs"`, `node scripts/check-docs.mjs`
 - **Accepted when:**
   - The requirements, the design, the decisions and docs/README.md say that they are approved, with the date
@@ -731,7 +731,7 @@ Fixes for the Medium findings 1.3 and 1.4 of docs/status/findings.md, each with 
 A README that a recruiter understands in two minutes, and a runbook for running, restoring and rolling back.
 
 - **Who and where:** lead, on `docs/VM-33-write-the-readme-and-the-runbook`, in `README.md`, `docs/runbook.md`, `docs/images/**`, `docs/security.md`, `docs/design.md`
-- **Read first:** [interview.md, what to say and what not to say](interview.md#what-to-say-and-what-not-to-say), [delivery.md, when something breaks](../delivery.md#when-something-breaks)
+- **Read first:** [delivery.md, when something breaks](../delivery.md#when-something-breaks)
 - **Checked with:** `node scripts/check-docs.mjs`
 - **Accepted when:**
   - Every number comes from docs/benchmarks and names its commit
@@ -1341,7 +1341,7 @@ The gaps S14, S16 and S17 are closed: a Help page, help in the upload dialog, a 
 
 The gaps P4, P7, P9 and P10 are closed: a short first page of the documents, no private notes, no draft lines and no old names.
 
-- **Who and where:** lead, on `docs/VM-92-tidy-what-a-visitor-of-the-repository-sees`, in `docs/README.md`, `docs/plan/**`, `docs/status/**`, `docs/requirements.md`, `docs/quality.md`, `docs/delivery.md`, `docs/design.md`, `docs/decisions.md`, `CLAUDE.md`, `.claude/skills/**`, `scripts/**`
+- **Who and where:** lead, on `docs/VM-92-tidy-what-a-visitor-of-the-repository-sees`, in `docs/README.md`, `docs/plan/**`, `docs/status/**`, `docs/requirements.md`, `docs/quality.md`, `docs/delivery.md`, `docs/design.md`, `docs/decisions.md`, `CLAUDE.md`, `.claude/skills/**`, `scripts/**`, `.claude/agents/**`
 - **Read first:** [gaps.md](../status/gaps.md)
 - **Checked with:** `node scripts/check-docs.mjs`, `node --test "scripts/**/*.test.mjs" "deploy/**/*.test.mjs"`
 - **Accepted when:**
