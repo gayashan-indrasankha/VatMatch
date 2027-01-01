@@ -11,7 +11,7 @@ import { formatMonth } from '../ui/money';
 import { MonthChoiceProvider, useMonthChoice } from './monthChoice';
 import { useInfo, useMe, useMonths } from './session';
 
-const roleWord = { PREPARER: 'Preparer', APPROVER: 'Approver' } as const;
+const roleWord = { PREPARER: 'Preparer', APPROVER: 'Approver', ADMIN: 'Administrator' } as const;
 
 /** The frame of every screen after signing in. Without a session it leads to the sign-in screen and back. */
 export function AppFrame() {

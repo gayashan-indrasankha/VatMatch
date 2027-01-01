@@ -1092,6 +1092,37 @@
       ]
     },
     {
+      "id": "VM-95",
+      "title": "Prepare the screens and the design for an administrator",
+      "kind": "feature",
+      "epic": "Accounts",
+      "day": 9,
+      "agent": "lead",
+      "size": "S",
+      "after": [
+        "VM-76"
+      ],
+      "covers": [],
+      "files": [
+        "frontend/src/app/AppFrame.tsx",
+        "docs/design.md"
+      ],
+      "read": [
+        "docs/design.md#accounts-and-sign-in-step-by-step-r23-to-r27"
+      ],
+      "deliver": "The menu has a word for the role of an administrator, and the design says what happens when the address of the first administrator changes and which access events have a network address",
+      "accept": [
+        "The screens pass their checks before and after VM-77 adds the role to the contract",
+        "A mistyped address of an invited administrator can be corrected with the setting",
+        "An access event of a demo account has no network address"
+      ],
+      "tests": [],
+      "verify": [
+        "docs",
+        "frontend"
+      ]
+    },
+    {
       "id": "VM-77",
       "title": "Add email addresses, mail sending and access events",
       "kind": "feature",
@@ -1462,7 +1493,8 @@
         "The image serves /favicon.svg, and smoke.mjs checks it",
         "The database certificate is verified (sslmode=verify-full), proven on staging",
         "CodeQL runs for Java and TypeScript, and the running image is scanned every week",
-        "The runbook says how Gayashan sets up the mail account, step by step"
+        "The runbook says how Gayashan sets up the mail account, step by step",
+        "The connection to the mail server must be encrypted and signed in (STARTTLS required), and a server without it is refused"
       ],
       "tests": [
         "smoke.test.mjs",
