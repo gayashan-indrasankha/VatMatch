@@ -100,7 +100,7 @@ Each person has only one of these roles, so nobody approves records they uploade
 | No. | VatMatch must | It is done when |
 |---|---|---|
 | R17 | Ask people to sign in, and check their role | The server refuses an upload from an approver and an approval from a preparer |
-| R18 | Keep a history | It shows who imported, wrote a note, approved, or was refused an import or an approval, and when. Each import also shows how many records got each result and how many credit notes it added. Nobody can edit it or delete parts of it. Four kinds of refusal leave no entry: an upload that is too large, a request without a valid security token, a request while the server is busy, and a request to a full demo |
+| R18 | Keep a history | It shows who imported, wrote a note, approved, or was refused an import or an approval, and when. Each import also shows how many records got each result and how many credit notes it added. Nobody can edit it or delete parts of it. An import or an approval that is refused because of the role, the file or the selection leaves an entry. A request that is turned away before that leaves none, for example when nobody is signed in, when it is too large, or when the server is busy or the demo is full |
 
 ### Public demo
 

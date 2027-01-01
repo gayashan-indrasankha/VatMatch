@@ -24,7 +24,7 @@ CREATE TABLE supplier (
     name text NOT NULL                      -- from the latest upload. Only a label: the TIN decides
 );
 
--- Ids below come from sequences in blocks of 50, so Hibernate can save many rows in one batch.
+-- Ids below come from sequences in blocks of 50, so many rows can be saved in one batch.
 CREATE SEQUENCE file_import_seq INCREMENT BY 50;
 CREATE SEQUENCE import_problem_seq INCREMENT BY 50;
 CREATE SEQUENCE purchase_seq INCREMENT BY 50;

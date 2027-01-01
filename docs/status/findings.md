@@ -38,7 +38,7 @@ The tables below are the reports of 26 December 2026 and were not changed. Since
 
 For the check of everything before the release (VM-35):
 
-- The library for Hibernate is in the build, but no code uses it ([decisions](../decisions.md#what-became-of-decisions-7-and-16)). A comment in `application.properties` and one in `docs/schema.sql` still name it. The second one stays, because that file has to be the same as the first migration, and a migration that has run is never changed.
+- The library for Hibernate is in the build, but no code uses it ([decisions](../decisions.md#what-became-of-decisions-7-and-16)). A comment in `application.properties` and one in the first migration still name it. The one in the migration stays, because a migration that has run is never changed.
 - In the upload dialog, the browser's own text "No file chosen" can stand above the name of the chosen sample file.
 - `DemoFullIT` does not check the whole sentence about the reset.
 - In demo mode, a note can wait up to 10 seconds while a slow import runs.
