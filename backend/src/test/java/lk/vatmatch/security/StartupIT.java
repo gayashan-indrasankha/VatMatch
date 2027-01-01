@@ -13,8 +13,6 @@ import lk.vatmatch.DatabaseTestBase;
 import lk.vatmatch.VatMatchApplication;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.WebApplicationType;
 import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.context.ConfigurableApplicationContext;
@@ -338,23 +336,61 @@ class StartupIT extends DatabaseTestBase {
     }
   }
 
-  @ParameterizedTest
-  @ValueSource(strings = {"INVITED", "DISABLED"})
+  @Test
   @Tag("R25")
-  void stopsWhenTheAddressChangesAndNoAdministratorIsActive(String state) throws Exception {
+  void doesNotLookAtTheSettingWhileAnAdministratorIsActive() throws Exception {
     String url = freshDatabase();
     try (var context = start(url, withoutDemo(ADMIN))) {
-      jdbcOf(context).update("UPDATE app_user SET state = ? WHERE username = 'admin'", state);
+      JdbcTemplate jdbc = jdbcOf(context);
+      jdbc.update(
+          "UPDATE app_user SET password_hash = ?, state = 'ACTIVE' WHERE username = 'admin'",
+          PREPARER_HASH);
+      jdbc.update(
+          "UPDATE app_user SET email = 'worker@vatmatch.example' WHERE username = 'preparer'");
+    }
+
+    // The address of a preparer would stop a start without an active administrator.
+    try (var context = start(url, withoutDemo("--vatmatch.admin.email=worker@vatmatch.example"))) {
+      assertThat(
+              jdbcOf(context)
+                  .queryForList(
+                      "SELECT username || ' ' || role || ' ' || email FROM app_user"
+                          + " WHERE email IS NOT NULL ORDER BY username",
+                      String.class))
+          .containsExactly(
+              "admin ADMIN " + ADMIN_ADDRESS, "preparer PREPARER worker@vatmatch.example");
+    }
+  }
+
+  @Test
+  @Tag("R25")
+  void givesAnInvitedAdministratorTheCorrectedAddress() throws Exception {
+    String url = freshDatabase();
+    start(url, withoutDemo("--vatmatch.admin.email=mistyped.admin@vatmatch.example")).close();
+
+    try (var context = start(url, withoutDemo(ADMIN))) {
+      assertThat(administrators(jdbcOf(context)))
+          .containsExactly("admin Administrator " + ADMIN_ADDRESS + " INVITED -");
+    }
+  }
+
+  @Test
+  @Tag("R25")
+  void stopsWhenTheAddressChangesAndTheOnlyAdministratorIsDisabled() throws Exception {
+    String url = freshDatabase();
+    try (var context = start(url, withoutDemo(ADMIN))) {
+      jdbcOf(context).update("UPDATE app_user SET state = 'DISABLED' WHERE username = 'admin'");
     }
     String other = "somebody.else@vatmatch.example";
 
     assertThatThrownBy(() -> start(url, withoutDemo("--vatmatch.admin.email=" + other)))
-        .hasStackTraceContaining("no administrator is active")
+        .hasStackTraceContaining("the administrator is disabled")
         .satisfies(e -> assertThat(stackTraceOf(e)).doesNotContain(other, ADMIN_ADDRESS));
 
-    // The old setting still starts, and there is still one administrator.
+    // The old setting still starts, and nothing was changed.
     try (var context = start(url, withoutDemo(ADMIN))) {
-      assertThat(administrators(jdbcOf(context))).hasSize(1);
+      assertThat(administrators(jdbcOf(context)))
+          .containsExactly("admin Administrator " + ADMIN_ADDRESS + " DISABLED -");
     }
   }
 

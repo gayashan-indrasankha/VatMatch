@@ -150,12 +150,19 @@ class AccountSetup {
   }
 
   /**
-   * The account of VATMATCH_ADMIN_EMAIL, created as invited, without a password. It is created only
-   * while there is no administrator at all. The lock on the company row, taken before, lets two
-   * copies that start together do this one after the other.
+   * The account of VATMATCH_ADMIN_EMAIL, created as invited, without a password. The setting is for
+   * getting the first administrator in, so it is not looked at while one is active. While the
+   * invited one never chose a password, a changed setting changes the address, so that a mistyped
+   * one can be corrected. The lock on the company row, taken before, lets two copies that start
+   * together do this one after the other.
    */
   private void ensureAdministrator() {
     if (adminEmail.isEmpty()) {
+      return;
+    }
+    List<String> states =
+        jdbc.queryForList("SELECT state FROM app_user WHERE role = 'ADMIN'", String.class);
+    if (states.contains("ACTIVE")) {
       return;
     }
     List<String> roles =
@@ -169,21 +176,22 @@ class AccountSetup {
       }
       return;
     }
-    List<String> states =
-        jdbc.queryForList("SELECT state FROM app_user WHERE role = 'ADMIN'", String.class);
     if (states.isEmpty()) {
       jdbc.update(
           "INSERT INTO app_user (username, display_name, role, email, state)"
               + " VALUES ('admin', 'Administrator', 'ADMIN', ?, 'INVITED')",
           adminEmail);
-    } else if (states.contains("ACTIVE")) {
-      log.info(
-          "VATMATCH_ADMIN_EMAIL is not the address of an administrator. One is active already, so"
-              + " none is added.");
+    } else if (states.contains("INVITED")) {
+      // Without an active administrator nobody could invite another one, so this is the first.
+      jdbc.update(
+          "UPDATE app_user SET email = ? WHERE id ="
+              + " (SELECT min(id) FROM app_user WHERE role = 'ADMIN' AND state = 'INVITED')",
+          adminEmail);
+      log.info("The invited administrator got the new address of VATMATCH_ADMIN_EMAIL.");
     } else {
       throw new IllegalStateException(
-          "The setting VATMATCH_ADMIN_EMAIL is not the address of the administrator, and no"
-              + " administrator is active. A second one is not created, so the application stops.");
+          "The setting VATMATCH_ADMIN_EMAIL is not the address of the administrator, and the"
+              + " administrator is disabled. A second one is not created, so the application stops.");
     }
   }
 }

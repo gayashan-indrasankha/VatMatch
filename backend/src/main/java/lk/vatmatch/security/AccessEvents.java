@@ -10,7 +10,8 @@ import org.springframework.stereotype.Component;
 /**
  * The record of access, in the table access_event (R27). An event has its time, its kind, the
  * account if there is one, and the network address. It never has the text that was typed, because
- * people sometimes type a password where the name belongs.
+ * people sometimes type a password where the name belongs. An event of a demo account has no
+ * network address: the demo is public, and the addresses of its visitors are not needed.
  *
  * <p>The table is kept small here, when an event is written: events older than 90 days go, and so
  * do the oldest above a number. Demo accounts have a number of their own, so that visitors cannot
@@ -47,12 +48,14 @@ class AccessEvents {
             jdbc.queryForObject(
                 """
                 INSERT INTO access_event (occurred_at, kind, user_id, network_address)
-                VALUES (?, ?, (SELECT id FROM app_user WHERE username = ?), ?)
+                VALUES (?, ?, (SELECT id FROM app_user WHERE username = ?),
+                    CASE WHEN (SELECT demo FROM app_user WHERE username = ?) THEN NULL ELSE ? END)
                 RETURNING coalesce((SELECT demo FROM app_user WHERE id = user_id), false)
                 """,
                 Boolean.class,
                 now,
                 kind.name(),
+                username,
                 username,
                 networkAddress));
     jdbc.update("DELETE FROM access_event WHERE occurred_at < ?", now.minus(KEPT));

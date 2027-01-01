@@ -18,6 +18,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.dao.DataAccessException;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.session.jdbc.JdbcIndexedSessionRepository;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
@@ -37,6 +38,8 @@ class AccessEventIT extends DatabaseTestBase {
 
   @Autowired MockMvc mvc;
   @Autowired JdbcTemplate jdbc;
+  @Autowired AccessEvents accessEvents;
+  @Autowired JdbcIndexedSessionRepository sessions;
 
   @BeforeEach
   void noEvents() {
@@ -44,24 +47,51 @@ class AccessEventIT extends DatabaseTestBase {
   }
 
   @Test
-  void keepsEverySignInFailedSignInAndSignOutWithTimeAccountAndAddress() throws Exception {
+  void keepsEverySignInFailedSignInAndSignOutWithTimeAndAccount() throws Exception {
     Cookie session = signIn(NAME, PASSWORD, 200);
     signIn(NAME, "not-the-password", 401);
     signIn("nobody-has-this-name", "not-the-password", 401);
     assertThat(send(post("/api/logout").cookie(session))).isEqualTo(204);
 
+    // A demo account has no address: the demo is public, and its visitors' addresses are not
+    // needed.
     assertThat(events())
         .containsExactly(
-            "SIGNED_IN " + NAME + " " + ADDRESS,
-            "SIGN_IN_FAILED " + NAME + " " + ADDRESS,
+            "SIGNED_IN " + NAME + " -",
+            "SIGN_IN_FAILED " + NAME + " -",
             "SIGN_IN_FAILED - " + ADDRESS,
-            "SIGNED_OUT " + NAME + " " + ADDRESS);
+            "SIGNED_OUT " + NAME + " -");
     assertThat(
             jdbc.queryForObject(
                 "SELECT count(*) FROM access_event WHERE occurred_at BETWEEN"
                     + " now() - interval '1 minute' AND now() + interval '1 minute'",
                 Integer.class))
         .isEqualTo(4);
+  }
+
+  /** In demo mode no password opens a real account, so its events are written as a sign-in does. */
+  @Test
+  void keepsTheNetworkAddressOfAnAccountThatIsNotADemoAccount() throws Exception {
+    jdbc.update(
+        "INSERT INTO app_user (username, password_hash, display_name, role, email) VALUES"
+            + " ('real-person', 'no password opens this', 'Real Person', 'ADMIN',"
+            + " 'real.person@vatmatch.example')");
+    try {
+      accessEvents.add(AccessEvents.Kind.SIGNED_IN, "real-person", ADDRESS);
+      accessEvents.add(AccessEvents.Kind.SIGN_IN_FAILED, "real-person", ADDRESS);
+      Long id =
+          jdbc.queryForObject("SELECT id FROM app_user WHERE username = 'real-person'", Long.class);
+      assertThat(send(post("/api/logout").cookie(SignIn.sessionOf(sessions, id)))).isEqualTo(204);
+
+      assertThat(events())
+          .containsExactly(
+              "SIGNED_IN real-person " + ADDRESS,
+              "SIGN_IN_FAILED real-person " + ADDRESS,
+              "SIGNED_OUT real-person " + ADDRESS);
+    } finally {
+      jdbc.update("DELETE FROM access_event");
+      jdbc.update("DELETE FROM app_user WHERE username = 'real-person'");
+    }
   }
 
   @Test
@@ -99,7 +129,7 @@ class AccessEventIT extends DatabaseTestBase {
         .isInstanceOf(DataAccessException.class)
         .hasStackTraceContaining("rows in access_event cannot be changed or deleted");
 
-    assertThat(events()).containsExactly("SIGN_IN_FAILED " + NAME + " " + ADDRESS);
+    assertThat(events()).containsExactly("SIGN_IN_FAILED " + NAME + " -");
   }
 
   @Test
@@ -164,7 +194,8 @@ class AccessEventIT extends DatabaseTestBase {
 
   private List<String> events() {
     return jdbc.queryForList(
-        "SELECT e.kind || ' ' || coalesce(u.username, '-') || ' ' || e.network_address"
+        "SELECT e.kind || ' ' || coalesce(u.username, '-') || ' '"
+            + " || coalesce(e.network_address, '-')"
             + " FROM access_event e LEFT JOIN app_user u ON u.id = e.user_id ORDER BY e.id",
         String.class);
   }

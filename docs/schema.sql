@@ -301,7 +301,7 @@ CREATE TABLE access_event (
         CONSTRAINT access_event_kind_check CHECK (kind IN ('SIGNED_IN', 'SIGN_IN_FAILED', 'SIGNED_OUT')),
     user_id         bigint REFERENCES app_user,  -- empty when no account was meant
     by_user_id      bigint REFERENCES app_user,  -- the administrator who did it to that account
-    network_address text NOT NULL
+    network_address text                         -- empty (NULL) for a demo account
 );
 CREATE INDEX access_event_time ON access_event (occurred_at);
 
