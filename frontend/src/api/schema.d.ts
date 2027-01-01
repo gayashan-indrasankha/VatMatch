@@ -21,6 +21,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sign-in": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * The first step, with the email address and the password (R23, R26)
+         * @description If both are right, a code is sent to the address, and the answer sets the cookie VATMATCH_SIGN_IN
+         *     (HttpOnly, Secure, SameSite=Strict, path /api/sign-in). A demo account gets no email, and the code is
+         *     in the answer. A sign-in does not end an older one that still waits for its code.
+         */
+        post: operations["signIn"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sign-in/code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * The second step, with the code (R23, R26)
+         * @description A code works once, for 10 minutes and five tries. The right one starts a session and sets new SESSION
+         *     and XSRF-TOKEN cookies. A body that does not fit the schema does not use up a try.
+         */
+        post: operations["signInWithCode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sign-in/resend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send a new code for the same sign-in (R23, R26)
+         * @description The new code replaces the old one and works for 10 minutes. The five tries are not given back. It works
+         *     at most three times, and not within 30 seconds of the last code. It takes no body.
+         */
+        post: operations["resendCode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/login": {
         parameters: {
             query?: never;
@@ -30,7 +94,11 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Sign in (R17) */
+        /**
+         * Sign in with a username and a password alone. Only until the screens have moved to /api/sign-in (R17)
+         * @description Only the demo accounts in demo mode, and outside demo mode the two accounts of the settings. Every
+         *     other account is refused, also if it has the same username.
+         */
         post: operations["login"];
         delete?: never;
         options?: never;
@@ -509,13 +577,35 @@ export interface components {
         };
         DemoAccount: {
             username: string;
+            /** @description The address to sign in with. Nothing is ever sent to it */
+            email: string;
             password: string;
             displayName: string;
             role: components["schemas"]["Role"];
         };
         Login: {
             username: string;
+            /** @description At most 72 bytes in UTF-8 */
             password: string;
+        };
+        Credentials: {
+            email: string;
+            /** @description At most 72 bytes in UTF-8 */
+            password: string;
+        };
+        Code: {
+            code: string;
+        };
+        CodeSent: {
+            /**
+             * @description The address with most of it hidden, for the screen
+             * @example n***@example.com
+             */
+            sentTo: string;
+            /** @description How long to wait before a new code can be asked for */
+            resendAfterSeconds: number;
+            /** @description The code itself, for a demo account only, which gets no email. Null for every other account */
+            demoCode: string | null;
         };
         User: {
             username: string;
@@ -878,7 +968,7 @@ export interface components {
             detail?: string;
             instance?: string;
             /** @enum {string} */
-            code: "INVALID_REQUEST" | "FILE_REFUSED" | "REMOVALS_NOT_CONFIRMED" | "NOT_SIGNED_IN" | "WRONG_ROLE" | "NOT_FOUND" | "CSRF_TOKEN_MISSING" | "NOT_A_MISMATCH" | "RECORDS_CHANGED" | "KEY_REUSED" | "TOO_LARGE" | "DEMO_FULL" | "BUSY" | "UNEXPECTED_ERROR";
+            code: "INVALID_REQUEST" | "FILE_REFUSED" | "REMOVALS_NOT_CONFIRMED" | "NOT_SIGNED_IN" | "WRONG_ROLE" | "NOT_FOUND" | "CSRF_TOKEN_MISSING" | "NOT_A_MISMATCH" | "RECORDS_CHANGED" | "KEY_REUSED" | "TOO_LARGE" | "DEMO_FULL" | "BUSY" | "UNEXPECTED_ERROR" | "TOO_MANY_ATTEMPTS" | "WRONG_CODE" | "SIGN_IN_OVER" | "NO_TRIES_LEFT";
         };
         RemovalsProblem: components["schemas"]["Problem"] & {
             /** @description Send this as confirmedRemovals to go ahead */
@@ -1000,7 +1090,10 @@ export interface components {
             };
         };
     };
-    headers: never;
+    headers: {
+        /** @description Seconds to wait */
+        RetryAfter: number;
+    };
     pathItems: never;
 }
 export type $defs = Record<string, never>;
@@ -1021,6 +1114,169 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Info"];
+                };
+            };
+        };
+    };
+    signIn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Credentials"];
+            };
+        };
+        responses: {
+            /** @description The code was sent. Nobody is signed in yet */
+            202: {
+                headers: {
+                    /** @description The cookie VATMATCH_SIGN_IN for the next step */
+                    "Set-Cookie"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CodeSent"];
+                };
+            };
+            /** @description A field is missing or too long, has the character zero, or the password is longer than 72 bytes (code INVALID_REQUEST) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description The email address or the password is wrong (code NOT_SIGNED_IN). The same answer for an unknown
+             *     address, a wrong password, an invited or disabled account, a demo account outside demo mode, and a
+             *     person's account on a copy that cannot send emails.
+             */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            413: components["responses"]["TooLarge"];
+            /**
+             * @description A limit was reached (code TOO_MANY_ATTEMPTS): wrong passwords for this address from this network
+             *     address, wrong passwords from this network address, or sign-ins started from it. After the right
+             *     password also: too many wrong codes or too many codes sent for the account.
+             */
+            429: {
+                headers: {
+                    "Retry-After": components["headers"]["RetryAfter"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    signInWithCode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Code"];
+            };
+        };
+        responses: {
+            /** @description Signed in */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["User"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            /**
+             * @description WRONG_CODE: the code is wrong, and another try is left.
+             *     NO_TRIES_LEFT: the fifth try was wrong, or all five were used before. Start again with the password.
+             *     SIGN_IN_OVER: there is no pending sign-in. The cookie is missing, the 10 minutes are over, the code
+             *     was already used, or the account changed. Start again with the password.
+             */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            413: components["responses"]["TooLarge"];
+            /** @description The account had too many wrong codes (code TOO_MANY_ATTEMPTS) */
+            429: {
+                headers: {
+                    "Retry-After": components["headers"]["RetryAfter"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    resendCode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A new code was sent */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CodeSent"];
+                };
+            };
+            /**
+             * @description SIGN_IN_OVER: there is no pending sign-in, or the account changed.
+             *     NO_TRIES_LEFT: all five tries were used.
+             */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            413: components["responses"]["TooLarge"];
+            /**
+             * @description A limit was reached (code TOO_MANY_ATTEMPTS). The last code was sent less than 30 seconds ago, all
+             *     three new codes were used (Retry-After is then the time until this sign-in ends), or the account had
+             *     too many wrong codes or codes sent.
+             */
+            429: {
+                headers: {
+                    "Retry-After": components["headers"]["RetryAfter"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -1047,9 +1303,20 @@ export interface operations {
                     "application/json": components["schemas"]["User"];
                 };
             };
+            400: components["responses"]["BadRequest"];
             401: components["responses"]["NotSignedIn"];
             403: components["responses"]["Forbidden"];
             413: components["responses"]["TooLarge"];
+            /** @description Too many wrong passwords for this username or from this network address (code TOO_MANY_ATTEMPTS) */
+            429: {
+                headers: {
+                    "Retry-After": components["headers"]["RetryAfter"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
         };
     };
     logout: {
