@@ -58,7 +58,7 @@ The idempotency key is a unique column. A retry with the same key finds the save
 
 ## What became of decisions 7 and 16
 
-When the documents were compared with the code on 1 January 2027, the code used plain SQL through `JdbcTemplate` everywhere, and Hibernate nowhere. So there is only one way of reading data to learn, and the reason in decision 16 that names Hibernate does not apply. The order, deleting before inserting, is still needed. Gayashan has not decided yet whether the unused library is removed or used.
+When the documents were compared with the code on 1 January 2027, the code used plain SQL through `JdbcTemplate` everywhere, and Hibernate nowhere. So there is only one way of reading data to learn, and the reason in decision 16 that names Hibernate does not apply. The order, deleting before inserting, is still needed. Gayashan decided on the same day to remove the unused library before the first release, and VM-71 did that.
 
 ## 10. The database refuses what must never happen
 
