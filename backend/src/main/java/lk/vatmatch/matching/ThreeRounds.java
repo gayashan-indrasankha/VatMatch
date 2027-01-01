@@ -29,21 +29,23 @@ final class ThreeRounds {
   /** Round 1 and round 2 differ only in the kind of number and in the reason they give. */
   private void sameOrShort(Kind kind, Reason reason) {
     Map<Integer, List<Entry>> claims = new TreeMap<>();
-    for (Entry entry : state.entries()) {
-      if (!state.isOpen(entry)) {
-        continue;
-      }
-      List<Known> found = findByNumberAndAmount(entry, kind);
-      if (found.size() > 1) {
-        state.unclear(entry, Reason.SEVERAL_INVOICES_FIT, found);
-      } else if (found.size() == 1) {
-        decide(entry, found.get(0), claims);
+    for (List<Entry> sameNumber : state.openByNumber()) {
+      Selection ofKind = ofKind(sameNumber.get(0), kind);
+      for (Entry entry : sameNumber) {
+        Selection found = ofKind.agreeing(entry.line().net(), entry.line().vat());
+        int count = found.count();
+        if (count > 1) {
+          state.unclear(entry, Reason.SEVERAL_INVOICES_FIT, found);
+        } else if (count == 1) {
+          decide(entry, found.first(1).get(0), claims);
+        }
       }
     }
-    // The entries are in order of "earliest record first", so the first claimer is the earliest.
     for (Map.Entry<Integer, List<Entry>> claim : claims.entrySet()) {
       Known invoice = index.all().get(claim.getKey());
       List<Entry> claimers = claim.getValue();
+      // Records were taken number by number. The earliest record has the smallest position.
+      claimers.sort(Comparator.comparingInt(Entry::position));
       state.matched(claimers.get(0), invoice, reason);
       for (Entry later : claimers.subList(1, claimers.size())) {
         state.possibleDuplicate(later, invoice);
@@ -52,32 +54,15 @@ final class ThreeRounds {
     }
   }
 
-  private List<Known> findByNumberAndAmount(Entry entry, Kind kind) {
-    PurchaseLine line = entry.line();
-    String last = entry.number().lastGroup();
-    List<Known> found = new ArrayList<>();
-    if (last == null) {
-      return found;
+  /** The invoices of this supplier with a number of this kind against the record's number. */
+  private Selection ofKind(Entry entry, Kind kind) {
+    String supplierTin = entry.line().supplierTin();
+    Selection same = index.sameNumber(supplierTin, entry.number());
+    if (kind == Kind.SAME) {
+      return same;
     }
-    // Walk the shorter of the two lists. Both are in order, so both give the same answer. Without
-    // this, thousands of invoices with one tidied number are all looked at for every record.
-    List<Known> sameLastGroup = index.withLastGroup(line.supplierTin(), last);
-    // The size is known from the buckets, so the list of amounts is built only when it is walked.
-    boolean walkAmounts =
-        index.agreeingAtMost(line.supplierTin(), line.vat()) < sameLastGroup.size();
-    List<Known> walked =
-        walkAmounts ? index.agreeing(line.supplierTin(), line.net(), line.vat()) : sameLastGroup;
-    for (Known known : walked) {
-      if (entry.number().kindAgainst(known.number()) == kind && agrees(line, known)) {
-        found.add(known);
-      }
-    }
-    return found;
-  }
-
-  private static boolean agrees(PurchaseLine line, Known invoice) {
-    InvoiceLine i = invoice.line();
-    return Amounts.agree(line.net(), line.vat(), i.netLeft(), i.vatLeft());
+    // Every number that is the same or a short form, without the ones that are the same.
+    return index.numberFits(supplierTin, entry.number()).without(same);
   }
 
   /** The table of "3. Match in three rounds" for exactly one invoice found. */
@@ -92,10 +77,8 @@ final class ThreeRounds {
   /** Round 3 is stricter: two checks come before the table, and shared claims are all unclear. */
   private void mistyped() {
     Map<Integer, List<Entry>> claims = new TreeMap<>();
-    for (Entry entry : state.entries()) {
-      if (state.isOpen(entry)) {
-        mistypedOne(entry, claims);
-      }
+    for (List<Entry> sameNumber : state.openByNumber()) {
+      mistypedNumber(sameNumber, claims);
     }
     for (Map.Entry<Integer, List<Entry>> claim : claims.entrySet()) {
       Known invoice = index.all().get(claim.getKey());
@@ -105,34 +88,47 @@ final class ThreeRounds {
         state.markUsed(invoice);
       } else {
         for (Entry claimer : claimers) {
-          state.unclear(claimer, Reason.SEVERAL_RECORDS_FIT, List.of(invoice));
+          state.unclear(claimer, Reason.SEVERAL_RECORDS_FIT, invoice);
         }
       }
     }
   }
 
-  private void mistypedOne(Entry entry, Map<Integer, List<Entry>> claims) {
-    PurchaseLine line = entry.line();
-    Known mistyped =
-        index.firstMistyped(line.supplierTin(), entry.number(), line.net(), line.vat());
-    if (mistyped == null) {
-      return; // waits for the check of what is left
+  /** Round 3 for the records of one supplier with one tidied number. */
+  private void mistypedNumber(List<Entry> sameNumber, Map<Integer, List<Entry>> claims) {
+    String supplierTin = sameNumber.get(0).line().supplierTin();
+    InvoiceNumber number = sameNumber.get(0).number();
+    // Each is worked out for the first record that needs it.
+    Selection mistyped = null;
+    Selection fits = null;
+    for (Entry entry : sameNumber) {
+      Selection agreeing = index.agreeing(supplierTin, entry.line().net(), entry.line().vat());
+      if (agreeing.isEmpty()) {
+        continue; // waits for the check of what is left
+      }
+      if (mistyped == null) {
+        mistyped = index.mistyped(supplierTin, number);
+      }
+      Selection found = agreeing.also(mistyped);
+      if (found.isEmpty()) {
+        continue;
+      }
+      // Check 1: the amounts point to several invoices of this supplier.
+      if (agreeing.count() > 1) {
+        state.unclear(entry, Reason.SEVERAL_INVOICES_FIT, agreeing);
+        continue;
+      }
+      Known invoice = found.first(1).get(0);
+      // Check 2: the number is exactly, or in short form, another invoice of this supplier.
+      if (fits == null) {
+        fits = index.numberFits(supplierTin, number);
+      }
+      if (!fits.isEmpty()) {
+        // The mistyped invoice is not one of them: its number is neither the same nor a short form.
+        state.unclear(entry, Reason.NUMBER_AND_AMOUNT_DISAGREE, fits, invoice);
+      } else {
+        decide(entry, invoice, claims);
+      }
     }
-    List<Known> agreeing = index.agreeing(line.supplierTin(), line.net(), line.vat());
-    // Check 1: the amounts point to several invoices of this supplier.
-    if (agreeing.size() > 1) {
-      state.unclear(entry, Reason.SEVERAL_INVOICES_FIT, agreeing);
-      return;
-    }
-    // Check 2: the number is exactly, or in short form, another invoice of this supplier.
-    List<Known> others = index.numberFits(line.supplierTin(), entry.number());
-    if (!others.isEmpty()) {
-      List<Known> both = new ArrayList<>(others);
-      both.add(mistyped);
-      both.sort(Comparator.comparingInt(Known::rank));
-      state.unclear(entry, Reason.NUMBER_AND_AMOUNT_DISAGREE, both);
-      return;
-    }
-    decide(entry, mistyped, claims);
   }
 }

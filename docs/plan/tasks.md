@@ -52,7 +52,7 @@ Sizes are estimates of the agents' time from start to merge, with checks, review
 | [VM-32](#vm-32-fix-what-the-review-found) | Fix what the review found | backend-engineer | M | 6 | VM-31, VM-64, VM-65 | - |
 | [VM-61](#vm-61-fix-the-screen-findings-of-the-review) | Fix the screen findings of the review | frontend-engineer | S | 6 | VM-31 | - |
 | [VM-62](#vm-62-fix-the-delivery-findings-of-the-review) | Fix the delivery findings of the review | platform-engineer | S | 6 | VM-31 | - |
-| [VM-63](#vm-63-fix-the-matching-findings-of-the-review) | Fix the matching findings of the review | matching-engineer | S | 6 | VM-31 | - |
+| [VM-63](#vm-63-fix-the-matching-findings-of-the-review) | Fix the matching findings of the review | matching-engineer | M | 6 | VM-31 | - |
 | [VM-33](#vm-33-write-the-readme-and-the-runbook) | Write the README and the runbook | lead | M | 6 | VM-29, VM-31 | - |
 | [VM-66](#vm-66-plan-the-last-fixes-before-going-live) | Plan the last fixes before going live | lead | S | 6 | VM-62 | - |
 | [VM-67](#vm-67-give-the-advice-to-reset-only-once) | Give the advice to reset only once | frontend-engineer | S | 6 | VM-61, VM-66 | - |
@@ -697,6 +697,10 @@ Fixes for the Medium findings 1.3 and 1.4 of docs/status/findings.md, each with 
   - The index of 1.4 keeps a bounded number of keys for each invoice, shown by a test with numbers of 40 alternating letters and digits
   - No matching result changes: the evaluation gives the same numbers as before
   - If a fix would change a matching rule, the engineer stops and says so
+  - Decided by Gayashan on 30 December 2026: both known limits of docs/learn/matching.md are fixed before the repository is public. The two months are in tests that failed first
+  - Memory: 20,000 records with different numbers that are each a short form of all 20,000 invoices are matched with a heap of 650 MB. A test shows that the places kept in lists stay within a fixed number for each record and invoice, whatever the numbers are
+  - Speed: 20,000 records of one supplier, whose amounts agree with only about one in ten of 20,000 invoices, are matched within the 5 second limit of MatcherSpeedTest. The time of both months with 50,000 records and a heap of 650 MB is measured on the PC and written in docs/learn/matching.md, with what is still slow
+  - A test compares the results, the counts and the possible invoices with a plain walk over all invoices, for made-up months with amounts at the edges of Rs 1.00
 
 ## VM-33 Write the README and the runbook
 

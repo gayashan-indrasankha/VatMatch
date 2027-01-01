@@ -6,7 +6,7 @@ import java.util.Optional;
 /** The amount rule of "2. Compare two numbers" in docs/design.md. */
 final class Amounts {
 
-  private static final BigDecimal TOLERANCE = new BigDecimal("1.00");
+  static final BigDecimal TOLERANCE = new BigDecimal("1.00");
 
   private Amounts() {}
 
@@ -38,7 +38,7 @@ final class Amounts {
     return vatFar ? Optional.of(Difference.VAT) : Optional.empty();
   }
 
-  private static boolean somethingLeft(BigDecimal netLeft, BigDecimal vatLeft) {
+  static boolean somethingLeft(BigDecimal netLeft, BigDecimal vatLeft) {
     return netLeft.signum() > 0 && vatLeft.signum() > 0;
   }
 
