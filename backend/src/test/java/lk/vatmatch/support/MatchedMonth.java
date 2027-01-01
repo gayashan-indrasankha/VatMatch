@@ -26,12 +26,12 @@ public final class MatchedMonth {
   }
 
   /**
-   * From now on, the name "approver" belongs to another user with the role of an approver. A
-   * session that is already signed in as "approver" then acts as that other user, because the
-   * server looks the user up by name. The application lets only two accounts sign in, so a second
-   * approver cannot sign in, but this is how the server sees one.
+   * From now on, the name "approver" belongs to another user with the role of an approver, who has
+   * the same password. The application lets only two names sign in, so this is how a second
+   * approver signs in. A session of the first one no longer counts after it, because a session
+   * keeps the account and its name has changed.
    */
-  public static void makeTheSignedInApproverAnotherUser(JdbcTemplate jdbc) {
+  public static void giveTheNameApproverToAnotherUser(JdbcTemplate jdbc) {
     jdbc.update(
         "INSERT INTO app_user (username, password_hash, display_name, role)"
             + " SELECT ?, password_hash, 'Second Approver', 'APPROVER' FROM app_user"
