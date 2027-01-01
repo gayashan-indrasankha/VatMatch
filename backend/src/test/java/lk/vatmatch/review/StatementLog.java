@@ -16,7 +16,7 @@ import org.springframework.boot.test.context.TestConfiguration;
  * the account come with every signed-in request, whatever it asks for.
  */
 @TestConfiguration
-class StatementLog implements BeanPostProcessor {
+public class StatementLog implements BeanPostProcessor {
 
   private final List<String> statements = new CopyOnWriteArrayList<>();
 
@@ -57,11 +57,11 @@ class StatementLog implements BeanPostProcessor {
     statements.add(sql);
   }
 
-  List<String> statements() {
+  public List<String> statements() {
     return statements;
   }
 
-  void clear() {
+  public void clear() {
     beforeEach = null;
     statements.clear();
   }

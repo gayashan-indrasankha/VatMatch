@@ -12,7 +12,6 @@ import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.InternalAuthenticationServiceException;
-import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 
 /** A person with the right password is not told it is wrong when the database is down (R17). */
 @Tag("R17")
@@ -29,10 +28,9 @@ class SignInFailureTest {
         },
         null,
         null,
-        new CookieCsrfTokenRepository(),
-        null,
         events,
-        new Mode(false));
+        new Mode(false),
+        mock(SignInLimits.class));
   }
 
   @Test

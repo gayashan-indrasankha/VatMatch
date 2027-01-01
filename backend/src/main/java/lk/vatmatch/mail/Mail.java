@@ -68,6 +68,11 @@ public class Mail implements DisposableBean {
     return threads;
   }
 
+  /** Whether a mail server is set, so that a message has somewhere to go. */
+  public boolean isSetUp() {
+    return sender != null;
+  }
+
   /**
    * Returns at once. Inside a transaction the message leaves only after the commit, and not at all
    * after a rollback.

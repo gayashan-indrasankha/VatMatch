@@ -5,8 +5,8 @@ import type { DemoAccount, Import, Info, MonthSummary, Overview, Problem, User }
 export const server = setupServer();
 
 export const demoAccounts: DemoAccount[] = [
-  { username: 'nimal', password: 'demo-pass-1', displayName: 'Nimal', role: 'PREPARER' },
-  { username: 'kamala', password: 'demo-pass-2', displayName: 'Kamala', role: 'APPROVER' },
+  { username: 'nimal', email: 'nimal@vatmatch.example', password: 'demo-pass-1', displayName: 'Nimal', role: 'PREPARER' },
+  { username: 'kamala', email: 'kamala@vatmatch.example', password: 'demo-pass-2', displayName: 'Kamala', role: 'APPROVER' },
 ];
 
 export const info = (demo: boolean): Info => ({ version: '1.0.0', commit: 'abc1234', demo, mail: false, demoAccounts: demo ? demoAccounts : [] });

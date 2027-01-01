@@ -73,7 +73,10 @@ class RoleMatrixIT extends DatabaseTestBase {
             "/swagger-ui/index.html")) {
       rows.add(new Row(HttpMethod.GET, path, YES, YES, YES, YES));
     }
-    rows.add(new Row(HttpMethod.POST, "/api/login", YES, YES, YES, YES));
+    for (String path :
+        List.of("/api/login", "/api/sign-in", "/api/sign-in/code", "/api/sign-in/resend")) {
+      rows.add(new Row(HttpMethod.POST, path, YES, YES, YES, YES));
+    }
     // Every signed-in person
     rows.add(new Row(HttpMethod.POST, "/api/logout", 401, YES, YES, YES));
     for (String path :
@@ -482,8 +485,13 @@ class RoleMatrixIT extends DatabaseTestBase {
           if (session != null) {
             request.cookie(session);
           }
-          int status = mvc.perform(request).andReturn().getResponse().getStatus();
-          if (expected == YES) {
+          var answer = mvc.perform(request).andReturn().getResponse();
+          int status = answer.getStatus();
+          if (expected == YES && row.path().equals("/api/sign-in/resend")) {
+            // Open to everybody, and it answers for itself that there is no sign-in to go on with.
+            // A refusal by the rules would have the code NOT_SIGNED_IN.
+            assertThat(answer.getContentAsString()).as(name).contains("SIGN_IN_OVER");
+          } else if (expected == YES) {
             assertThat(status).as(name).isNotIn(401, 403);
           } else {
             assertThat(status).as(name).isEqualTo(expected);

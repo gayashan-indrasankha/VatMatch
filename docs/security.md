@@ -82,7 +82,7 @@ This table is the source for `RoleMatrixIT`. The test calls every endpoint as ea
 
 | Endpoint | Nobody signed in | Preparer | Approver | Administrator |
 |---|---|---|---|---|
-| `GET /api/info`, `POST /api/login`, the screens, `/actuator/health/**`, `/v3/api-docs/**`, `/v3/api-docs.yaml`, `/swagger-ui.html`, `/swagger-ui/**` | Yes | Yes | Yes | Yes |
+| `GET /api/info`, `POST /api/login`, `POST /api/sign-in`, `POST /api/sign-in/code`, `POST /api/sign-in/resend`, the screens, `/actuator/health/**`, `/v3/api-docs/**`, `/v3/api-docs.yaml`, `/swagger-ui.html`, `/swagger-ui/**` | Yes | Yes | Yes | Yes |
 | `POST /api/logout`, `GET /api/me`, `GET /api/history`, `GET /api/record-history` | 401 | Yes | Yes | Yes |
 | `GET /api/months`, and below `/api/months/{month}`: `GET overview`, `suppliers`, `records`, `supplier-list`, `supplier-list.csv` | 401 | Yes | Yes | Yes |
 | `GET /api/records/{id}`, `GET /api/imports`, `GET /api/imports/{id}/problems` | 401 | Yes | Yes | Yes |
@@ -95,7 +95,8 @@ This table is the source for `RoleMatrixIT`. The test calls every endpoint as ea
 
 - An administrator reads every screen, and does none of the work of the two roles: no import, note, approval or reset (R25). The database refuses an import or an approval in that name as well.
 - A refused approval or upload because of the role is written to the history, with the user's name. A missing CSRF token is refused with its own code and is not written there, because it says nothing about the person.
-- Passwords are stored as BCrypt hashes. A wrong name and a wrong password get the same answer.
+- Passwords are stored as BCrypt hashes. A wrong name and a wrong password get the same answer. A password above 72 bytes is refused, because BCrypt reads no more.
+- The two addresses below `/api/sign-in` are open, but they act only for the browser that has the cookie of a pending sign-in. Without it `resend` and `code` answer 401 with the code SIGN_IN_OVER.
 - The API description is public on purpose, because it is part of the portfolio. It shows nothing that is not in this repository.
 
 Every page is sent with these headers. The styles exception is not needed, because Tailwind writes a normal style sheet.
@@ -108,6 +109,17 @@ Strict-Transport-Security: max-age=31536000
 ```
 
 The page of the API description (`/swagger-ui/**`) has the same policy. Opened on staging on 1 January 2027, it listed all 26 operations, and the browser blocked one inline style of the page. So it has no looser policy.
+
+## What the sign-in limits do not stop
+
+The limits are in [design.md](design.md#accounts-and-sign-in-step-by-step-r23-to-r27). They are weaker than a first reading suggests:
+
+- The windows of time are fixed, so around the end of one up to twice the number of attempts is possible.
+- Guessing one password from very many network addresses has no limit. A right guess shows itself, because the answer is 202, and no access event records it. The code still stops the sign-in.
+- Somebody who has a password can use up the codes or the wrong codes of its owner, hour after hour. Choosing a new password will reset this, and that comes with VM-80.
+- The table of counters keeps hashes of network addresses, also those of visitors of the demo. An IPv4 address is short enough to be found again from its hash. The rows are deleted when their time is over and somebody starts a sign-in.
+- People who share one network address share its limits.
+- On Azure the network address comes from the setting `SERVER_FORWARD_HEADERS_STRATEGY=native`, which only `deploy/environments.json` sets. Without it everybody would have the address of the proxy, and one stranger could use up the limits of all. That a forged `X-Forwarded-For` header is ignored on the live copy has not been checked. It is checked after the release of version 1.1.
 
 ## Secrets
 
@@ -138,7 +150,6 @@ VatMatch is not certified, not legally reviewed and not connected to a tax syste
 
 | Risk | Why it is acceptable |
 |---|---|
-| Sign-in attempts are not limited (until R26 is merged for version 1.1) | The demo passwords are public anyway, and the accounts only reach made-up data. A real company would need limits and two-step sign-in |
 | Any visitor can reset the demo while someone else uses it | It is a shared demo. The screen says so, and the history shows the reset |
 | The application's database user could empty the history with `TRUNCATE` | The demo reset needs it. A real system would use a second user for that |
 | Staging has the same public accounts | It has the same made-up data |

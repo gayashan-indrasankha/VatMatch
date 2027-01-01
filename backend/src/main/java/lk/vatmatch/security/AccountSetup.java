@@ -73,10 +73,14 @@ class AccountSetup {
   void ensureAccounts() {
     if (mode.demo()) {
       for (Info.DemoAccount demo : DemoAccounts.ALL) {
-        // Nobody can own an address that ends in .example, so nothing is ever sent to it.
-        String email = demo.username() + "@vatmatch.example";
         try {
-          save(demo.username(), demo.displayName(), demo.role(), demo.password(), null, email);
+          save(
+              demo.username(),
+              demo.displayName(),
+              demo.role(),
+              demo.password(),
+              null,
+              demo.email());
         } catch (DuplicateKeyException taken) {
           // A username is handled by the statement, so this is the address. The database error is
           // not kept as the cause, because its message has the address.
