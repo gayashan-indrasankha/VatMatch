@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { Pager } from './Pager';
 import css from '../index.css?raw';
 import { ResultLabel, type Outcome } from './ResultLabel';
-import { formatCents, formatMoney, formatMonth, toCents } from './money';
+import { agree, formatCents, formatMoney, formatMonth, toCents } from './money';
 
 describe('money', () => {
   it('adds whole cents and shows rupees with separators', () => {
@@ -13,6 +13,11 @@ describe('money', () => {
   });
   it('refuses text that is not an amount', () => {
     expect(() => toCents('18')).toThrow();
+  });
+  it('says that amounts agree up to Rs 1.00, as the matching rules do', () => {
+    expect(agree('1800.00', '1799.00')).toBe(true);
+    expect(agree('1799.00', '1800.00')).toBe(true);
+    expect(agree('1800.00', '1798.99')).toBe(false);
   });
   it('names a month', () => {
     expect(formatMonth('2026-10')).toBe('October 2026');
@@ -54,6 +59,7 @@ describe('ResultLabel', () => {
 describe('the colours of text', () => {
   it.each([
     ['ink', 'canvas'], ['ink-2', 'canvas'], ['ink-3', 'canvas'], ['ink-2', 'line'], ['ink-3', 'teal-faint'], ['ink', 'teal-soft'], ['ink', 'red-soft'], ['ink', 'amber-soft'],
+    ['blue-ink', 'red-soft'], ['ink-2', 'red-soft'], ['ink-2', 'blue-soft'],
     ['blue-ink', 'canvas'], ['blue-ink', 'blue-soft'], ['blue-ink', 'teal-faint'], ['white', 'blue-fill'], ['white', 'blue-dark'], ['white', 'red'], ['white', 'red-ink'],
     ['white', 'navy'], ['white', 'navy-2'], ['navy-ink', 'navy'], ['navy-ink', 'navy-2'],
   ])('%s on %s has a contrast of at least 4.5', (text, background) => {

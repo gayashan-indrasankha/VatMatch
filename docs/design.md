@@ -556,7 +556,7 @@ Preparer: Nimal (demo) Not reported        160   Rs 861,940.65
 [Sign out]             Unclear              88   Rs 224,700.00    Latest uploads
 ```
 
-The bar shows how the records are split over the three groups below it, by their number. The groups name the numbers, so the bar is hidden from a screen reader. Approved and Waiting for approval show the VAT to claim, which comes from the suppliers' documents. The other amounts are the company's own, because they are the ones in question. In place of the two upload buttons, an approver has one button, "Check and approve", which opens the matched records that wait.
+The bar shows how the records are split over the three groups below it, by their number. The groups name the numbers, so the bar is hidden from a screen reader. Approved and Waiting for approval show the VAT to claim, which comes from the suppliers' documents. The other amounts are the company's own, because they are the ones in question. In place of the two upload buttons, an approver has one button, "Check and approve", which opens the matched records that wait. When none waits, the button is not there.
 
 The Records screen for an approver:
 
@@ -591,7 +591,7 @@ Net                  Rs 40,000.00  ≠  Rs 35,000.00 (40,000.00 less 5,000.00)  
 VAT                   Rs 7,200.00  ≠  Rs 6,300.00 (7,200.00 less 900.00)       Matched became Amount differs
 ```
 
-Both sides meet at a sign. `=` means the same, `≠` marks a line in red where the sides disagree, and `≈` in teal stands where a matched record has a small difference that the rules accept. When a number has one slip, the figures that differ are marked in teal in both numbers. The signs are for the eye only, because both values stand next to them as text.
+Both sides meet at a sign. The signs follow the matching rules, whatever the result of the record is. `=` means the same. `≈` in teal is a small difference that the rules accept: a number that is a short form, written differently or one slip away, or an amount within Rs 1.00. `≠` marks an amount in red that is further away, or any amount when nothing is left on the invoice. A dash stands where there is no invoice, and where only the dates differ, because the date does not decide whether an invoice fits. When a number has one slip, the characters that differ are marked in teal in both numbers, without what the rules ignore. The signs are for the eye only, because both values stand next to them as text.
 
 How it must behave:
 

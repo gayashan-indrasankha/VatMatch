@@ -45,7 +45,7 @@ const SIGN = {
 
 export type Comparison = keyof typeof SIGN;
 
-/** Equal, nearly equal or not equal, between the two sides. Both values stand next to it, so it is hidden from a screen reader. */
+/** Equal, nearly equal, not equal, or a dash when nothing is compared, between the two sides. Both values stand next to it, so it is hidden from a screen reader. */
 export function Sign({ of, className = 'size-4' }: { of: Comparison; className?: string }) {
   return (
     <svg aria-hidden="true" viewBox="0 0 16 16" className={`shrink-0 fill-none stroke-current stroke-[1.7] ${className}`} strokeLinecap="round" strokeLinejoin="round">

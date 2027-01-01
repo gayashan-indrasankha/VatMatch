@@ -4,7 +4,7 @@ import { Link, useParams } from 'react-router';
 import { ApiError, getRecord } from '../../api/client';
 import type { Invoice, RecordDetail } from '../../api/types';
 import { Sign, type Comparison } from '../../ui/icons';
-import { formatCents, formatDate, formatDateTime, formatMoney, formatMonth, isMonth, plural, toCents } from '../../ui/money';
+import { agree, formatCents, formatDate, formatDateTime, formatMoney, formatMonth, isMonth, plural, toCents } from '../../ui/money';
 import { ResultLabel } from '../../ui/ResultLabel';
 import { Screen, partHeading } from '../../ui/Screen';
 import { Empty, Loading, NotAMonth, QueryError } from '../../ui/states';
@@ -18,19 +18,33 @@ function less(original: string, left: string) {
   return taken === 0 ? null : `(${formatMoney(original).replace('Rs ', '')} less ${formatCents(taken).replace('Rs ', '')})`;
 }
 
-/** The two numbers with the part that differs marked, for a number that has one slip. Capitals do not count, as in the matching rules. */
+/** The groups of a number as the matching rules see them: letters or digits, without zeros at the start of a group of digits. */
+function groupsOf(number: string) {
+  return [...number.matchAll(/[A-Za-z]+|[0-9]+/g)].map((found) => {
+    const text = found[0].replace(/^0+(?=[0-9])/, '');
+    return { text: text.toUpperCase(), start: found.index + found[0].length - text.length };
+  });
+}
+
+/** The two numbers with the characters that differ marked, for a number that has one slip. What the rules ignore, such as capitals and separators, is not marked. */
 function slip(ours: string, theirs: string): [ReactNode, ReactNode] {
-  const a = ours.toUpperCase();
-  const b = theirs.toUpperCase();
+  const a = groupsOf(ours);
+  const b = groupsOf(theirs);
+  const at = a.findIndex((group, i) => group.text !== b[i]?.text);
+  const mine = a[at];
+  const other = b[at];
+  if (!mine || !other || a.length !== b.length) return [ours, theirs];
+  const shorter = Math.min(mine.text.length, other.text.length);
   let start = 0;
-  while (start < Math.min(a.length, b.length) && a[start] === b[start]) start += 1;
+  while (start < shorter && mine.text[start] === other.text[start]) start += 1;
   let end = 0;
-  while (end < Math.min(a.length, b.length) - start && a[a.length - 1 - end] === b[b.length - 1 - end]) end += 1;
-  const marked = (text: string) => {
-    const part = text.slice(start, text.length - end);
-    return <>{text.slice(0, start)}{part ? <mark className="rounded-[2px] bg-teal/25 text-ink">{part}</mark> : null}{text.slice(text.length - end)}</>;
+  while (end < shorter - start && mine.text.at(-1 - end) === other.text.at(-1 - end)) end += 1;
+  const marked = (number: string, group: { text: string; start: number }) => {
+    const from = group.start + start;
+    const to = group.start + group.text.length - end;
+    return <>{number.slice(0, from)}{to > from ? <mark className="rounded-[2px] bg-teal/25 text-ink">{number.slice(from, to)}</mark> : null}{number.slice(to)}</>;
   };
-  return [marked(ours), marked(theirs)];
+  return [marked(ours, mine), marked(theirs, other)];
 }
 
 const SIGN_LOOK: Record<Comparison, string> = { same: 'bg-line text-ink-2', accepted: 'bg-teal-soft text-teal-ink', different: 'bg-red text-white', nothing: 'bg-line text-ink-2' };
@@ -54,11 +68,16 @@ function Side({ name, ours, theirs, sign }: { name: string; ours: ReactNode; the
 function Sides({ detail, invoice }: { detail: RecordDetail; invoice: Invoice | null }) {
   const { record } = detail;
   const none = <span className="text-ink-3">No invoice</span>;
-  // A matched record can have a small difference that the rules accept, such as a short number or a few cents. That is not a fault.
-  // The amounts of an invoice that changed after the approval are no such small difference.
-  const accepted = record.result === 'MATCHED';
-  const compare = (same: boolean, fine = accepted): Comparison => (invoice === null ? 'nothing' : same ? 'same' : fine ? 'accepted' : 'different');
-  const amountFine = accepted && detail.approval?.changedLater !== true;
+  // The signs follow the matching rules. An invoice is only named here when its number fits, so the number is never a fault, and
+  // amounts agree within Rs 1.00. The server says which amounts differ when that is the result, also when nothing is left.
+  const numberSign: Comparison = !invoice ? 'nothing' : invoice.number === record.invoiceNumber ? 'same' : 'accepted';
+  // The date does not decide whether an invoice fits, so another date is neither accepted nor a fault.
+  const dateSign: Comparison = invoice?.issueDate === record.invoiceDate ? 'same' : 'nothing';
+  const amountSign = (name: 'NET' | 'VAT', ours: string, theirs: string | undefined): Comparison => {
+    if (theirs === undefined) return 'nothing';
+    const fits = record.difference ? record.difference !== 'BOTH' && record.difference !== name : agree(ours, theirs);
+    return !fits ? 'different' : ours === theirs ? 'same' : 'accepted';
+  };
   const [ourNumber, theirNumber] = invoice && record.reason === 'MISTYPED_NUMBER' ? slip(record.invoiceNumber, invoice.number) : [record.invoiceNumber, invoice?.number];
   return (
     <table className="w-full table-fixed border-separate border-spacing-0 tabular-nums">
@@ -71,10 +90,10 @@ function Sides({ detail, invoice }: { detail: RecordDetail; invoice: Invoice | n
         </tr>
       </thead>
       <tbody>
-        <Side name="Invoice number" sign={compare(invoice?.number === record.invoiceNumber)} ours={<span className="number wrap-anywhere max-sm:text-2xs">{ourNumber}</span>} theirs={invoice ? <span className="number wrap-anywhere max-sm:text-2xs">{theirNumber}</span> : none} />
-        <Side name="Date" sign={compare(invoice?.issueDate === record.invoiceDate)} ours={formatDate(record.invoiceDate)} theirs={invoice ? formatDate(invoice.issueDate) : none} />
-        <Side name="Net" sign={compare(invoice?.netLeft === record.net, amountFine)} ours={<span className="font-semibold">{formatMoney(record.net)}</span>} theirs={invoice ? <><span className="font-semibold">{formatMoney(invoice.netLeft)}</span> <span className="inline-block text-xs text-ink-2 sm:whitespace-nowrap">{less(invoice.net, invoice.netLeft)}</span></> : none} />
-        <Side name="VAT" sign={compare(invoice?.vatLeft === record.vat, amountFine)} ours={<span className="font-semibold">{formatMoney(record.vat)}</span>} theirs={invoice ? <><span className="font-semibold">{formatMoney(invoice.vatLeft)}</span> <span className="inline-block text-xs text-ink-2 sm:whitespace-nowrap">{less(invoice.vat, invoice.vatLeft)}</span></> : none} />
+        <Side name="Invoice number" sign={numberSign} ours={<span className="number wrap-anywhere max-sm:text-2xs">{ourNumber}</span>} theirs={invoice ? <span className="number wrap-anywhere max-sm:text-2xs">{theirNumber}</span> : none} />
+        <Side name="Date" sign={dateSign} ours={formatDate(record.invoiceDate)} theirs={invoice ? formatDate(invoice.issueDate) : none} />
+        <Side name="Net" sign={amountSign('NET', record.net, invoice?.netLeft)} ours={<span className="font-semibold">{formatMoney(record.net)}</span>} theirs={invoice ? <><span className="font-semibold">{formatMoney(invoice.netLeft)}</span> <span className="inline-block text-xs text-ink-2 sm:whitespace-nowrap">{less(invoice.net, invoice.netLeft)}</span></> : none} />
+        <Side name="VAT" sign={amountSign('VAT', record.vat, invoice?.vatLeft)} ours={<span className="font-semibold">{formatMoney(record.vat)}</span>} theirs={invoice ? <><span className="font-semibold">{formatMoney(invoice.vatLeft)}</span> <span className="inline-block text-xs text-ink-2 sm:whitespace-nowrap">{less(invoice.vat, invoice.vatLeft)}</span></> : none} />
       </tbody>
     </table>
   );

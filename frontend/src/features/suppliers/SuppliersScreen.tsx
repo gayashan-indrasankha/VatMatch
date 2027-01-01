@@ -4,7 +4,7 @@ import { useMe } from '../../app/session';
 import { getSupplierList, listSuppliers, supplierCsvAddress } from '../../api/client';
 import type { SupplierToAsk } from '../../api/types';
 import { Icon } from '../../ui/icons';
-import { formatDate, formatMoney, formatMonth, isMonth, plural, toCents } from '../../ui/money';
+import { agree, formatDate, formatMoney, formatMonth, isMonth, plural } from '../../ui/money';
 import { ResultLabel } from '../../ui/ResultLabel';
 import { OfMonth, Screen, partHeading } from '../../ui/Screen';
 import { Empty, Loading, NotAMonth, QueryError } from '../../ui/states';
@@ -16,10 +16,10 @@ import { Empty, Loading, NotAMonth, QueryError } from '../../ui/states';
 const COLUMNS = 'grid grid-cols-[7.5rem_minmax(9.25rem,1.4fr)_6rem_minmax(6.5rem,1fr)_minmax(6rem,0.9fr)_minmax(10rem,1.4fr)_minmax(6.5rem,1fr)_minmax(5.5rem,0.9fr)]';
 const amount = 'text-right whitespace-nowrap';
 
-/** An amount of the supplier. It is marked where it is not the amount of the record. */
+/** An amount of the supplier. It is marked where it differs from the amount of the record by more than the rules accept. */
 function Theirs({ amount: theirs, yours }: { amount: string | null; yours: string }) {
   if (theirs === null) return <span className="text-ink-3">None</span>;
-  return <span className={toCents(theirs) === toCents(yours) ? '' : '-mx-1 rounded-sm bg-red-soft px-1 font-semibold text-red-ink'}>{formatMoney(theirs)}</span>;
+  return <span className={agree(theirs, yours) ? '' : '-mx-1 rounded-sm bg-red-soft px-1 font-semibold text-red-ink'}>{formatMoney(theirs)}</span>;
 }
 
 function SupplierBlock({ month, supplier }: { month: string; supplier: SupplierToAsk }) {
