@@ -280,10 +280,11 @@ class ApprovalConcurrencyIT extends DatabaseTestBase {
     Answer mine = api.approve(approver, key, 5, List.of(1001L, 1002L));
     assertThat(mine.status()).isEqualTo(201);
 
-    // Someone who learned the key must not read the first approver's answer. The same session now
-    // acts as another approver.
-    MatchedMonth.makeTheSignedInApproverAnotherUser(jdbc);
-    Answer theirs = api.approve(approver, key, 5, List.of(1001L, 1002L));
+    // Someone who learned the key must not read the first approver's answer. Another approver
+    // signs in.
+    MatchedMonth.giveTheNameApproverToAnotherUser(jdbc);
+    Session another = api.signIn("approver", APPROVER_PASSWORD);
+    Answer theirs = api.approve(another, key, 5, List.of(1001L, 1002L));
 
     assertThat(theirs.status()).isEqualTo(422);
     assertThat(theirs.code()).isEqualTo("KEY_REUSED");

@@ -12,6 +12,8 @@ import org.springframework.boot.test.context.TestConfiguration;
 /**
  * Remembers each SQL statement that the application prepares, in order. Tests use it to count
  * statements and to see which one came first. It wraps the data source, so it sees the real calls.
+ * What it costs to know who is asking is left out: the statements of the session and the read of
+ * the account come with every signed-in request, whatever it asks for.
  */
 @TestConfiguration
 class StatementLog implements BeanPostProcessor {
@@ -34,7 +36,19 @@ class StatementLog implements BeanPostProcessor {
         };
   }
 
+  /** The whole statement, so that no other read of app_user is ever left out. */
+  private static final String ACCOUNT_OF_THE_SESSION =
+      "SELECT id, auth_version, username, display_name, role, password_hash FROM app_user"
+          + " WHERE id = ?";
+
+  private static boolean signIn(String sql) {
+    return sql.contains("SPRING_SESSION") || sql.equals(ACCOUNT_OF_THE_SESSION);
+  }
+
   private void seen(String sql) {
+    if (signIn(sql)) {
+      return;
+    }
     var callback = beforeEach;
     if (callback != null) {
       callback.accept(sql);

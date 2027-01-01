@@ -226,14 +226,21 @@ class DemoIT extends DatabaseTestBase {
 
   @Test
   @Tag("R19")
-  void theTruncateListHasEveryTableExceptTheUsersTheCompanyAndFlyway() {
+  void theTruncateListHasEveryTableExceptThoseOfTheAccountsTheCompanyAndFlyway() {
     Set<String> inSchema =
         new TreeSet<>(
             jdbc.queryForList(
                 "SELECT table_name FROM information_schema.tables"
                     + " WHERE table_schema = 'public' AND table_type = 'BASE TABLE'",
                 String.class));
-    inSchema.removeAll(Set.of("app_user", "company", "flyway_schema_history"));
+    inSchema.removeAll(
+        Set.of(
+            "app_user",
+            "company",
+            "flyway_schema_history",
+            // A reset must not sign anybody out.
+            "spring_session",
+            "spring_session_attributes"));
 
     assertThat(new TreeSet<>(List.of(DemoReset.TABLES.split(", ")))).isEqualTo(inSchema);
   }

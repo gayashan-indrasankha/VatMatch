@@ -24,7 +24,8 @@ class SignInFailureTest {
         },
         null,
         null,
-        new CookieCsrfTokenRepository());
+        new CookieCsrfTokenRepository(),
+        null);
   }
 
   @Test

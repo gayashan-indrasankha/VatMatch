@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 
+import jakarta.servlet.http.Cookie;
 import lk.vatmatch.DatabaseTestBase;
 import lk.vatmatch.common.DemoAccounts;
 import org.junit.jupiter.api.Tag;
@@ -12,7 +13,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.mock.web.MockHttpSession;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -28,11 +28,11 @@ class SignInWithoutDemoIT extends DatabaseTestBase {
   @Test
   @Tag("R17")
   void signsInThePreparerAndTheApproverWithThePasswordOfTheirHash() throws Exception {
-    MockHttpSession preparer = SignIn.as(mvc, "preparer", PREPARER_PASSWORD);
-    MockHttpSession approver = SignIn.as(mvc, "approver", APPROVER_PASSWORD);
+    Cookie preparer = SignIn.as(mvc, "preparer", PREPARER_PASSWORD);
+    Cookie approver = SignIn.as(mvc, "approver", APPROVER_PASSWORD);
 
-    mvc.perform(get("/api/me").session(preparer)).andExpect(jsonPath("$.role").value("PREPARER"));
-    mvc.perform(get("/api/me").session(approver)).andExpect(jsonPath("$.role").value("APPROVER"));
+    mvc.perform(get("/api/me").cookie(preparer)).andExpect(jsonPath("$.role").value("PREPARER"));
+    mvc.perform(get("/api/me").cookie(approver)).andExpect(jsonPath("$.role").value("APPROVER"));
   }
 
   @Test
@@ -54,7 +54,7 @@ class SignInWithoutDemoIT extends DatabaseTestBase {
         .isEqualTo(2);
 
     for (var demo : DemoAccounts.ALL) {
-      var result = SignIn.attempt(mvc, new MockHttpSession(), demo.username(), demo.password());
+      var result = SignIn.attempt(mvc, demo.username(), demo.password());
       assertThat(result.getResponse().getStatus()).isEqualTo(401);
     }
   }
@@ -62,7 +62,7 @@ class SignInWithoutDemoIT extends DatabaseTestBase {
   @Test
   @Tag("R17")
   void refusesThePasswordOfTheOtherRole() throws Exception {
-    var result = SignIn.attempt(mvc, new MockHttpSession(), "approver", PREPARER_PASSWORD);
+    var result = SignIn.attempt(mvc, "approver", PREPARER_PASSWORD);
 
     assertThat(result.getResponse().getStatus()).isEqualTo(401);
   }

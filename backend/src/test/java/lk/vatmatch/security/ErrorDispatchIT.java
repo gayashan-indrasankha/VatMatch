@@ -87,16 +87,12 @@ class ErrorDispatchIT extends DatabaseTestBase {
             xsrf,
             token,
             "{\"username\":\"preparer\",\"password\":\"" + PREPARER_PASSWORD + "\"}");
-    String session = value(login, "JSESSIONID");
+    String session = value(login, "SESSION");
     String fresh = value(login, "XSRF-TOKEN");
 
     HttpResponse<String> answer =
         send(
-            "POST",
-            "/api/demo/reset",
-            "XSRF-TOKEN=" + fresh + "; JSESSIONID=" + session,
-            fresh,
-            "{}");
+            "POST", "/api/demo/reset", "XSRF-TOKEN=" + fresh + "; SESSION=" + session, fresh, "{}");
 
     assertThat(answer.statusCode()).isEqualTo(413);
     assertThat(answer.headers().firstValue("Content-Type").orElse(""))

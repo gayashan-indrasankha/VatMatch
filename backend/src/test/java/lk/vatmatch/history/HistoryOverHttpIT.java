@@ -48,7 +48,7 @@ class HistoryOverHttpIT extends DatabaseTestBase {
     // Sign-in replaces both cookies, and the session cookie is Secure so a client over http would
     // not return it by itself.
     return new Signed(
-        "JSESSIONID=" + cookie(login, "JSESSIONID") + "; XSRF-TOKEN=" + cookie(login, "XSRF-TOKEN"),
+        "SESSION=" + cookie(login, "SESSION") + "; XSRF-TOKEN=" + cookie(login, "XSRF-TOKEN"),
         cookie(login, "XSRF-TOKEN"));
   }
 

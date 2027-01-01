@@ -9,7 +9,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import tools.jackson.databind.JsonNode;
@@ -23,8 +22,8 @@ abstract class ReviewTestBase extends DatabaseTestBase {
   @Autowired protected JsonMapper json;
 
   protected ReviewData data;
-  private MockHttpSession preparer;
-  private MockHttpSession approver;
+  private Cookie preparer;
+  private Cookie approver;
 
   @BeforeEach
   void freshData() throws Exception {
@@ -34,27 +33,26 @@ abstract class ReviewTestBase extends DatabaseTestBase {
     approver = signIn("approver", APPROVER_PASSWORD);
   }
 
-  private MockHttpSession signIn(String user, String password) throws Exception {
+  private Cookie signIn(String user, String password) throws Exception {
     Cookie cookie = mvc.perform(get("/api/info")).andReturn().getResponse().getCookie("XSRF-TOKEN");
-    MockHttpSession session = new MockHttpSession();
-    mvc.perform(
+    return mvc.perform(
             post("/api/login")
-                .session(session)
                 .cookie(cookie)
                 .header("X-XSRF-TOKEN", cookie.getValue())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"username\":\"%s\",\"password\":\"%s\"}".formatted(user, password)))
-        .andReturn();
-    return session;
+        .andReturn()
+        .getResponse()
+        .getCookie("SESSION");
   }
 
   protected ResultActions asPreparer(String path) throws Exception {
-    return mvc.perform(get(path).session(preparer));
+    return mvc.perform(get(path).cookie(preparer));
   }
 
   /** Sends a value as a parameter, so MockMvc does not encode it a second time. */
   protected ResultActions asPreparer(String path, String name, String value) throws Exception {
-    return mvc.perform(get(path).session(preparer).param(name, value));
+    return mvc.perform(get(path).cookie(preparer).param(name, value));
   }
 
   protected JsonNode search(String text) throws Exception {
@@ -62,14 +60,14 @@ abstract class ReviewTestBase extends DatabaseTestBase {
   }
 
   protected ResultActions asApprover(String path, String name, String value) throws Exception {
-    return mvc.perform(get(path).session(approver).param(name, value));
+    return mvc.perform(get(path).cookie(approver).param(name, value));
   }
 
   /** A POST with the cookie and the header that the screens send, as the preparer. */
   protected ResultActions postAsPreparer(String path, String body) throws Exception {
     return mvc.perform(
         post(path)
-            .session(preparer)
+            .cookie(preparer)
             .with(token())
             .contentType(MediaType.APPLICATION_JSON)
             .content(body));
@@ -78,7 +76,7 @@ abstract class ReviewTestBase extends DatabaseTestBase {
   protected ResultActions postAsApprover(String path, String body) throws Exception {
     return mvc.perform(
         post(path)
-            .session(approver)
+            .cookie(approver)
             .with(token())
             .contentType(MediaType.APPLICATION_JSON)
             .content(body));
@@ -93,14 +91,19 @@ abstract class ReviewTestBase extends DatabaseTestBase {
       throws Exception {
     Cookie cookie = mvc.perform(get("/api/info")).andReturn().getResponse().getCookie("XSRF-TOKEN");
     return request -> {
-      request.setCookies(cookie);
+      request.setCookies(
+          java.util.stream.Stream.concat(
+                  java.util.stream.Stream.ofNullable(request.getCookies())
+                      .flatMap(java.util.Arrays::stream),
+                  java.util.stream.Stream.of(cookie))
+              .toArray(Cookie[]::new));
       request.addHeader("X-XSRF-TOKEN", cookie.getValue());
       return request;
     };
   }
 
   protected ResultActions asApprover(String path) throws Exception {
-    return mvc.perform(get(path).session(approver));
+    return mvc.perform(get(path).cookie(approver));
   }
 
   protected JsonNode read(ResultActions answer) throws Exception {
