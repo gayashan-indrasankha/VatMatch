@@ -239,6 +239,9 @@ class DemoIT extends DatabaseTestBase {
             "company",
             // The record of access stays after a reset (R27).
             "access_event",
+            // A reset neither interrupts a sign-in nor forgets what was tried (R23, R26).
+            "pending_sign_in",
+            "attempt_count",
             "flyway_schema_history",
             // A reset must not sign anybody out.
             "spring_session",
