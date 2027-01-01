@@ -4,7 +4,7 @@ Sri Lanka is introducing e-invoicing. A buyer then reviews and approves the invo
 
 **[Open the demo](https://vatmatch-production.graystone-9cc779eb.southeastasia.azurecontainerapps.io)** and sign in as the preparer or the approver with one click. The first visit can be slow, because the application sleeps when nobody uses it. Everybody uses the same demo, so another visitor can change or reset what you see.
 
-**Status:** the features of version 1 are built and tested. A review of the whole code was done on 26 December 2026, and its High and Medium findings are fixed. Version 1.0.0 is not released yet.
+**Status:** the features of version 1 are built and tested. A review of the whole code was done on 26 December 2026, and its High and Medium findings are fixed. Version 1.0.0 is the first release, and [the changelog](CHANGELOG.md) says what it can and cannot do.
 
 ## What it does
 

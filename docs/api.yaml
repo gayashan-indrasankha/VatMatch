@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: VatMatch API
-  version: 1.0.0-draft2
+  version: 1.0.0
   description: |
     The contract between the screens and the server. Requirement numbers such as R14 are in requirements.md.
     Everything is made-up data. No tax system is connected.
