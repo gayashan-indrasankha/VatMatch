@@ -23,7 +23,7 @@ Record it after version 1.0.0 is released, because the README in the video then 
 | 1:40 | Approver: reload the page, choose October 2026 in the list Month at the top, open Records and press Matched. Then press "Select all matched records", then "Approve 4 records" and confirm | "Another person approves. Either all selected records are approved or none are. If one had changed after the list was opened, nothing would be approved." |
 | 2:10 | Show the month with 4 approved records and Rs 18,540.00, then the history | "The month shows what can be claimed, and the history shows who did what and when. A preparer cannot approve. The server and the database both refuse it." |
 | 2:30 | Show the table "How well the matching works" in the README | "I measured four ways of matching on 320,000 made-up records. Picking the most similar invoice was wrong in about 12 percent of its matches. My rules were wrong in 0.006 percent." |
-| 2:48 | Show the README | "It uses Java, Spring Boot, PostgreSQL and React. AI agents wrote most of the code, and I made the decisions. Thank you." |
+| 2:48 | Show the README | "It uses Java, Spring Boot, PostgreSQL and React. AI agents wrote most of the code. I decided what it does and how it is built. Thank you." |
 
 ## If something goes wrong
 
