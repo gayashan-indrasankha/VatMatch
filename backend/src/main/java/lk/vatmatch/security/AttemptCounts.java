@@ -103,6 +103,11 @@ class AttemptCounts {
     return windowStart(kind).toInstant().plus(kind.window);
   }
 
+  /**
+   * Leaves a locked row for the next time. A right password takes its counts back in one
+   * transaction, and they may be old by then: to wait for one while holding the other would be a
+   * deadlock.
+   */
   void deleteThoseThatAreOver() {
     StringJoiner over = new StringJoiner(" OR ");
     List<Object> values = new ArrayList<>();
@@ -111,7 +116,12 @@ class AttemptCounts {
       values.add(kind.name());
       values.add(windowStart(kind));
     }
-    jdbc.update("DELETE FROM attempt_count WHERE " + over, values.toArray());
+    jdbc.update(
+        "DELETE FROM attempt_count WHERE (kind, subject_hash, window_start) IN"
+            + " (SELECT kind, subject_hash, window_start FROM attempt_count WHERE "
+            + over
+            + " FOR UPDATE SKIP LOCKED)",
+        values.toArray());
   }
 
   private OffsetDateTime windowStart(Kind kind) {

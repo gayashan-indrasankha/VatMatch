@@ -73,14 +73,21 @@ class AccessEvents {
         username,
         username,
         networkAddress);
-    jdbc.update("DELETE FROM access_event WHERE occurred_at < ?", now.minus(KEPT));
+    // Requests that arrive together delete the same old rows, each statement in the order of its
+    // own plan. So that they cannot deadlock, each one skips a row that another one has locked.
+    jdbc.update(
+        "DELETE FROM access_event WHERE id IN (SELECT id FROM access_event"
+            + " WHERE occurred_at < ? FOR UPDATE SKIP LOCKED)",
+        now.minus(KEPT));
     // All of them, although only one can have grown: the time of an answer must not show which.
     for (Group group : Group.values()) {
+      // The rows are chosen first and locked afterwards: a lock in the inner query would also
+      // take the rows that OFFSET passes over, which are the ones that stay.
       jdbc.update(
-          "DELETE FROM access_event WHERE id IN (SELECT e.id FROM access_event e"
-              + " LEFT JOIN app_user u ON u.id = e.user_id WHERE "
+          "DELETE FROM access_event WHERE id IN (SELECT id FROM access_event WHERE id IN"
+              + " (SELECT e.id FROM access_event e LEFT JOIN app_user u ON u.id = e.user_id WHERE "
               + group.rows
-              + " ORDER BY e.id DESC OFFSET ?)",
+              + " ORDER BY e.id DESC OFFSET ?) FOR UPDATE SKIP LOCKED)",
           group.most);
     }
   }

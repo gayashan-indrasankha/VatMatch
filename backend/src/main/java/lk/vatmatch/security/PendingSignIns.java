@@ -127,8 +127,12 @@ class PendingSignIns {
         == 1;
   }
 
+  /** Leaves a locked row for the next time, so it never waits for a request that holds one. */
   void deleteExpired() {
-    jdbc.update("DELETE FROM pending_sign_in WHERE expires_at <= ?", at(Duration.ZERO));
+    jdbc.update(
+        "DELETE FROM pending_sign_in WHERE token_hash IN (SELECT token_hash FROM pending_sign_in"
+            + " WHERE expires_at <= ? FOR UPDATE SKIP LOCKED)",
+        at(Duration.ZERO));
   }
 
   private OffsetDateTime at(Duration fromNow) {

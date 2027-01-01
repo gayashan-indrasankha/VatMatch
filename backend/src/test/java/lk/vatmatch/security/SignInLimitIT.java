@@ -12,6 +12,9 @@ import static org.mockito.Mockito.verify;
 
 import com.zaxxer.hikari.HikariDataSource;
 import jakarta.servlet.http.Cookie;
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.Statement;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
@@ -65,6 +68,8 @@ class SignInLimitIT extends SignInTestBase {
   @Autowired StatementLog statements;
   @Autowired DataSource dataSource;
   @Autowired AttemptCounts counts;
+  @Autowired PendingSignIns pending;
+  @Autowired AccessEvents events;
   @MockitoSpyBean PasswordEncoder comparing;
   @MockitoSpyBean Mail mail;
 
@@ -424,6 +429,100 @@ class SignInLimitIT extends SignInTestBase {
                     + " ORDER BY window_start",
                 Integer.class))
         .containsExactly(0, 1);
+  }
+
+  // ---- the deletion of old rows ----
+
+  /*
+   * A right password takes its two counts back in one transaction, and they can be old by then. A
+   * DELETE that waited for one of them, and held the other, would end in a deadlock. So no deletion
+   * of old rows waits: it leaves a locked row for the next time.
+   */
+
+  @Test
+  void deletingOldCountersDoesNotWaitForOneThatIsLocked() throws Exception {
+    counts.add(AttemptCounts.Kind.WRONG_PASSWORD_FOR_ADDRESS, "one");
+    counts.add(AttemptCounts.Kind.WRONG_PASSWORD_FROM_NETWORK, "one");
+    time().move(Duration.ofMinutes(15));
+
+    whileLocked(
+        "SELECT 1 FROM attempt_count WHERE kind = 'WRONG_PASSWORD_FOR_ADDRESS' FOR UPDATE",
+        counts::deleteThoseThatAreOver);
+
+    assertThat(jdbc.queryForList("SELECT kind FROM attempt_count", String.class))
+        .containsExactly("WRONG_PASSWORD_FOR_ADDRESS");
+  }
+
+  @Test
+  void deletingExpiredSignInsDoesNotWaitForOneThatIsLocked() throws Exception {
+    long id = person("ruwan");
+    byte[] locked = new byte[32];
+    byte[] free = new byte[32];
+    free[0] = 1;
+    pending.save(locked, id, 0, new byte[32]);
+    pending.save(free, id, 0, new byte[32]);
+    time().move(Duration.ofMinutes(10));
+
+    whileLocked(
+        "SELECT 1 FROM pending_sign_in WHERE get_byte(token_hash, 0) = 0 FOR UPDATE",
+        pending::deleteExpired);
+
+    assertThat(
+            jdbc.queryForList("SELECT get_byte(token_hash, 0) FROM pending_sign_in", Integer.class))
+        .containsExactly(0);
+  }
+
+  @Test
+  void deletingOldAccessEventsDoesNotWaitForOneThatIsLocked() throws Exception {
+    events("192.0.2.1", "91 days", 2);
+
+    whileLocked(
+        "SELECT 1 FROM access_event ORDER BY id LIMIT 1 FOR UPDATE",
+        () -> events.add(AccessEvents.Kind.SIGN_IN_FAILED, null, HERE));
+
+    // The locked one and the new one are left.
+    assertThat(jdbc.queryForList("SELECT network_address FROM access_event", String.class))
+        .containsExactlyInAnyOrder("192.0.2.1", HERE);
+  }
+
+  @Test
+  void trimmingAccessEventsDoesNotWaitForOneThatIsLocked() throws Exception {
+    // With the new one, there are two more than the number for failed sign-ins.
+    events("192.0.2.1", "1 day", AccessEvents.MOST_FAILED + 1);
+    long oldest = jdbc.queryForObject("SELECT min(id) FROM access_event", Long.class);
+
+    whileLocked(
+        "SELECT 1 FROM access_event WHERE id = " + oldest + " FOR UPDATE",
+        () -> events.add(AccessEvents.Kind.SIGN_IN_FAILED, null, HERE));
+
+    assertThat(jdbc.queryForObject("SELECT count(*) FROM access_event", Integer.class))
+        .isEqualTo(AccessEvents.MOST_FAILED + 1);
+    assertThat(jdbc.queryForObject("SELECT min(id) FROM access_event", Long.class))
+        .isEqualTo(oldest);
+  }
+
+  private void events(String address, String age, int howMany) {
+    jdbc.update(
+        "INSERT INTO access_event (occurred_at, kind, network_address)"
+            + " SELECT now() - ?::interval, 'SIGN_IN_FAILED', ? FROM generate_series(1, ?)",
+        age,
+        address,
+        howMany);
+  }
+
+  /** Runs the deletion while a connection of the test holds a row, and expects it to finish. */
+  private void whileLocked(String lock, Runnable deletion) throws Exception {
+    CompletableFuture<Void> done;
+    try (Connection held =
+            DriverManager.getConnection(
+                POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword());
+        Statement statement = held.createStatement()) {
+      held.setAutoCommit(false);
+      statement.execute(lock);
+      done = CompletableFuture.runAsync(deletion, THREADS);
+      assertThat(done).succeedsWithin(Duration.ofSeconds(10));
+      held.rollback();
+    }
   }
 
   // ---- helpers ----
