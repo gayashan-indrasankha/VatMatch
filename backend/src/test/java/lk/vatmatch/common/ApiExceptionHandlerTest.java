@@ -41,4 +41,17 @@ class ApiExceptionHandlerTest {
     assertThat(answered.getProperties()).containsEntry("code", "NOT_FOUND");
     assertThat(answered.getDetail()).doesNotContain("secret");
   }
+
+  @Test
+  @Tag("T19")
+  void stillAnswersWhenTwoExceptionsAreEachOthersCause() throws Exception {
+    var first = new RuntimeException("first");
+    var second = new RuntimeException("second");
+    first.initCause(second);
+    second.initCause(first);
+
+    ProblemDetail answered = (ProblemDetail) handler.unexpected(first, request).getBody();
+
+    assertThat(answered.getProperties()).containsEntry("code", "UNEXPECTED_ERROR");
+  }
 }

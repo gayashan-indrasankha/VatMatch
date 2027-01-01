@@ -23,6 +23,17 @@ class ReviewApiIT extends ReviewTestBase {
 
   @Autowired StatementLog log;
 
+  /** An import of run 4 that changed PV-3 from Unclear to Amount differs. */
+  static final String RESULT_CHANGED_IN_RUN_4 =
+      """
+      INSERT INTO file_import (id, kind, file_name, run_number, added, changed, removed, repeated,
+        rejected, imported_by) VALUES (10, 'SUPPLIER_DOCUMENTS', 'd.zip', 4, 0, 0, 0, 0, 0,
+        (SELECT id FROM app_user WHERE username = 'preparer'));
+      INSERT INTO record_change (id, record_ref, import_id, kind, before, after)
+        VALUES (10, 'PV-3', 10, 'RESULT_CHANGED', '{"result":"UNCLEAR"}',
+        '{"result":"AMOUNT_DIFFERS"}');
+      """;
+
   private static final String VERSION =
       "{\"supplierTin\":\"999100002\",\"invoiceNumber\":\"B-3\",\"invoiceDate\":\"2026-10-04\","
           + "\"net\":\"500.00\",\"vat\":\"%s\",\"result\":\"AMOUNT_DIFFERS\","
@@ -144,6 +155,14 @@ class ReviewApiIT extends ReviewTestBase {
     // PV-3 got its result in run 2.
     data.note("PV-3", "ASKED_SUPPLIER", null, 1);
     data.note("PV-3", "OTHER", "Supplier will send a new invoice", 2);
+    // The import of run 2 changed the result of PV-3 from Unclear to Amount differs.
+    data.change(
+        5,
+        "PV-3",
+        2,
+        "RESULT_CHANGED",
+        VERSION.replace("AMOUNT_DIFFERS", "UNCLEAR").formatted("100.00"),
+        VERSION.formatted("100.00"));
 
     JsonNode notes = read(asPreparer("/api/records/3")).get("notes");
 
@@ -505,6 +524,8 @@ class ReviewApiIT extends ReviewTestBase {
         () ->
             otherConnection(
                 "UPDATE company SET current_run = 4;"
+                    + " "
+                    + RESULT_CHANGED_IN_RUN_4
                     + " UPDATE match_result SET changed_in_run = 4 WHERE purchase_id = 3"));
 
     JsonNode detail = read(asPreparer("/api/records/3"));

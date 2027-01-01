@@ -179,6 +179,25 @@ class PurchaseFileReaderTest {
   }
 
   @Test
+  @Tag("T21")
+  void namesOnlyFewOtherLinesWhenManyRowsShareARecordRef() {
+    // 10,000 rows with one record_ref used to give 10,000 sentences that each list 9,999 lines.
+    var body = new StringBuilder();
+    for (int i = 0; i < PurchaseFileReader.MAX_ROWS; i++) {
+      body.append(GOOD).append('\n');
+    }
+
+    var file = read(body.toString());
+
+    assertThat(file.problems()).hasSize(PurchaseFileReader.MAX_ROWS);
+    long total = file.problems().stream().mapToLong(p -> p.problem().length()).sum();
+    assertThat(total).isLessThan(2_000_000L);
+    assertThat(file.problems().get(0).problem())
+        .contains("also on line 3, 4, 5, 6, 7 and 9,994 more");
+    assertThat(file.problems().get(9_999).problem()).contains("also on line 2");
+  }
+
+  @Test
   void keepsTheReasonOfABadRowThatAlsoRepeatsARecordRef() {
     var file = read(GOOD + "\n" + with(1, "12"));
 

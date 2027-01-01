@@ -18,7 +18,7 @@ ensure_containerapp_extension() {
 # Stops unless it is certain that the application does not exist. Any failure of the question itself (an expired sign-in, no network,
 # a refused request) is a failure here and not "no application", because creating it again would replace the password in the secret.
 require_no_app() {
-  local group="$1" app="$2" count
+  local group="$1" app="$2" environment="${3:-staging}" count
   if ! count="$(az containerapp list -g "$group" --query "[?name=='$app'] | length(@)" -o tsv 2>/dev/null)"; then
     echo "FAIL Could not ask Azure whether $app exists (sign-in expired, no network, or a refusal). Nothing was created"
     return 1
@@ -29,7 +29,7 @@ require_no_app() {
     return 1
   fi
   if [[ "$count" != "0" ]]; then
-    echo "FAIL The application $app already exists. This phase only creates it. A new image goes through: bash deploy/release.sh \${ENVIRONMENT:-staging} <image@sha256:digest>"
+    echo "FAIL The application $app already exists. This phase only creates it. A new image goes through: bash deploy/release.sh $environment <image@sha256:digest>"
     return 1
   fi
 }

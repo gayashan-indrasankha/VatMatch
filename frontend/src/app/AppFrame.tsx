@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Link, NavLink, Navigate, Outlet, useLocation, useMatch, useNavigate } from 'react-router';
 import { ApiError, logout } from '../api/client';
 import { DemoReset } from '../features/demo/DemoReset';
@@ -46,11 +46,18 @@ function Frame({ name, role }: { name: string; role: string }) {
   const list = months.data ?? [];
   const options = month && !list.some((item) => item.month === month) ? [...list, { month, records: 0 }].sort((a, b) => b.month.localeCompare(a.month)) : list;
 
+  const [signOutFailed, setSignOutFailed] = useState(false);
+
   async function signOut() {
+    setSignOutFailed(false);
     try {
       await logout();
     } catch (error) {
-      if (!(error instanceof ApiError && error.status === 401)) throw error;
+      // A 401 means the session is gone already, which is what the person wanted. Any other answer leaves them signed in.
+      if (!(error instanceof ApiError && error.status === 401)) {
+        setSignOutFailed(true);
+        return;
+      }
     }
     client.clear();
     navigate('/sign-in', { replace: true });
@@ -75,6 +82,7 @@ function Frame({ name, role }: { name: string; role: string }) {
             </button>
           </div>
         </div>
+        {signOutFailed ? <p role="alert" className="rounded border border-red-300 bg-red-50 p-2 text-sm text-red-900">Sign out did not work. You are still signed in. Reload the page and try again.</p> : null}
         <HonestyLine />
         {month && options.length > 0 ? (
           <p className="flex items-center gap-2 text-sm font-medium">

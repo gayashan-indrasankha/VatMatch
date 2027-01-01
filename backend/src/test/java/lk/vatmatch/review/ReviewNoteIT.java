@@ -1,13 +1,18 @@
 package lk.vatmatch.review;
 
+import static lk.vatmatch.support.CompanyLock.async;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.TimeUnit;
+import javax.sql.DataSource;
+import lk.vatmatch.support.CompanyLock;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
@@ -18,6 +23,8 @@ import tools.jackson.databind.JsonNode;
 @AutoConfigureMockMvc
 @Import(StatementLog.class)
 class ReviewNoteIT extends ReviewTestBase {
+
+  @Autowired DataSource dataSource;
 
   private long count(String table) {
     return jdbc.queryForObject("SELECT count(*) FROM " + table, Long.class);
@@ -59,6 +66,21 @@ class ReviewNoteIT extends ReviewTestBase {
     assertThat(row.get("on_run")).isEqualTo(3);
   }
 
+  /** Only the demo has limits to count, so only there does a note take the company lock. */
+  @Test
+  @Tag("R21")
+  void doesNotWaitForTheCompanyLockWithoutDemoMode() throws Exception {
+    data.october();
+
+    try (CompanyLock lock = CompanyLock.hold(dataSource)) {
+      var note =
+          async(() -> postAsPreparer("/api/records/3/notes", body("NO_ACTION", null)).andReturn());
+
+      // Ends long before a wait for the lock would, because the lock is held until then.
+      assertThat(note.get(30, TimeUnit.SECONDS).getResponse().getStatus()).isEqualTo(201);
+    }
+  }
+
   @Test
   @Tag("R21")
   void takesAnyOfTheFourDecisionsAndOnlyOtherNeedsAComment() throws Exception {
@@ -88,30 +110,106 @@ class ReviewNoteIT extends ReviewTestBase {
     }
   }
 
+  /** PV-3 is Amount differs now. An import in run 4 changed it from the result that is named. */
+  private void importInRun4ChangedItFrom(String resultBefore, String reasonBefore, String diff) {
+    data.run(4);
+    data.documentImport(10, 4);
+    String version =
+        "{\"supplierTin\":\"999100002\",\"invoiceNumber\":\"B-3\",\"invoiceDate\":"
+            + "\"2026-10-04\",\"net\":\"500.00\",\"vat\":\"100.00\",\"result\":\"%s\","
+            + "\"reason\":\"%s\",\"difference\":%s,\"matchedNumber\":null,"
+            + "\"netLeft\":null,\"vatLeft\":null}";
+    String before = version.formatted(resultBefore, reasonBefore, diff);
+    String after = version.formatted("AMOUNT_DIFFERS", "AMOUNTS_DIFFER", "\"VAT\"");
+    data.change(10, "PV-3", 10, "RESULT_CHANGED", before, after);
+    jdbc.update("UPDATE match_result SET changed_in_run = 4 WHERE purchase_id = 3");
+  }
+
+  private boolean noteOfPv3SaysChanged() throws Exception {
+    return read(asPreparer("/api/records/3"))
+        .get("notes")
+        .get(0)
+        .get("resultChangedSince")
+        .asBoolean();
+  }
+
   @Test
   @Tag("R21")
   void saysThatTheResultChangedWhenAnImportChangedItAfterTheNote() throws Exception {
     data.october();
     postAsPreparer("/api/records/3/notes", body("ASKED_SUPPLIER", null))
         .andExpect(status().isCreated());
-    assertThat(
-            read(asPreparer("/api/records/3"))
-                .get("notes")
-                .get(0)
-                .get("resultChangedSince")
-                .asBoolean())
-        .isFalse();
+    assertThat(noteOfPv3SaysChanged()).isFalse();
 
+    importInRun4ChangedItFrom("UNCLEAR", "ONLY_AMOUNT_FITS", "null");
+
+    assertThat(noteOfPv3SaysChanged()).isTrue();
+  }
+
+  private static String version(String result) {
+    return "{\"supplierTin\":\"999100002\",\"invoiceNumber\":\"B-3\",\"invoiceDate\":"
+        + "\"2026-10-04\",\"net\":\"500.00\",\"vat\":\"100.00\",\"result\":\""
+        + result
+        + "\",\"reason\":\"AMOUNTS_DIFFER\",\"difference\":\"VAT\",\"matchedNumber\":null,"
+        + "\"netLeft\":null,\"vatLeft\":null}";
+  }
+
+  @Test
+  @Tag("R21")
+  void saysThatTheResultChangedWhenTheRecordWasRemovedAndUploadedAgainWithTheSameResult()
+      throws Exception {
+    data.october();
+    postAsPreparer("/api/records/3/notes", body("ASKED_SUPPLIER", null))
+        .andExpect(status().isCreated());
+    data.run(5);
+    data.documentImport(10, 4);
+    data.documentImport(11, 5);
+    data.change(10, "PV-3", 10, "REMOVED", version("AMOUNT_DIFFERS"), null);
+
+    // PV-3 came back in run 5 with the result it had. No row says so, but the removal is one.
+    assertThat(noteOfPv3SaysChanged()).isTrue();
+  }
+
+  @Test
+  @Tag("R21")
+  void saysThatTheResultChangedWhenItWentToMatchedAndBack() throws Exception {
+    data.october();
+    postAsPreparer("/api/records/3/notes", body("ASKED_SUPPLIER", null))
+        .andExpect(status().isCreated());
+    data.run(5);
+    data.documentImport(10, 4);
+    data.documentImport(11, 5);
+    data.change(10, "PV-3", 10, "RESULT_CHANGED", version("AMOUNT_DIFFERS"), version("MATCHED"));
+    data.change(11, "PV-3", 11, "RESULT_CHANGED", version("MATCHED"), version("AMOUNT_DIFFERS"));
+
+    assertThat(noteOfPv3SaysChanged()).isTrue();
+  }
+
+  @Test
+  @Tag("R21")
+  void doesNotSayThatTheResultChangedWhenOnlyTheDifferenceChanged() throws Exception {
+    data.october();
+    postAsPreparer("/api/records/3/notes", body("ASKED_SUPPLIER", null))
+        .andExpect(status().isCreated());
+
+    // Amount differs before and after. Only the difference and the reason are not the same.
+    importInRun4ChangedItFrom("AMOUNT_DIFFERS", "CREDIT_NOTE_NOT_DEDUCTED", "\"BOTH\"");
+
+    assertThat(noteOfPv3SaysChanged()).isFalse();
+  }
+
+  @Test
+  @Tag("R21")
+  void doesNotSayThatTheResultChangedWhenOnlyThePossibleInvoicesChanged() throws Exception {
+    data.october();
+    postAsPreparer("/api/records/3/notes", body("ASKED_SUPPLIER", null))
+        .andExpect(status().isCreated());
+
+    // The result gets the new run number, and no record_change row is written.
     data.run(4);
     jdbc.update("UPDATE match_result SET changed_in_run = 4 WHERE purchase_id = 3");
 
-    assertThat(
-            read(asPreparer("/api/records/3"))
-                .get("notes")
-                .get(0)
-                .get("resultChangedSince")
-                .asBoolean())
-        .isTrue();
+    assertThat(noteOfPv3SaysChanged()).isFalse();
   }
 
   @Test

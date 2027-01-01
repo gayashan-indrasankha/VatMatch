@@ -97,16 +97,53 @@ Not in your records: invoices that nobody named
 
 A record only reads the state from the start of the round. The invoices that a round matched become "used" when the round ends, never in the middle. This is why the order of the records cannot change the answer. The earliest record is chosen by invoice date and then reference, and the unclear lists by number and then supplier TIN. No id is read anywhere.
 
-Speed comes from lookups. `InvoiceIndex` keeps invoices by supplier and last number group (rounds 1 and 2), by supplier and whole rupees of VAT left, one rupee either side (round 3 and the leftover table), and by the whole tidied number (other suppliers). The rounds look invoices up by key, so a record is compared only with the invoices that share its key. To find a mistyped number in round 3, the index also keeps every invoice under its number and under that number with one character left out. A number that is one slip away (one character changed, missing or extra, or two neighbours swapped) shares one of these keys. `firstMistyped` ends at once when no invoice agrees in amount, and otherwise walks the shorter of the two sides: the invoices that agree in amount, or the invoices that share a key. Before this, 5,000 records of one supplier with one amount and unrelated numbers took about 1.4 seconds, because every record walked over all 5,000 invoices. Rounds 1 and 2 had the same problem when 5,000 raw numbers of one supplier all tidy to the same number: every record walked over all 5,000 invoices that share the last group. `findByNumberAndAmount` now walks the shorter of that list and the list of invoices that agree in amount. Both are in order, so the answer is the same.
+Speed comes from lookups. `InvoiceIndex` puts the invoices on "shelves": all invoices of a supplier, those of a supplier with one last number group, and those with one whole number. A record only looks at the shelf it needs.
+
+A shelf can still hold thousands of invoices. A result never needs them as a list, only: is it empty, is it exactly one, how many, the first 20, and which were named. So an answer is one bit for each invoice of the shelf (`Selection`), in the order of the invoices:
+
+```text
+shelf, in order         A  B  C  D  E  F
+number fits             1  1  0  1  1  0
+amounts agree           1  0  0  1  1  1
+not used                1  1  1  0  1  1
+all three (AND)         1  0  0  0  1  0     count 2, first A, named: A and E
+```
+
+One step handles 64 invoices. The bits for amounts come from the invoices sorted by net and by VAT left (`AmountOrder`). The bits for short forms come from the sets of invoices that have each group at each position (`ShortForms`).
+
+Some answers depend only on the supplier and the tidied number: which invoices fit the number, and which are one slip away. So every round takes the records number by number, works these out once, and drops them before the next number. Claims are still settled earliest record first, and the results come out in the same order.
+
+To find a mistyped number, only numbers that are really one slip away are looked up. For each character of the record's number there are four ways: another character stands there, the invoice has one more, the record has one more, or two neighbours are swapped. The first two use keys made of an invoice number with one character left out. The keys are 32-bit hashes in one sorted array (`KeyTable`), and every number found is checked with the real rule. A number of 40 characters has a few thousand numbers one slip away at most, however many numbers look similar.
+
+No list is kept for a record or for a pair of amounts, so memory grows with the number of records and invoices and not with their product.
+
+### Speed measured
+
+Measured on the PC on 30 December 2026 with the Java settings of the server (`-Xmx650m -XX:+UseSerialGC -XX:TieredStopAtLevel=1 -Xss512k`), one supplier, 50,000 records against 50,000 invoices (the demo limit), three runs each. Only the matcher is timed.
+
+| Month | Time |
+|---|---|
+| One VAT amount and one last group (`QAAAA-1`), records `RAAAAZ-1` | 3.5 to 3.7 s |
+| Records with different numbers that are each a short form of every invoice | 2.8 to 3.8 s |
+| Records whose amounts agree with one invoice in ten | 1.5 to 2.1 s |
+| One record number of 40 letters, and 39,000 invoice numbers that are close to it, most of them more than one slip away, amounts not agreeing | 2.0 to 2.5 s |
+| The same, all amounts agreeing | 1.9 to 2.1 s |
+| About 32 numbers one slip from the record's, each written in about 1,500 ways, amounts not agreeing | 2.1 to 2.3 s |
+| Every invoice number is `A1` twenty times in another mix of small and capital letters, every record a short form of them | 2.7 to 2.9 s |
+| Every record another number of up to 40 characters, one group for each character, each a short form of at least one invoice, with 20 or 30 groups | 5.1 to 5.9 s |
+| The same kind of numbers, records with 19 random groups and the last one | 5.9 to 6.1 s |
+| Invoices of 38 random groups, in turn A or B and 1 or 2, then `Z1`, each in another mix of small and capital letters. Records all different, with 20 random groups of that kind and then `Z1`, amounts that agree with nothing (measured in review) | 29.8 to 30.6 s |
+
+What is still slow: the time for one record grows with the number of invoices of its supplier, divided by 64. For a short form it also grows with the number of groups, and it is paid again for every different record number. So the slowest months tried are those where every record has another long number with many groups. The last row is the slowest known: about 30 s at 50,000 and 5.6 to 5.8 s at 20,000. These months are made to be slow and are not what real numbers look like. Other shapes may exist that were not tried.
 
 ### Walk through the code
 
 1. `backend/src/main/java/lk/vatmatch/matching/Matcher.java:13` `match` is the whole story in three lines: rounds, leftover check, unrecorded invoices.
-2. `backend/src/main/java/lk/vatmatch/matching/MatchState.java` the constant `EARLIEST_FIRST` sorts the records once. Because the claimers of an invoice are added in this order, the first claimer is the earliest.
+2. `backend/src/main/java/lk/vatmatch/matching/MatchState.java` the constant `EARLIEST_FIRST` sorts the records once. Each record keeps its place in this order, and the claimers of an invoice are sorted by it, so the first claimer is the earliest.
 3. `backend/src/main/java/lk/vatmatch/matching/ThreeRounds.java:30` `sameOrShort` is rounds 1 and 2, because they differ only in the kind of number and the reason. Claims are collected first and settled at the end of the round.
-4. `ThreeRounds.java:106` `mistypedOne` is round 3, and `InvoiceIndex.java:123` `firstMistyped` finds its invoice by the one-deletion keys: no mistyped invoice means wait, then check 1 (several agreeing invoices), then check 2 (the number is exactly, or a short form of, another invoice), then the table.
-5. `backend/src/main/java/lk/vatmatch/matching/LeftoverCheck.java:32` `decide` has one comment for each line of the table, so a row of the table can be found in the code.
-6. `backend/src/main/java/lk/vatmatch/matching/MatchState.java:103` `unclear` counts every invoice, names every invoice for the "not in your records" check, and keeps only the first 20.
+4. `ThreeRounds.java:98` `mistypedNumber` is round 3, and `InvoiceIndex.java:218` `mistyped` gives the invoices that are one slip from the number: no mistyped invoice means wait, then check 1 (several agreeing invoices), then check 2 (the number is exactly, or a short form of, another invoice), then the table.
+5. `backend/src/main/java/lk/vatmatch/matching/LeftoverCheck.java:28` `decide` has one comment for each line of the table, so a row of the table can be found in the code.
+6. `backend/src/main/java/lk/vatmatch/matching/MatchState.java:105` `unclear` counts every invoice, names every invoice for the "not in your records" check, and keeps only the first 20.
 7. `backend/src/main/java/lk/vatmatch/matching/NotInYourRecords.java:16` `find` reads the names that `unclear` and the other results recorded, so an invoice beyond the first 20 is not wrongly reported.
 
 ### What could go wrong
@@ -122,9 +159,9 @@ An optimal assignment, such as the Hungarian method, would find the pairing with
 1. Why three rounds and not one score? Each round is stricter than the one before and its reason is one sentence. A same number never loses to a guess about a slip.
 2. What if two records claim one invoice? The earlier by invoice date, then reference, is Matched and the other is a possible duplicate. In round 3 both are Unclear, because one slip is weak evidence.
 3. What if the file is read in another order? Nothing reads the order. A round only sees what was used before it started, and every choice is made by date, reference, number or TIN.
-4. What if one supplier has 5,000 invoices of the same amount? A record keeps the first 20 for the screen and counts all of them. The lists are shared between records with the same amounts, so the work is not repeated: the list is built once, the unused ones are worked out once, and its invoices are named once.
+4. What if one supplier has 5,000 invoices of the same amount? A record keeps the first 20 for the screen and counts all of them. The answer is 5,000 bits, which is 79 numbers of 64 bits, so counting and naming them takes 79 steps and no list is built.
 5. What if an invoice has been used up by credit notes? It never agrees with anything. A record with its number gets "credit note not deducted" if the record agrees with the full amounts from before the credit notes, and "amounts differ" otherwise.
 
 ### Try it yourself
 
-In `ThreeRounds.java`, in `mistypedOne`, change `if (!others.isEmpty()) {` to `if (false && !others.isEmpty()) {`. Run `./mvnw -B -ntp test -Dtest=MatcherExamplesTest` in `backend`. `pv1008HasANumberAndAnAmountThatPointToDifferentInvoices` fails. Undo it with `git restore backend/src/main/java/lk/vatmatch/matching/ThreeRounds.java`.
+In `ThreeRounds.java`, in `mistypedNumber`, change `if (!fits.isEmpty()) {` to `if (false && !fits.isEmpty()) {`. Run `./mvnw -B -ntp test -Dtest=MatcherExamplesTest` in `backend`. `pv1008HasANumberAndAnAmountThatPointToDifferentInvoices` fails. Undo it with `git restore backend/src/main/java/lk/vatmatch/matching/ThreeRounds.java`.

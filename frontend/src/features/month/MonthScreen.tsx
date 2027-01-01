@@ -178,7 +178,7 @@ function MonthLoaded({ month }: { month: string }) {
       {overview.data ? (
         overview.data.waitingForApproval.records + overview.data.approved.records + overview.data.mismatches.records === 0 ? (
           <div className="rounded border border-dashed border-slate-400 p-4">
-            There are no records in this month yet. Upload purchase records on the <Link to="/imports" className={link}>Imports</Link> screen to start.
+            {preparer ? <>There are no records in this month yet. Upload purchase records on the <Link to="/imports" className={link}>Imports</Link> screen to start.</> : <>There are no records in this month yet. A preparer uploads them on the <Link to="/imports" className={link}>Imports</Link> screen.</>}
           </div>
         ) : (
           <MonthNumbers month={month} data={overview.data} />

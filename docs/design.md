@@ -368,7 +368,7 @@ The settings are listed in [delivery.md](delivery.md#where-it-runs).
 ## Importing, step by step (R1 to R6, R22)
 
 1. Read and check the whole upload before touching the database. Keep only the fields above from each file, not the file itself.
-2. Start a transaction and lock the `company` row. Every import, approval and reset takes this lock, so they happen one at a time.
+2. Start a transaction and lock the `company` row. Every import, approval and reset takes this lock, so they happen one at a time. In demo mode a note takes it too, so that two notes cannot both pass the limits of the demo, and it answers 503 when the wait ends.
 3. Compare the upload with what is saved, and work out the plan: what to add, change, remove, ignore and reject. If a purchase file would remove records and the preparer has not confirmed that number, stop and ask. If the plan would take the database above the limits in the settings, refuse the upload. Only the demo sets them ([T21](security.md#threats)).
 4. If the plan changes nothing, save the supplier names and the import with the current run number, its counts and its problems, and go to step 8. No new run starts, so an approver's open list stays valid.
 5. Save the import with its counts and problems and the next run number, then what is new, changed or removed.

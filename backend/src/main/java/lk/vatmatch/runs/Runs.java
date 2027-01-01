@@ -56,6 +56,23 @@ public class Runs {
     }
   }
 
+  /**
+   * Empties the tables. TRUNCATE waits for a table lock under the lock_timeout of this transaction,
+   * which {@link #lockCompany()} set, so a wait that ends is the same busy answer.
+   */
+  @Transactional(propagation = Propagation.MANDATORY)
+  public void truncate(String tables) {
+    try {
+      jdbc.execute("TRUNCATE " + tables);
+    } catch (DataAccessException e) {
+      if (e.getRootCause() instanceof SQLException sql
+          && LOCK_NOT_AVAILABLE.equals(sql.getSQLState())) {
+        throw new BusyException(RETRY_AFTER_SECONDS);
+      }
+      throw e;
+    }
+  }
+
   @Transactional(propagation = Propagation.MANDATORY)
   public void setCurrentRun(int run) {
     jdbc.update("UPDATE company SET current_run = ? WHERE id = 1", run);
