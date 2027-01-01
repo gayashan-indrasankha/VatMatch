@@ -1075,10 +1075,11 @@
       "deliver": "Sessions live in PostgreSQL through Spring Session JDBC, survive a restart, end after 30 idle minutes and at the latest after 12 hours, and can be ended for one person",
       "accept": [
         "A session made by one application context works in a second one on the same database",
+        "A session holds the id and the version of the account and no Java object of the application, and every request reads the account",
         "A session older than 12 hours is refused although it was used all the time",
         "The session cookie is still HttpOnly, Secure and SameSite=Lax, and the session id still changes at sign-in",
         "No timer queries the database. Expired sessions are deleted when somebody signs in",
-        "The tables come from migration V2, which an application of version 1.0.0 can run with"
+        "The migration follows the three rules for going back to 1.0.0 in docs/design.md"
       ],
       "tests": [
         "SessionIT",
@@ -1109,7 +1110,10 @@
         "docs/api.yaml",
         "docs/schema.sql",
         "docs/security.md",
-        "compose.yaml"
+        "compose.yaml",
+        "frontend/src/features/sign-in/SignInScreen.tsx",
+        "frontend/src/features/history/HistoryScreen.tsx",
+        "frontend/src/test/server.ts"
       ],
       "read": [
         "docs/design.md#accounts-and-sign-in-step-by-step-r23-to-r27",
@@ -1120,11 +1124,12 @@
       "accept": [
         "Addresses are unique whatever their case, and a disabled or invited account cannot sign in",
         "The first administrator is created from VATMATCH_ADMIN_EMAIL, and a start never changes a password that a person chose",
-        "VATMATCH_PREPARER_HASH and VATMATCH_APPROVER_HASH are gone. Outside demo mode the start fails with one sentence if the mail settings or the administrator are missing",
-        "An administrator can read every screen and gets 403 for an import, a note and an approval",
+        "The mail settings are optional until VM-83. Without them GET /api/info says mail: false. VATMATCH_PREPARER_HASH and VATMATCH_APPROVER_HASH still work until then",
+        "An administrator can read every screen and gets 403 for an import, a note, an approval and a reset",
         "access_event cannot be changed, is not emptied by a reset, and never has the typed address of a failed sign-in",
         "A mail that cannot be sent leaves a log line without the address",
-        "Mailpit runs with docker compose up, and the tests use a mail server of their own"
+        "Mailpit runs with docker compose up, and the tests use a mail server of their own",
+        "The migration follows the three rules for going back to 1.0.0 in docs/design.md"
       ],
       "tests": [
         "AccessEventIT",
@@ -1135,7 +1140,8 @@
         "SchemaDocumentIT"
       ],
       "verify": [
-        "backend"
+        "backend",
+        "frontend"
       ]
     },
     {
@@ -1160,7 +1166,10 @@
         "frontend/src/api/schema.d.ts",
         "docs/api.yaml",
         "docs/schema.sql",
-        "docs/security.md"
+        "docs/security.md",
+        "frontend/src/features/sign-in/SignInScreen.tsx",
+        "frontend/src/features/history/HistoryScreen.tsx",
+        "frontend/src/test/server.ts"
       ],
       "read": [
         "docs/design.md#accounts-and-sign-in-step-by-step-r23-to-r27",
@@ -1169,12 +1178,13 @@
       ],
       "deliver": "POST /api/sign-in, /api/sign-in/code and /api/sign-in/resend as designed, with the limits. POST /api/login stays until the screens have moved",
       "accept": [
-        "The password alone opens no address that needs a sign-in",
-        "A code works once, for 10 minutes and five tries, also when 20 requests send codes at the same moment",
+        "The password alone opens no address that needs a sign-in. POST /api/login refuses every account except the demo accounts and the two that the hash settings make",
+        "A code works once, for 10 minutes and five tries, also when 20 requests send codes at the same moment, and not after the account was disabled in between",
         "Every kind of failed first step has the same answer and does the same BCrypt work",
-        "Each limit answers 429 with Retry-After, and a limit for one network address does not stop the same person from another one",
+        "Each limit of the design answers 429 with Retry-After, also when 50 requests arrive together, and no limit lets a stranger lock a person out",
         "A demo account gets its code in the answer, and no other account ever does",
-        "No log line has a code, an address or a cookie value"
+        "No log line has a code, an address or a cookie value",
+        "The migration follows the three rules for going back to 1.0.0 in docs/design.md"
       ],
       "tests": [
         "SignInCodeIT",
@@ -1184,7 +1194,8 @@
         "CsrfIT"
       ],
       "verify": [
-        "backend"
+        "backend",
+        "frontend"
       ]
     },
     {
@@ -1257,7 +1268,10 @@
         "frontend/src/api/schema.d.ts",
         "docs/api.yaml",
         "docs/schema.sql",
-        "docs/security.md"
+        "docs/security.md",
+        "frontend/src/features/sign-in/SignInScreen.tsx",
+        "frontend/src/features/history/HistoryScreen.tsx",
+        "frontend/src/test/server.ts"
       ],
       "read": [
         "docs/design.md#accounts-and-sign-in-step-by-step-r23-to-r27",
@@ -1269,9 +1283,10 @@
         "An invited person can choose a password once and then sign in with a code",
         "A link stops working after its use, its time, a newer link and a new password, also when two requests use it at the same moment",
         "Asking for a link gives the same answer for every address",
-        "Disabling a person and a new password end all their sessions at the next request",
-        "The last enabled administrator cannot be disabled, and demo accounts can neither be changed nor change a password",
-        "Only an administrator reaches the addresses for people and access events"
+        "Disabling a person and a new password end all sessions at the next request, and also a sign-in that waits for its code",
+        "The last active administrator cannot be disabled, also when two administrators disable each other at the same moment. Demo accounts can neither be changed nor change a password",
+        "Only an administrator reaches the addresses for people and access events",
+        "The migration follows the three rules for going back to 1.0.0 in docs/design.md"
       ],
       "tests": [
         "PasswordLinkIT",
@@ -1282,7 +1297,8 @@
         "LogContentIT"
       ],
       "verify": [
-        "backend"
+        "backend",
+        "frontend"
       ]
     },
     {
@@ -1381,9 +1397,9 @@
       "epic": "Accounts",
       "day": 10,
       "agent": "backend-engineer",
-      "size": "S",
+      "size": "M",
       "after": [
-        "VM-79",
+        "VM-81",
         "VM-82"
       ],
       "covers": [
@@ -1401,15 +1417,18 @@
         "docs/security.md#who-may-do-what",
         "docs/status/gaps.md"
       ],
-      "deliver": "POST /api/login is gone, and every test signs in with the code",
+      "deliver": "POST /api/login and the two hash settings are gone, and every test signs in with the code",
       "accept": [
         "POST /api/login answers 403 or 401 like any unknown address below /api",
-        "No test or screen uses it"
+        "No test or screen uses it",
+        "Outside demo mode the start fails with one sentence if the mail settings or the administrator are missing",
+        "An account without an email address that an older version made is disabled at the start"
       ],
       "tests": [
         "SignInIT",
         "RoleMatrixIT",
-        "ContractIT"
+        "ContractIT",
+        "StartupIT"
       ],
       "verify": [
         "backend"
@@ -1524,7 +1543,10 @@
         "frontend/src/api/schema.d.ts",
         "docs/api.yaml",
         "docs/schema.sql",
-        "docs/security.md"
+        "docs/security.md",
+        "frontend/src/features/sign-in/SignInScreen.tsx",
+        "frontend/src/features/history/HistoryScreen.tsx",
+        "frontend/src/test/server.ts"
       ],
       "read": [
         "docs/status/gaps.md"
@@ -1533,7 +1555,8 @@
       "accept": [
         "The records can be filtered by whether a mismatch has a decision",
         "History, imports and notes carry the display name next to the username",
-        "The preparer can mark an approved record that changed later as adjusted, with a comment. It leaves the open list, stays in the history, and comes back if another credit note arrives"
+        "The preparer can mark an approved record that changed later as adjusted, with a comment. It leaves the open list, stays in the history, and comes back if another credit note arrives",
+        "The migration follows the three rules for going back to 1.0.0 in docs/design.md"
       ],
       "tests": [
         "RecordSearchIT",
@@ -1543,7 +1566,8 @@
         "SchemaDocumentIT"
       ],
       "verify": [
-        "backend"
+        "backend",
+        "frontend"
       ]
     },
     {
@@ -1697,7 +1721,7 @@
       ],
       "deliver": "Attacks on the new sign-in by somebody who did not write it, an upgrade of a filled database of 1.0.0, and the speed measured again",
       "accept": [
-        "A filled database of version 1 is upgraded, and every record, approval and history event is still there",
+        "A filled database of version 1 is upgraded, and every record, approval and history event is still there. The application of 1.0.0 then starts on it, signs in and resets",
         "Each new High threat has a test that was seen failing without its protection",
         "The coverage of the server is measured in CI and written down as a number, not as a target",
         "The speed of Q3 is measured again and still meets its targets"

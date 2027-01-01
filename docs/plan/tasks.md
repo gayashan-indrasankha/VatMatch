@@ -89,7 +89,7 @@ Sizes are estimates of the agents' time from start to merge, with checks, review
 | [VM-80](#vm-80-invite-people-choose-passwords-and-end-sessions) | Invite people, choose passwords and end sessions | backend-engineer | L | 9 | VM-78 | R24, R25, T26, R27, T25, T27 |
 | [VM-81](#vm-81-build-the-screens-for-accounts-and-people) | Build the screens for accounts and people | frontend-engineer | L | 9 | VM-79, VM-80 | R24, R25 |
 | [VM-82](#vm-82-move-the-hosted-checks-to-the-new-sign-in) | Move the hosted checks to the new sign-in | platform-engineer | M | 9 | VM-78 | - |
-| [VM-83](#vm-83-remove-the-old-sign-in) | Remove the old sign-in | backend-engineer | S | 10 | VM-79, VM-82 | R17 |
+| [VM-83](#vm-83-remove-the-old-sign-in) | Remove the old sign-in | backend-engineer | M | 10 | VM-81, VM-82 | R17 |
 | [VM-84](#vm-84-refuse-impossible-dates-and-name-things-exactly) | Refuse impossible dates and name things exactly | backend-engineer | M | 10 | VM-80 | R1, R4, R6, R12 |
 | [VM-85](#vm-85-make-errors-traceable-and-waiting-safe) | Make errors traceable and waiting safe | backend-engineer | L | 10 | VM-84 | T8 |
 | [VM-86](#vm-86-show-decisions-names-and-finished-adjustments) | Show decisions, names and finished adjustments | backend-engineer | M | 10 | VM-85 | R11, R16, R18 |
@@ -1097,43 +1097,46 @@ Sessions live in PostgreSQL through Spring Session JDBC, survive a restart, end 
 - **Checked with:** `mvnw -B -ntp verify`
 - **Accepted when:**
   - A session made by one application context works in a second one on the same database
+  - A session holds the id and the version of the account and no Java object of the application, and every request reads the account
   - A session older than 12 hours is refused although it was used all the time
   - The session cookie is still HttpOnly, Secure and SameSite=Lax, and the session id still changes at sign-in
   - No timer queries the database. Expired sessions are deleted when somebody signs in
-  - The tables come from migration V2, which an application of version 1.0.0 can run with
+  - The migration follows the three rules for going back to 1.0.0 in docs/design.md
 
 ## VM-77 Add email addresses, mail sending and access events
 
 Accounts have an email address, a state and the role ADMIN, the package mail sends over SMTP, and every sign-in, failed sign-in and sign-out is kept in access_event.
 
-- **Who and where:** backend-engineer, on `feature/VM-77-add-email-addresses-mail-sending-and-access-events`, in `backend/**`, `frontend/src/api/schema.d.ts`, `docs/api.yaml`, `docs/schema.sql`, `docs/security.md`, `compose.yaml`
+- **Who and where:** backend-engineer, on `feature/VM-77-add-email-addresses-mail-sending-and-access-events`, in `backend/**`, `frontend/src/api/schema.d.ts`, `docs/api.yaml`, `docs/schema.sql`, `docs/security.md`, `compose.yaml`, `frontend/src/features/sign-in/SignInScreen.tsx`, `frontend/src/features/history/HistoryScreen.tsx`, `frontend/src/test/server.ts`
 - **Read first:** [design.md, accounts and sign in step by step r23 to r27](../design.md#accounts-and-sign-in-step-by-step-r23-to-r27), [security.md, who may do what](../security.md#who-may-do-what), [gaps.md](../status/gaps.md)
 - **Tests that must exist and pass:** `AccessEventIT`, `MailIT`, `StartupIT`, `RoleMatrixIT`, `DatabaseRulesIT`, `SchemaDocumentIT`
-- **Checked with:** `mvnw -B -ntp verify`
+- **Checked with:** `mvnw -B -ntp verify`, `npm ci --no-audit --no-fund && npm run check`
 - **Accepted when:**
   - Addresses are unique whatever their case, and a disabled or invited account cannot sign in
   - The first administrator is created from VATMATCH_ADMIN_EMAIL, and a start never changes a password that a person chose
-  - VATMATCH_PREPARER_HASH and VATMATCH_APPROVER_HASH are gone. Outside demo mode the start fails with one sentence if the mail settings or the administrator are missing
-  - An administrator can read every screen and gets 403 for an import, a note and an approval
+  - The mail settings are optional until VM-83. Without them GET /api/info says mail: false. VATMATCH_PREPARER_HASH and VATMATCH_APPROVER_HASH still work until then
+  - An administrator can read every screen and gets 403 for an import, a note, an approval and a reset
   - access_event cannot be changed, is not emptied by a reset, and never has the typed address of a failed sign-in
   - A mail that cannot be sent leaves a log line without the address
   - Mailpit runs with docker compose up, and the tests use a mail server of their own
+  - The migration follows the three rules for going back to 1.0.0 in docs/design.md
 
 ## VM-78 Sign in with a code by email
 
 POST /api/sign-in, /api/sign-in/code and /api/sign-in/resend as designed, with the limits. POST /api/login stays until the screens have moved.
 
-- **Who and where:** backend-engineer, on `feature/VM-78-sign-in-with-a-code-by-email`, in `backend/**`, `frontend/src/api/schema.d.ts`, `docs/api.yaml`, `docs/schema.sql`, `docs/security.md`
+- **Who and where:** backend-engineer, on `feature/VM-78-sign-in-with-a-code-by-email`, in `backend/**`, `frontend/src/api/schema.d.ts`, `docs/api.yaml`, `docs/schema.sql`, `docs/security.md`, `frontend/src/features/sign-in/SignInScreen.tsx`, `frontend/src/features/history/HistoryScreen.tsx`, `frontend/src/test/server.ts`
 - **Read first:** [design.md, accounts and sign in step by step r23 to r27](../design.md#accounts-and-sign-in-step-by-step-r23-to-r27), [security.md, who may do what](../security.md#who-may-do-what), [gaps.md](../status/gaps.md)
 - **Tests that must exist and pass:** `SignInCodeIT`, `SignInLimitIT`, `LogContentIT`, `ContractIT`, `CsrfIT`
-- **Checked with:** `mvnw -B -ntp verify`
+- **Checked with:** `mvnw -B -ntp verify`, `npm ci --no-audit --no-fund && npm run check`
 - **Accepted when:**
-  - The password alone opens no address that needs a sign-in
-  - A code works once, for 10 minutes and five tries, also when 20 requests send codes at the same moment
+  - The password alone opens no address that needs a sign-in. POST /api/login refuses every account except the demo accounts and the two that the hash settings make
+  - A code works once, for 10 minutes and five tries, also when 20 requests send codes at the same moment, and not after the account was disabled in between
   - Every kind of failed first step has the same answer and does the same BCrypt work
-  - Each limit answers 429 with Retry-After, and a limit for one network address does not stop the same person from another one
+  - Each limit of the design answers 429 with Retry-After, also when 50 requests arrive together, and no limit lets a stranger lock a person out
   - A demo account gets its code in the answer, and no other account ever does
   - No log line has a code, an address or a cookie value
+  - The migration follows the three rules for going back to 1.0.0 in docs/design.md
 
 ## VM-79 Build the new sign-in screens
 
@@ -1155,17 +1158,18 @@ The sign-in page is a form for email and password, then a page for the code. The
 
 The addresses for links, passwords, people and access events as designed.
 
-- **Who and where:** backend-engineer, on `feature/VM-80-invite-people-choose-passwords-and-end-sessions`, in `backend/**`, `frontend/src/api/schema.d.ts`, `docs/api.yaml`, `docs/schema.sql`, `docs/security.md`
+- **Who and where:** backend-engineer, on `feature/VM-80-invite-people-choose-passwords-and-end-sessions`, in `backend/**`, `frontend/src/api/schema.d.ts`, `docs/api.yaml`, `docs/schema.sql`, `docs/security.md`, `frontend/src/features/sign-in/SignInScreen.tsx`, `frontend/src/features/history/HistoryScreen.tsx`, `frontend/src/test/server.ts`
 - **Read first:** [design.md, accounts and sign in step by step r23 to r27](../design.md#accounts-and-sign-in-step-by-step-r23-to-r27), [security.md, who may do what](../security.md#who-may-do-what), [gaps.md](../status/gaps.md)
 - **Tests that must exist and pass:** `PasswordLinkIT`, `PeopleIT`, `AccessEventIT`, `RoleMatrixIT`, `ContractIT`, `LogContentIT`
-- **Checked with:** `mvnw -B -ntp verify`
+- **Checked with:** `mvnw -B -ntp verify`, `npm ci --no-audit --no-fund && npm run check`
 - **Accepted when:**
   - An invited person can choose a password once and then sign in with a code
   - A link stops working after its use, its time, a newer link and a new password, also when two requests use it at the same moment
   - Asking for a link gives the same answer for every address
-  - Disabling a person and a new password end all their sessions at the next request
-  - The last enabled administrator cannot be disabled, and demo accounts can neither be changed nor change a password
+  - Disabling a person and a new password end all sessions at the next request, and also a sign-in that waits for its code
+  - The last active administrator cannot be disabled, also when two administrators disable each other at the same moment. Demo accounts can neither be changed nor change a password
   - Only an administrator reaches the addresses for people and access events
+  - The migration follows the three rules for going back to 1.0.0 in docs/design.md
 
 ## VM-81 Build the screens for accounts and people
 
@@ -1199,15 +1203,17 @@ smoke.mjs signs in with the code and still works with 1.0.0, the mail settings c
 
 ## VM-83 Remove the old sign-in
 
-POST /api/login is gone, and every test signs in with the code.
+POST /api/login and the two hash settings are gone, and every test signs in with the code.
 
 - **Who and where:** backend-engineer, on `fix/VM-83-remove-the-old-sign-in`, in `backend/**`, `frontend/src/api/schema.d.ts`, `docs/api.yaml`, `docs/schema.sql`, `docs/security.md`
 - **Read first:** [design.md, accounts and sign in step by step r23 to r27](../design.md#accounts-and-sign-in-step-by-step-r23-to-r27), [security.md, who may do what](../security.md#who-may-do-what), [gaps.md](../status/gaps.md)
-- **Tests that must exist and pass:** `SignInIT`, `RoleMatrixIT`, `ContractIT`
+- **Tests that must exist and pass:** `SignInIT`, `RoleMatrixIT`, `ContractIT`, `StartupIT`
 - **Checked with:** `mvnw -B -ntp verify`
 - **Accepted when:**
   - POST /api/login answers 403 or 401 like any unknown address below /api
   - No test or screen uses it
+  - Outside demo mode the start fails with one sentence if the mail settings or the administrator are missing
+  - An account without an email address that an older version made is disabled at the start
 
 ## VM-84 Refuse impossible dates and name things exactly
 
@@ -1242,14 +1248,15 @@ The gaps B3, B4, B5, B8 and B14 are closed.
 
 The server side of the gaps B2, S7 and S12.
 
-- **Who and where:** backend-engineer, on `feature/VM-86-show-decisions-names-and-finished-adjustments`, in `backend/**`, `frontend/src/api/schema.d.ts`, `docs/api.yaml`, `docs/schema.sql`, `docs/security.md`
+- **Who and where:** backend-engineer, on `feature/VM-86-show-decisions-names-and-finished-adjustments`, in `backend/**`, `frontend/src/api/schema.d.ts`, `docs/api.yaml`, `docs/schema.sql`, `docs/security.md`, `frontend/src/features/sign-in/SignInScreen.tsx`, `frontend/src/features/history/HistoryScreen.tsx`, `frontend/src/test/server.ts`
 - **Read first:** [gaps.md](../status/gaps.md)
 - **Tests that must exist and pass:** `RecordSearchIT`, `HistoryIT`, `ChangedLaterIT`, `ContractIT`, `SchemaDocumentIT`
-- **Checked with:** `mvnw -B -ntp verify`
+- **Checked with:** `mvnw -B -ntp verify`, `npm ci --no-audit --no-fund && npm run check`
 - **Accepted when:**
   - The records can be filtered by whether a mismatch has a decision
   - History, imports and notes carry the display name next to the username
   - The preparer can mark an approved record that changed later as adjusted, with a comment. It leaves the open list, stays in the history, and comes back if another credit note arrives
+  - The migration follows the three rules for going back to 1.0.0 in docs/design.md
 
 ## VM-87 Give every screen a way on and a way back
 
@@ -1304,7 +1311,7 @@ Attacks on the new sign-in by somebody who did not write it, an upgrade of a fil
 - **Tests that must exist and pass:** `UpgradeIT`, `SignInAttackIT`
 - **Checked with:** `mvnw -B -ntp verify`, `npm ci --no-audit --no-fund && npm run e2e`
 - **Accepted when:**
-  - A filled database of version 1 is upgraded, and every record, approval and history event is still there
+  - A filled database of version 1 is upgraded, and every record, approval and history event is still there. The application of 1.0.0 then starts on it, signs in and resets
   - Each new High threat has a test that was seen failing without its protection
   - The coverage of the server is measured in CI and written down as a number, not as a target
   - The speed of Q3 is measured again and still meets its targets

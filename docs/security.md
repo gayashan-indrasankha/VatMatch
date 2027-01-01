@@ -51,7 +51,7 @@ Everything that crosses into the trusted box is checked there, again, whatever t
 | T23 | Somebody who knows or guesses a password | High | A code to the mailbox of the account, limits that survive a restart, and the same answer for every kind of failure ([design](design.md#accounts-and-sign-in-step-by-step-r23-to-r27)) | `SignInCodeIT`, `SignInLimitIT` |
 | T24 | A stolen, guessed or repeated code or link | High | Only hashes are saved, a code has five tries and 10 minutes, a link has 32 random bytes, and each works once, also when two requests arrive together | `SignInCodeIT`, `PasswordLinkIT` |
 | T25 | Finding out who has an account | Medium | The same answer and the same work for known and unknown addresses. Email is sent outside the request | `PasswordLinkIT` |
-| T26 | An account that was disabled, or whose password was stolen, with an open session | High | Disabling and a new password delete the saved sessions | `PeopleIT` |
+| T26 | An account that was disabled, or whose password was stolen, with an open session or a sign-in under way | High | Every request compares the version and the state of the account. Disabling and a new password raise the version and delete pending sign-ins and links | `PeopleIT` |
 | T27 | The server used to send emails to strangers | Medium | Only an administrator can invite, demo accounts can neither invite nor change a password, and links are limited | `PeopleIT`, `PasswordLinkIT` |
 
 ## Reading XML safely

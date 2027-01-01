@@ -2,7 +2,8 @@
   "about": "Which files each agent may change. The hook .claude/hooks/guard-files.mjs enforces it. A path that starts with ! is an exception. The lead is not listed and may change everything else. Which of these files belong to a task is in docs/plan/tasks.json, and task.mjs verify refuses a commit with others.",
   "backend-engineer": [
     "backend/**", "!backend/src/*/java/lk/vatmatch/matching/**", "!backend/src/*/java/lk/vatmatch/demo/generator/**",
-    "compose.yaml", "docs/schema.sql", "docs/api.yaml", "docs/security.md", "docs/learn/**", "frontend/src/api/schema.d.ts"
+    "compose.yaml", "docs/schema.sql", "docs/api.yaml", "docs/security.md", "docs/learn/**", "frontend/src/api/schema.d.ts",
+    "frontend/src/features/sign-in/SignInScreen.tsx", "frontend/src/features/history/HistoryScreen.tsx", "frontend/src/test/server.ts"
   ],
   "matching-engineer": ["backend/src/*/java/lk/vatmatch/matching/**", "docs/learn/matching.md"],
   "frontend-engineer": ["frontend/**", "docs/learn/**"],
