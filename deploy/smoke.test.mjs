@@ -3,6 +3,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
+import { fileURLToPath } from 'node:url';
 import { smoke } from './smoke.mjs';
 
 const COMMIT = 'a'.repeat(40);
@@ -46,7 +49,11 @@ function fake(change = {}) {
       if (url === '/api/logout') return send(204, '');
       if (method === 'POST' && req.headers['x-xsrf-token'] !== 'tok2') return send(403, { code: 'CSRF_TOKEN_MISSING' });
       if (url === '/api/approvals') { for (const id of JSON.parse(raw).recordIds) if (id >= 1 && id <= 1000000) (change.approved ??= []).push(id); }
+      // As the server does: the demo's limit of history events is asked before the refusal is written into the history.
+      if (url === '/api/approvals' && change.full) return send(507, { code: 'DEMO_FULL' });
       if (url === '/api/approvals') return role === 'APPROVER' || change.preparerMayApprove ? send(201, {}) : send(403, { code: 'WRONG_ROLE' });
+      // A refused note is not written into the history, so only an approver who got past the role rule meets the limit here.
+      if (url === '/api/records/2147483647/notes' && change.full && change.approverMayWrite) return send(507, { code: 'DEMO_FULL' });
       if (url === '/api/records/2147483647/notes') return role === 'PREPARER' || change.approverMayWrite ? send(201, {}) : send(403, { code: 'WRONG_ROLE' });
       return send(404, { code: 'NOT_FOUND' });
     });
@@ -94,6 +101,39 @@ test('a copy that is not healthy is found', async () => {
 
 test('a preparer who may approve is found', async () => {
   assert.match((await run({ preparerMayApprove: true })).join('\n'), /PREPARER on POST \/api\/approvals got 201/);
+});
+
+test('a full demo is reported as full and not as a passed role check', async () => {
+  const problems = await run({ full: true });
+  assert.equal(problems.length, 1, problems.join('\n'));
+  assert.match(problems[0], /^The demo is full/);
+  assert.match(problems[0], /not proven that PREPARER is refused/);
+  assert.match(problems[0], /Reset the demo and check again/);
+});
+
+// The command itself, in its own process, because release.sh only sees its exit code.
+async function exitCode(change) {
+  const server = fake(change);
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  try {
+    const args = [fileURLToPath(new URL('./smoke.mjs', import.meta.url)), `http://127.0.0.1:${server.address().port}`, '--wait', '0'];
+    return (await once(spawn(process.execPath, args, { stdio: 'ignore' }), 'exit'))[0];
+  } finally {
+    server.close();
+  }
+}
+
+test('the exit code is 3 when a full demo is the only problem, and 1 as soon as anything else is wrong', async () => {
+  assert.equal(await exitCode({}), 0);
+  assert.equal(await exitCode({ full: true }), 3);
+  assert.equal(await exitCode({ full: true, unhealthy: true }), 1);
+  assert.equal(await exitCode({ unhealthy: true }), 1);
+});
+
+test('an approver who meets the limit of a full demo got past the role rule, and that is not taken for a full demo', async () => {
+  const problems = await run({ full: true, approverMayWrite: true });
+  assert.match(problems.join('\n'), /APPROVER on POST \/api\/records\/2147483647\/notes got 507 DEMO_FULL, expected 403 WRONG_ROLE/);
+  assert.equal(await exitCode({ full: true, approverMayWrite: true }), 1);
 });
 
 test('the refused request of the preparer names no record that exists, so it cannot approve one even if the role check is broken', async () => {

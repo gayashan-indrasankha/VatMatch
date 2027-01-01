@@ -16,7 +16,8 @@ const LABEL = 'd'.repeat(40);
 const OLD_LABEL = 'e'.repeat(40);
 
 // oldLabel '' plays an image before whose label cannot be read: the pull fails.
-function release(args, { repository = 'Owner/VatMatch', oldLabel = OLD_LABEL, stagingUrl = 'http://127.0.0.1:9' } = {}) {
+// smokeExit lets the update work, and puts a smoke.mjs in the copy that only ends with this exit code.
+function release(args, { repository = 'Owner/VatMatch', oldLabel = OLD_LABEL, stagingUrl = 'http://127.0.0.1:9', smokeExit } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'fake-release-')).replace(/\\/g, '/');
   try {
     cpSync(new URL('./', import.meta.url), `${dir}/deploy`, { recursive: true });
@@ -24,6 +25,8 @@ function release(args, { repository = 'Owner/VatMatch', oldLabel = OLD_LABEL, st
     all.staging = { ...all.staging, resourceGroup: 'fake-rg', app: 'fake-staging', url: stagingUrl };
     all.production = { ...all.staging, app: 'fake-prod' };
     writeFileSync(`${dir}/deploy/environments.json`, JSON.stringify(all));
+
+    if (smokeExit !== undefined) writeFileSync(`${dir}/deploy/smoke.mjs`, `process.exitCode = ${smokeExit};\n`);
 
     mkdirSync(`${dir}/bin`);
     const put = (name, body) => {
@@ -36,12 +39,12 @@ label=${LABEL}
 [[ -n "$label" ]] || exit 1
 [[ "$1" != inspect ]] || echo "$label"`);
     put('curl', 'exit 1');
-    // Every update is refused, so the script never goes on to the smoke check.
+    // Without smokeExit every update is refused, so the script never goes on to the smoke check.
     put('az', `
 echo "$*" >> "${dir}/az.log"
 case "$*" in
   *"extension show"*) echo 1.3.0b6 ;;
-  *" update "*) exit 1 ;;
+  *" update "*) exit ${smokeExit === undefined ? 1 : 0} ;;
   *latestReadyRevisionName*) echo r1 ;;
   *"containers[0].image"*) echo ${OLD} ;;
 esac`);
@@ -77,6 +80,26 @@ test('production: an image of another owner is refused before any update', () =>
 test('production: an image that the guard accepts reaches the update, so the refusals above are the guard', () => {
   const r = release(`production ${IMAGE} ${LABEL} --going-back`);
   assert.ok(updated(r), r.stdout + r.stderr);
+});
+
+test('a full demo ends the release as failed, and says to reset the demo and not to go back', () => {
+  for (const environment of ['staging', 'production']) {
+    const r = release(`${environment} ${IMAGE} ${LABEL}${environment === 'production' ? ' --going-back' : ''}`, { smokeExit: 3 });
+    assert.equal(r.status, 1, r.stdout + r.stderr);
+    assert.ok(updated(r), r.log);
+    assert.match(r.stdout, /FAIL .* answers on \w+, but the demo is full/);
+    assert.match(r.stdout, new RegExp(`node deploy/smoke\\.mjs ${environment} --commit ${LABEL}`));
+    assert.doesNotMatch(r.stdout, /did not become|[Gg]o back with|Released/);
+  }
+});
+
+test('any other failed check still says to go back, and a passed one says released', () => {
+  const failed = release(`staging ${IMAGE} ${LABEL}`, { smokeExit: 1 });
+  assert.equal(failed.status, 1, failed.stdout + failed.stderr);
+  assert.match(failed.stdout, new RegExp(`go back with the image that was answering: bash deploy/release\\.sh staging ${OLD}`));
+  const passed = release(`staging ${IMAGE} ${LABEL}`, { smokeExit: 0 });
+  assert.equal(passed.status, 0, passed.stdout + passed.stderr);
+  assert.match(passed.stdout, /^Released /m);
 });
 
 test('--going-back typed in the place of the commit does not act as the switch', () => {

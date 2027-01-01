@@ -181,7 +181,8 @@ All uploads answered 201, and the server was never stopped for its memory. The t
 | What you see | What to do |
 |---|---|
 | The first visit takes 30 seconds or more | Normal after a pause. Both the application and the database wake up |
-| `smoke.mjs` says the old version still answers, or `release.sh` prints FAIL | The new revision did not become healthy. `az containerapp logs show -n vatmatch-staging -g vatmatch-staging-rg --type system` and `--type console` show why. Go back with the command that `release.sh` printed |
+| `smoke.mjs` says the old version still answers, or `release.sh` prints FAIL and does not say that the demo is full | The new revision did not become healthy. `az containerapp logs show -n vatmatch-staging -g vatmatch-staging-rg --type system` and `--type console` show why. Go back with the command that `release.sh` printed |
+| `smoke.mjs` or `release.sh` says that the demo is full | The new version answers, but the demo holds its 20,000 history events, so the check of the roles could not be made. Sign in as the preparer, press "Reset the demo", and run the `smoke.mjs` line that `release.sh` printed. This deletes what visitors uploaded. Going back is not needed |
 | HSTS is reported missing on the https address | Azure's front end ends TLS, so the application only sees HTTP unless it trusts `X-Forwarded-Proto`. `SERVER_FORWARD_HEADERS_STRATEGY=native` is set for that. If the header is still missing, tell the backend engineer |
 | Neon answers 402 | The free hours or transfer are used up. See [delivery.md](delivery.md#when-something-breaks) |
 | Anything costs money | `bash deploy/azure.sh cleanup` |

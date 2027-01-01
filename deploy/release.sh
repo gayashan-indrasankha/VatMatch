@@ -66,8 +66,16 @@ if ! az containerapp update --subscription "$subscription" -g "$group" -n "$app"
   exit 1
 fi
 
-if node deploy/smoke.mjs "$environment" --commit "$commit" --wait 300; then
+smoke=0
+node deploy/smoke.mjs "$environment" --commit "$commit" --wait 300 || smoke=$?
+if [[ "$smoke" == 0 ]]; then
   echo "Released ${commit:0:7} on $environment. To go back: $back"
+elif [[ "$smoke" == 3 ]]; then
+  # Every other check passed. The release still ends as failed, because nobody has seen that the roles hold.
+  echo "FAIL ${commit:0:7} answers on $environment, but the demo is full, so the check of the roles is not proven. Nothing shows that"
+  echo "this version is broken, so this is no reason for an older one. Sign in as the preparer, press Reset the demo, and check again with:"
+  echo "  node deploy/smoke.mjs $environment --commit $commit"
+  exit 1
 else
   echo "FAIL ${commit:0:7} did not become the answering version within 5 minutes."
   echo "The trial of 26 December 2026 showed that the old revision kept answering while it was awake. What a visitor gets after it has"

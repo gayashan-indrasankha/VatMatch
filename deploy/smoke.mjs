@@ -26,6 +26,9 @@ class Jar {
   get(name) { const v = this.#cookies.get(name); return v === undefined ? undefined : decodeURIComponent(v); }
 }
 
+// How a problem starts when the only thing wrong is that the demo is full.
+const FULL = 'The demo is full';
+
 export async function smoke({ base, commit, wait = 120, say = console.log }) {
   // A wait that is not a positive number (NaN) would make the loop below ask for ever.
   if (typeof wait !== 'number' || !Number.isFinite(wait) || wait < 0) throw new Error(`--wait must be a number of seconds, 0 or more, not ${JSON.stringify(wait)}`);
@@ -120,6 +123,9 @@ export async function smoke({ base, commit, wait = 120, say = console.log }) {
     const wrong = await request(jar, method, path, { body, headers });
     const problem = await wrong.json().catch(() => ({}));
     if (wrong.status === 403 && problem.code === 'WRONG_ROLE') ok(`${role} is refused ${method} ${path} with WRONG_ROLE`);
+    // A refused approval is written into the history, so a demo that holds its limit of events answers 507 before it says who may approve.
+    // That proves nothing about the role. A refused note is not written, so an approver who gets 507 was let through, and that is a real problem.
+    else if (role === 'PREPARER' && wrong.status === 507 && problem.code === 'DEMO_FULL') fail(`${FULL} (507 DEMO_FULL), so it is not proven that ${role} is refused ${method} ${path}. Reset the demo and check again`);
     else fail(`${role} on ${method} ${path} got ${wrong.status} ${problem.code ?? ''}, expected 403 WRONG_ROLE`);
     await request(jar, 'POST', '/api/logout');
   }
@@ -142,7 +148,10 @@ async function main() {
   const wait = option('--wait') === undefined ? 120 : Number(option('--wait'));
   if (!Number.isFinite(wait) || wait < 0) { console.error(`FAIL --wait must be a number of seconds, 0 or more, not "${option('--wait')}"`); return 2; }
   const problems = await smoke({ base, commit: option('--commit'), wait });
-  if (problems.length) { console.error(`${problems.length} problem(s) at ${base}`); return 1; }
+  if (problems.length) {
+    console.error(`${problems.length} problem(s) at ${base}`);
+    return problems.every((p) => p.startsWith(FULL)) ? 3 : 1; // release.sh asks for the 3
+  }
   console.log(`All checks passed at ${base}`);
   return 0;
 }
