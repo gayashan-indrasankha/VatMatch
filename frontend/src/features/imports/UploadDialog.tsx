@@ -5,20 +5,17 @@ import { Link } from 'react-router';
 import { useMonthChoice } from '../../app/monthChoice';
 import { ApiError, fetchSample, importPurchases, importSupplierDocuments, listImportProblems, listSamples, removalsOf } from '../../api/client';
 import type { Import, RemovalsProblem } from '../../api/types';
+import { Icon } from '../../ui/icons';
 import { formatCount, formatMonth, isMonth, plural } from '../../ui/money';
 
 export type UploadKind = 'PURCHASES' | 'SUPPLIER_DOCUMENTS';
 
 const MAX_BYTES = 20 * 1024 * 1024;
 const PROBLEMS_SHOWN = 20;
-const link = 'text-blue-900 underline hover:bg-blue-50';
-const field = 'block w-full rounded border border-slate-500 bg-white px-2 py-1';
-const secondary = 'rounded border border-slate-500 bg-white px-3 py-1 enabled:hover:bg-slate-100 disabled:text-slate-500';
-const primary = 'rounded bg-blue-800 px-3 py-1 font-medium text-white enabled:hover:bg-blue-900 disabled:bg-slate-500';
 
 const TEXT = {
-  PURCHASES: { title: 'Upload purchase records', fileLabel: 'File of purchase records (CSV, at most 20 MB)', accept: '.csv,text/csv', sample: /\.csv$/i },
-  SUPPLIER_DOCUMENTS: { title: 'Upload supplier invoices', fileLabel: 'File of supplier invoices (one XML file or a zip, at most 20 MB)', accept: '.xml,.zip,application/xml,text/xml,application/zip', sample: /\.(xml|zip)$/i },
+  PURCHASES: { title: 'Upload purchase records', fileLabel: 'File of purchase records', fileKind: '(CSV, at most 20 MB)', accept: '.csv,text/csv', sample: /\.csv$/i },
+  SUPPLIER_DOCUMENTS: { title: 'Upload supplier invoices', fileLabel: 'File of supplier invoices', fileKind: '(one XML file or a zip, at most 20 MB)', accept: '.xml,.zip,application/xml,text/xml,application/zip', sample: /\.(xml|zip)$/i },
 } as const;
 
 /** The month of each sample file of purchase records. The demo data of the server is made for these months. */
@@ -49,14 +46,16 @@ function Samples({ kind, onPick }: { kind: UploadKind; onPick: (file: File, name
   const fitting = (samples.data ?? []).filter((sample) => TEXT[kind].sample.test(sample.name));
   if (fitting.length === 0) return null;
   return (
-    <section aria-labelledby="samples-heading" className="space-y-1 rounded border border-slate-300 bg-slate-50 p-2">
-      <h3 id="samples-heading" className="text-sm font-semibold">Sample files of the demo</h3>
-      <ul className="space-y-1 text-sm">
+    <section aria-labelledby="samples-heading">
+      <h3 id="samples-heading" className="label">Sample files of the demo</h3>
+      <ul className="mt-1.5 divide-y divide-line border-y border-line">
         {fitting.map((sample) => (
-          <li key={sample.name} className="flex flex-wrap items-center gap-2">
+          <li key={sample.name} className="py-3">
+            <p className="mb-2 text-ink-2">{sample.description}</p>
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
             <button
               type="button"
-              className={secondary}
+              className="btn btn-secondary btn-small"
               onClick={() => {
                 setError(false);
                 fetchSample(sample.name).then((file) => onPick(file, sample.name), () => setError(true));
@@ -64,12 +63,12 @@ function Samples({ kind, onPick }: { kind: UploadKind; onPick: (file: File, name
             >
               Use {sample.name}
             </button>
-            <a className={link} href={`/api/demo/samples/${encodeURIComponent(sample.name)}`} download={sample.name}>Download {sample.name}</a>
-            <span>{sample.description}</span>
+            <a className="link text-xs" href={`/api/demo/samples/${encodeURIComponent(sample.name)}`} download={sample.name}>Download {sample.name}</a>
+            </div>
           </li>
         ))}
       </ul>
-      {error ? <p role="alert" className="text-sm text-red-900">The sample file could not be loaded. Choose a file from your computer instead.</p> : null}
+      {error ? <p role="alert" className="mt-2 text-red-ink">The sample file could not be loaded. Choose a file from your computer instead.</p> : null}
     </section>
   );
 }
@@ -78,24 +77,24 @@ function Rejected({ result }: { result: Import }) {
   const problems = useQuery({ queryKey: ['import-problems', result.id, 0, PROBLEMS_SHOWN], queryFn: () => listImportProblems(result.id, 0, PROBLEMS_SHOWN), retry: false });
   const what = result.kind === 'PURCHASES' ? plural(result.rejected, 'row', 'rows') : plural(result.rejected, 'file', 'files');
   return (
-    <section aria-labelledby="rejected-heading" className="space-y-1">
-      <h3 id="rejected-heading" className="text-sm font-semibold">{what} rejected</h3>
-      {problems.isPending ? <p role="status" className="text-sm">Loading the reasons...</p> : null}
+    <section aria-labelledby="rejected-heading">
+      <h3 id="rejected-heading" className="mb-1.5 font-semibold">{what} rejected</h3>
+      {problems.isPending ? <p role="status" className="text-ink-2">Loading the reasons...</p> : null}
       {problems.isError ? (
-        <p role="alert" className="text-sm">
+        <p role="alert" className="notice notice-bad">
           The reasons could not be loaded.{' '}
-          <button type="button" onClick={() => void problems.refetch()} className={secondary}>Try again</button>
+          <button type="button" onClick={() => void problems.refetch()} className="btn btn-secondary btn-small ml-2">Try again</button>
         </p>
       ) : null}
       {problems.data ? (
         <>
-          <ul className="max-h-40 space-y-0.5 overflow-y-auto text-sm">
+          <ul className="max-h-44 divide-y divide-line overflow-y-auto rounded-md border border-line">
             {problems.data.items.map((item) => (
-              <li key={`${item.place}|${item.problem}`}><span className="font-medium">{item.place}</span>: {item.problem}</li>
+              <li key={`${item.place}|${item.problem}`} className="px-3 py-2 wrap-anywhere"><span className="font-semibold">{item.place}</span>: {item.problem}</li>
             ))}
           </ul>
           {problems.data.total > problems.data.items.length ? (
-            <p className="text-sm">{formatCount(problems.data.total - problems.data.items.length)} more are not shown here. Close this window and use "Show rejected" in the table of uploads to read them.</p>
+            <p className="mt-2 text-xs text-ink-2">{formatCount(problems.data.total - problems.data.items.length)} more are not shown here. Close this window and use "Show rejected" in the table of uploads to read them.</p>
           ) : null}
         </>
       ) : null}
@@ -107,21 +106,19 @@ function Result({ result }: { result: Import }) {
   const purchases = result.kind === 'PURCHASES';
   const nothing = result.added + result.changed + result.removed === 0;
   return (
-    <div className="space-y-3" role="status">
+    <div className="space-y-4" role="status">
       <p>
         Saved {result.fileName}{purchases && result.month ? ` for ${formatMonth(result.month)}` : ''}.{' '}
         {nothing ? 'It changed no record, so no new run started. The list stays at run ' : 'The records were matched again in run '}
         {result.run}.
       </p>
-      <ul className="text-sm">
-        <li>{formatCount(result.added)} added</li>
-        <li>{formatCount(result.changed)} changed</li>
-        <li>{formatCount(result.removed)} removed</li>
-        <li>{formatCount(result.repeated)} already known and ignored</li>
-        <li>{formatCount(result.rejected)} rejected</li>
+      <ul className="divide-y divide-line border-y border-line tabular-nums">
+        {([[result.added, 'added'], [result.changed, 'changed'], [result.removed, 'removed'], [result.repeated, 'already known and ignored'], [result.rejected, 'rejected']] as const).map(([count, what]) => (
+          <li key={what} className={`py-2 ${count === 0 ? 'text-ink-3' : 'font-semibold'}`}>{`${formatCount(count)} ${what}`}</li>
+        ))}
       </ul>
       {purchases && result.outsideMonth > 0 ? (
-        <p role="alert" className="rounded border border-amber-600 bg-amber-50 p-2 text-amber-950">
+        <p role="alert" className="notice notice-warn">
           Warning: {formatCount(result.outsideMonth)} good {result.outsideMonth === 1 ? 'row is' : 'rows are'} dated in another month than {result.month ? formatMonth(result.month) : 'this one'}. Many of them can mean that you chose the wrong month.
         </p>
       ) : null}
@@ -210,52 +207,60 @@ export function UploadDialog({ kind, defaultMonth, demo, onClose }: { kind: Uplo
 
   const titleId = 'upload-title';
   return createPortal(
-    <div className="fixed inset-0 z-10 flex items-start justify-center overflow-y-auto bg-slate-900/40 p-4">
+    <div className="dialog-back">
       <dialog
         ref={box}
         open
         aria-modal="true"
         aria-labelledby={titleId}
-        className="static w-full max-w-xl space-y-3 rounded border border-slate-500 bg-white p-4 text-slate-900 shadow-lg"
+        className="dialog"
         onKeyDown={(event) => {
           if (event.key === 'Escape' && !busy) onClose();
           if (event.key === 'Tab') keepFocusInside(event, box.current, heading.current);
         }}
       >
-        <h2 id={titleId} ref={heading} tabIndex={-1} className="text-lg font-semibold">
+        <h2 id={titleId} ref={heading} tabIndex={-1} className="dialog-title">
           {step.step === 'confirm' ? `This file removes ${step.problem.removals.toLocaleString('en-US')} records` : step.step === 'done' ? 'Upload finished' : text.title}
         </h2>
 
         {step.step === 'form' ? (
           <form
-            className="space-y-3"
+            className="space-y-5"
             onSubmit={(event) => {
               event.preventDefault();
               void send();
             }}
           >
-            <p className="text-sm">Upload made-up data only. Other visitors can see what you upload.</p>
+            <p className="text-ink-2">Upload made-up data only. Other visitors can see what you upload.</p>
             {kind === 'PURCHASES' ? (
-              <div className="space-y-1">
-                <label htmlFor="upload-month" className="block text-sm font-medium">Month of these records, as year and month, for example 2026-10</label>
-                <input id="upload-month" className={field} value={month} onChange={(event) => setMonth(event.target.value.trim())} inputMode="numeric" placeholder="2026-10" aria-invalid={!monthOk} aria-describedby="upload-month-hint" />
-                <p id="upload-month-hint" className="text-sm text-slate-700">
+              <div className="space-y-1.5">
+                <label htmlFor="upload-month" className="label block">Month of these records<span className="font-normal text-ink-3">, as year and month, for example 2026-10</span></label>
+                <input id="upload-month" className="field block w-40 tabular-nums" value={month} onChange={(event) => setMonth(event.target.value.trim())} inputMode="numeric" placeholder="2026-10" aria-invalid={!monthOk} aria-describedby="upload-month-hint" />
+                <p id="upload-month-hint" className={`text-xs ${monthOk ? 'text-ink-2' : 'text-red-ink'}`}>
                   {monthOk ? `The file replaces the records of ${formatMonth(month)}.` : 'Write the month as four digits, a dash and two digits.'}
                 </p>
               </div>
             ) : null}
-            <div className="space-y-1">
-              <label htmlFor="upload-file" className="block text-sm font-medium">{text.fileLabel}</label>
-              <input
-                id="upload-file"
-                type="file"
-                accept={text.accept}
-                className={field}
-                key={file ? `${file.name}:${file.size}` : 'none'}
-                onChange={(event) => setFile(event.target.files?.[0] ?? null)}
-              />
-              {file ? <p className="text-sm">Chosen: {file.name}, {Math.ceil(file.size / 1024).toLocaleString('en-US')} KB</p> : null}
-              {tooBig ? <p role="alert" className="text-sm text-red-900">This file is larger than 20 MB. The server refuses it.</p> : null}
+            <div className="space-y-1.5">
+              <label htmlFor="upload-file" className="label block">{text.fileLabel} <span className="font-normal text-ink-3">{text.fileKind}</span></label>
+              {/* The file input of the browser covers the whole box and is see-through. So a click, a dropped file and the keyboard all work as they do without the box. */}
+              <div className={`relative flex min-h-18 items-center gap-3.5 rounded-md border px-4 py-3 outline-offset-2 outline-blue has-focus-visible:outline-2 ${file ? 'border-blue bg-blue-soft' : 'border-dashed border-control bg-canvas hover:border-blue hover:bg-blue-soft'}`}>
+                <Icon name={file ? 'file' : 'imports'} className="size-5 text-blue-ink" />
+                <div id="upload-file-chosen" className="min-w-0">
+                  {file ? <p className="font-semibold wrap-anywhere">Chosen: {file.name}, {Math.ceil(file.size / 1024).toLocaleString('en-US')} KB</p> : null}
+                  <p className={file ? 'text-xs text-ink-2' : ''}><span className="font-semibold text-blue-ink">{file ? 'Choose another file' : 'Choose a file'}</span> or drop it here</p>
+                </div>
+                <input
+                  id="upload-file"
+                  type="file"
+                  accept={text.accept}
+                  aria-describedby="upload-file-chosen"
+                  className="absolute inset-0 size-full cursor-pointer opacity-0"
+                  key={file ? `${file.name}:${file.size}` : 'none'}
+                  onChange={(event) => setFile(event.target.files?.[0] ?? null)}
+                />
+              </div>
+              {tooBig ? <p role="alert" className="text-red-ink">This file is larger than 20 MB. The server refuses it.</p> : null}
             </div>
             {demo ? <Samples
               kind={kind}
@@ -266,20 +271,20 @@ export function UploadDialog({ kind, defaultMonth, demo, onClose }: { kind: Uplo
               }}
             /> : null}
             {problem ? (
-              <p role="alert" className="rounded border border-red-300 bg-red-50 p-2 text-red-900">
-                {problem.text} {problem.signIn ? <Link to="/sign-in" className={link}>Sign in again</Link> : null}
+              <p role="alert" className="notice notice-bad">
+                {problem.text} {problem.signIn ? <Link to="/sign-in" className="link">Sign in again</Link> : null}
               </p>
             ) : null}
-            <div className="flex flex-wrap gap-2">
-              <button type="submit" className={primary} disabled={!file || !monthOk || tooBig || busy}>{busy ? 'Uploading...' : 'Upload'}</button>
-              <button type="button" className={secondary} onClick={onClose} disabled={busy}>Cancel</button>
+            <div className="dialog-actions">
+              <button type="submit" className="btn btn-primary" disabled={!file || !monthOk || tooBig || busy}>{busy ? 'Uploading...' : 'Upload'}</button>
+              <button type="button" className="btn btn-secondary" onClick={onClose} disabled={busy}>Cancel</button>
             </div>
           </form>
         ) : null}
 
         {step.step === 'confirm' ? (
           <form
-            className="space-y-3"
+            className="space-y-5"
             onSubmit={(event) => {
               event.preventDefault();
               if (typed === String(step.problem.removals)) void send(step.problem.removals);
@@ -290,25 +295,25 @@ export function UploadDialog({ kind, defaultMonth, demo, onClose }: { kind: Uplo
               Their earlier versions stay in the history.
             </p>
             {step.problem.examples.length > 0 ? (
-              <div className="text-sm">
-                <p className="font-medium">
+              <div>
+                <p className="label mb-1.5">
                   {step.problem.examples.length < step.problem.removals ? `The first ${step.problem.examples.length} references` : 'The references'}
                 </p>
-                <ul className="max-h-32 overflow-y-auto">
+                <ul className="number max-h-36 columns-2 overflow-y-auto rounded-md bg-canvas px-3 py-2 sm:columns-3">
                   {step.problem.examples.map((reference) => <li key={reference}>{reference}</li>)}
                 </ul>
               </div>
             ) : null}
-            <div className="space-y-1">
-              <label htmlFor="upload-confirm" className="block text-sm font-medium">To confirm, type the number of records that will be removed: {step.problem.removals}</label>
-              <input id="upload-confirm" className={field} value={typed} onChange={(event) => setTyped(event.target.value.trim())} inputMode="numeric" autoComplete="off" />
+            <div className="space-y-1.5">
+              <label htmlFor="upload-confirm" className="label block">To confirm, type the number of records that will be removed: {step.problem.removals}</label>
+              <input id="upload-confirm" className="field block w-40 tabular-nums" value={typed} onChange={(event) => setTyped(event.target.value.trim())} inputMode="numeric" autoComplete="off" />
             </div>
-            {problem ? <p role="alert" className="rounded border border-red-300 bg-red-50 p-2 text-red-900">{problem.text}</p> : null}
-            <div className="flex flex-wrap gap-2">
-              <button type="submit" className={primary} disabled={typed !== String(step.problem.removals) || busy}>
+            {problem ? <p role="alert" className="notice notice-bad">{problem.text}</p> : null}
+            <div className="dialog-actions">
+              <button type="submit" className="btn btn-danger" disabled={typed !== String(step.problem.removals) || busy}>
                 {busy ? 'Uploading...' : `Remove ${step.problem.removals.toLocaleString('en-US')} records and upload`}
               </button>
-              <button type="button" className={secondary} onClick={onClose} disabled={busy}>Cancel, change nothing</button>
+              <button type="button" className="btn btn-secondary" onClick={onClose} disabled={busy}>Cancel, change nothing</button>
             </div>
           </form>
         ) : null}
@@ -316,8 +321,8 @@ export function UploadDialog({ kind, defaultMonth, demo, onClose }: { kind: Uplo
         {step.step === 'done' ? (
           <>
             <Result result={step.result} />
-            <div className="flex flex-wrap gap-2">
-              <button type="button" className={primary} onClick={onClose}>Close</button>
+            <div className="dialog-actions">
+              <button type="button" className="btn btn-primary" onClick={onClose}>Close</button>
             </div>
           </>
         ) : null}

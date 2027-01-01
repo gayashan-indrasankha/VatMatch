@@ -522,7 +522,9 @@ Errors use the standard problem format (RFC 9457), with a `code` that tests and 
 | Imports | What each upload added, changed, removed and rejected |
 | History | Who did what, and when. Searching for a record's reference shows its earlier versions, also after it was removed |
 
-The month list. After signing in, the header of every screen has a list labelled "Month" with the months of `GET /api/months`, newest first, each written as "October 2026". It is a plain list of the browser, so it works with the keyboard. Choosing a month opens its Month screen.
+The frame. A navy strip at the top of every screen has the honesty line and, in the demo, the button that resets it. After signing in, a navy menu stands on the left. The page next to it is light grey, and lists, tables and forms stand on white cards. Its first part is the month list with Month, Records and Suppliers, which are about the chosen month. Its second part is labelled "All months" and has Not in your records, Imports and History, which belong to no month. Below them are the role, the name and the button to sign out. On a narrow window the same menu stands above the page.
+
+The month list. After signing in, the menu of every screen has a list labelled "Month" with the months of `GET /api/months`, newest first, each written as "October 2026". It is a plain list of the browser, so it works with the keyboard. Choosing a month opens its Month screen.
 
 The drawings below are sketches. The words on the screens can differ.
 
@@ -530,81 +532,99 @@ The drawings below are sketches. The words on the screens can differ.
 - **Across the screens:** the links to Month, Records and Suppliers use that month. Not in your records, Imports and History belong to no month, so going there and back keeps it.
 - **When it changes by itself:** after an upload of purchase records it becomes the month of that upload. A reset of the demo forgets the choice, and so does signing out.
 - **Going back:** choosing a month while on a Month screen replaces that step in the browser's history, because some browsers choose every month in between when the arrow keys move through a closed list. From any other screen it adds a step, so Back returns there.
-- **While the months load,** or when they cannot be loaded or there are none yet, the header shows a line of text in place of the list. When the address names a month, the list still shows, with that month as its only entry until the others arrive, or as its only entry if they cannot be loaded.
+- **While the months load,** or when they cannot be loaded or there are none yet, the menu shows a line of text in place of the list. When the address names a month, the list still shows, with that month as its only entry until the others arrive, or as its only entry if they cannot be loaded.
 
 The sample purchase file is for October 2026, so choosing it with the button of the demo sets the month of the upload to October 2026, which the visitor can still change. A file from the visitor's own computer leaves the month as it is. The upload dialog also has a link to download each sample file (R19), so that a visitor can open it, or change it and upload their own version.
 
 The Month screen. Every number is a link to the records behind it.
 
 ```text
-October 2026                                        Preparer: Nimal (demo)   [Sign out]
-Made-up data. Not connected to any tax system. Not affiliated with the IRD.   [Reset the demo]
-
-[Upload purchase records]  [Upload supplier invoices]
-
-Waiting for approval   4,412 records   Rs 31,204,118.20 VAT
-Approved                   0 records   Rs          0.00 VAT
-In mismatches            409 records   Rs  2,118,340.75 VAT
-
-Amount differs     120   Rs 812,400.10   (net 14, VAT 9, both 97)
-Possible duplicate  41   Rs 219,300.00
-Not reported       160   Rs 861,940.65
-Unclear             88   Rs 224,700.00
-
-Not in your records     38 invoices      Approved, changed later      0
-Credit notes waiting     2               Rejected in latest uploads   3 rows, 5 files
+Made-up data. Not connected to any tax system. Not affiliated with the IRD.         [Reset the demo]
+----------------------------------------------------------------------------------------------------
+VatMatch               October 2026               [Upload purchase records] [Upload supplier invoices]
+Month [ October 2026 ] List from run 17
+  Month                [##### approved #####|######## waiting for approval ########|# in mismatches #]
+  Records              Approved               Waiting for approval         In mismatches
+  Suppliers            Rs 11,697,631.01       Rs 31,204,118.20             Rs 2,118,340.75
+All months             640 records            4,412 records                409 records
+  Not in your records
+  Imports              Mismatches by result                       Other things to look at
+  History              Amount differs      120   Rs 812,400.10    Not in your records: 38 invoices
+                         net 14, VAT 9, both 97                   Credit notes waiting: 2
+                       Possible duplicate   41   Rs 219,300.00    Approved, changed later: 0
+Preparer: Nimal (demo) Not reported        160   Rs 861,940.65
+[Sign out]             Unclear              88   Rs 224,700.00    Latest uploads
 ```
 
-The first two lines show the VAT to claim, which comes from the suppliers' documents. The other amounts are the company's own, because they are the ones in question.
+The bar shows how the records are split over the three groups below it, by their number. The groups name the numbers, so the bar is hidden from a screen reader. Approved and Waiting for approval show the VAT to claim, which comes from the suppliers' documents. The other amounts are the company's own, because they are the ones in question. In place of the two upload buttons, an approver has one button, "Check and approve", which opens the matched records that wait. When none waits, the button is not there.
 
 The Records screen for an approver:
 
 ```text
-October 2026                                                  List from run 17
-[Matched 4,412] [Amount differs 120] [Possible duplicate 41] [Not reported 160] [Unclear 88]
-Search [ record or invoice number ]   Supplier [ all ]   Sort [ VAT, largest first ]
+Records, October 2026
+List from run 17
+All results | Matched 4,412 | All mismatches 409 | Amount differs 120 | Possible duplicate 41 | ...
+Search [ record or invoice number ] [Search]   Supplier [ all ]   Approval [ ]   Sort [ VAT, largest first ]
 
-[x] Select all 4,412                  VAT to claim: Rs 31,204,118.20     [Approve]
-----------------------------------------------------------------------------------
-[x] PV-1001  Sample Paper  26OCT_COL_00125   Rs  1,800.00   Matched: same number
-[x] PV-1003  Sample Paper  126               Rs  1,440.00   Matched: short form of 26OCT_KAN_00126
-[x] PV-1004  Sample Paper  26OCT_COL_00113   Rs 10,800.00   Matched: one slip from 26OCT_COL_00131
+[Select all matched records]  4,412 records selected. VAT to claim: Rs 31,204,118.20.   [Clear] [Approve]
+----------------------------------------------------------------------------------------------------
+[x] PV-1001  Sample Paper  26OCT_COL_00125   5 Oct 2026   Rs  1,800.00   Matched: same number
+[x] PV-1003  Sample Paper  126               6 Oct 2026   Rs  1,440.00   Matched: short form of 26OCT_KAN_00126
+[x] PV-1004  Sample Paper  26OCT_COL_00113   7 Oct 2026   Rs 10,800.00   Matched: one slip from 26OCT_COL_00131
 ```
+
+On a wide window the line with the selection and the headings of the table stay in sight while the list scrolls, so an approver always sees what is selected.
 
 The Record screen for a mismatch:
 
 ```text
-PV-1006   Amount differs: a credit note took Rs 5,000.00 off this invoice. Your record has the full amount.
-
-                 Your books            Supplier
-Number           26OCT_COL_00140       26OCT_COL_00140
-Date             12 Oct 2026           12 Oct 2026
-Net              Rs 40,000.00          Rs 35,000.00   (40,000.00 less credit note 26OCT_COLCN_00003)
-VAT              Rs  7,200.00          Rs  6,300.00   (7,200.00 less 900.00)
-
-Notes      [Asked the supplier | Fixing our books | No action | Other]  [comment]  [Save]
-Earlier    Run 18: Matched became Amount differs (credit-notes.zip, uploaded by Nimal, 10:05)
+Record PV-1006
+Amount differs   Sample Paper Supplies (Pvt) Ltd, TIN 999100001                Notes
+                                                                               (o) Asked the supplier
+A credit note took Rs 5,000.00 off this invoice. Your record has the           (o) Fixing our books
+full amount.                                                                   (o) No action   (o) Other
+                                                                               Comment [            ]
+                       Your books     Supplier, after credit notes             [Save the note]
+Invoice number    26OCT_COL_00140  =  26OCT_COL_00140
+Date                  12 Oct 2026  =  12 Oct 2026                              Earlier versions
+Net                  Rs 40,000.00  ≠  Rs 35,000.00 (40,000.00 less 5,000.00)   Run 18: The result changed
+VAT                   Rs 7,200.00  ≠  Rs 6,300.00 (7,200.00 less 900.00)       Matched became Amount differs
 ```
+
+Both sides meet at a sign. The signs follow the matching rules, whatever the result of the record is. `=` means the same. `≈` in teal is a small difference that the rules accept: a number that is a short form, written differently or one slip away, or an amount within Rs 1.00. `≠` marks an amount in red that is further away, or any amount when nothing is left on the invoice. A dash stands where there is no invoice, and where only the dates differ, because the date does not decide whether an invoice fits. When a number has one slip, the characters that differ are marked in teal in both numbers, without what the rules ignore. The signs are for the eye only, because both values stand next to them as text.
 
 How it must behave:
 
 - **One run at a time.** The approval sends the run of the list on the screen. If any answer comes from another run, the screen says so, clears the selection and starts again from the first page. The list is refreshed when the window gets focus again and the data is older than 30 seconds. There is no timer, because a timer would keep the free database awake all day.
 - **Before approving**, a dialog repeats the number of records and the VAT to claim, which is exactly the total that will be saved. After a refusal, the list shows the changed records first, each with its reason.
-- **Results** always have an icon and a word, never only a colour. The pairs below come from Tailwind's palette and were measured. All are above the 4.5:1 that WCAG AA asks for.
+- **Results** always have an icon and a word, never only a colour. The pairs below are above the 4.5:1 that WCAG AA asks for, and a unit test measures them.
 
 | Result | Text on background | Contrast |
 |---|---|---|
-| Matched | `green-800` on `green-100` | 6.5 |
-| Amount differs | `amber-900` on `amber-100` | 8.2 |
-| Possible duplicate | `purple-800` on `purple-100` | 7.5 |
-| Not reported by supplier | `blue-800` on `blue-100` | 7.2 |
-| Unclear | `slate-800` on `slate-200` | 11.9 |
-| Approved | `teal-800` on `teal-100` | 6.7 |
+| Matched, Approved | `green-ink` on `green-soft` | 5.4 |
+| Amount differs, Not reported by supplier | `red-ink` on `red-soft` | 5.5 |
+| Possible duplicate, Unclear | `amber-ink` on `amber-soft` | 6.3 |
 
+- **Colour theme.** Gayashan chose it on 1 January 2027. The names are those in `frontend/src/index.css`.
+
+| Colour | Hex | Use |
+|---|---|---|
+| Navy `navy` | `#0B1F3B` | The strip, the menu, the sign-in picture and the page titles |
+| Blue `blue` | `#0F76E6` | Buttons, links, the ring of the focus and the logo |
+| Teal `teal` | `#0D9488` | Accent and highlight: the chosen screen, tab and rows, and a small difference that the rules accept |
+| Light grey `canvas` | `#F8FAFC` | The page |
+| White `white` | `#FFFFFF` | Cards and tables |
+| Slate `ink` | `#1E293B` | Text |
+| Green `green` | `#16A34A` | Matched and approved |
+| Amber `amber` | `#D97706` | Waits for a person: waiting for approval, possible duplicate, unclear, changed after approval, and warnings |
+| Red `red` | `#DC2626` | The sides do not agree, an error, or a button that removes something |
+
+- **Darker shades for words.** White on `blue` has a contrast of 4.4, `green` on white 3.3 and `amber` on white 3.2, which is too little for small text. So words in these colours use a darker shade whose name ends in `-ink`, and a button with white words uses `blue-fill`, `#0E70DA`. Bars, signs and lines use the colours of the theme as they are.
+- **Type.** The fonts are those of the visitor's system, so no font is loaded. Figures have equal width, and invoice numbers have a font in which every sign has equal width, because people compare them sign by sign.
 - **Every screen has four states:** loading, empty with a next step, error with a retry, and data. An expired session leads to the sign-in screen and back. In the dialogs for uploading, approving and resetting, a message with a link to the sign-in screen appears instead.
 - **Keyboard:** everything is reachable with Tab in reading order, focus is visible, Escape closes a dialog, and focus returns to the button that opened it.
 - **Reload and bookmarks:** every screen has its own address. The server answers an address that is neither a file nor below `/api` with the page itself, and the page then opens the right screen. An unknown address below `/api` never gets the page.
-- **Width:** designed for a laptop. Sign in and Month are made to fit a phone, and wide tables scroll sideways, because a visitor may open the link from a phone. No automatic test uses the size of a phone.
+- **Width:** designed for a laptop. Sign in, Month and Record are made to fit a phone, and the long lists scroll sideways in their own box, because a visitor may open the link from a phone. No automatic test uses the size of a phone.
 - **Demo mode (R19)** adds three things: a button for each role on the sign-in screen, the sample files next to the file field in both upload dialogs, and **Reset the demo** on every page after signing in. The reset asks once and says that everybody's uploads go. Then it opens the Month screen of the newest month.
 - **Honesty line:** every screen shows the sentence from R20. The upload screen adds: "Upload made-up data only. Other visitors can see what you upload."
 

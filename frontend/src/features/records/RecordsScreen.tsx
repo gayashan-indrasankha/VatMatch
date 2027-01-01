@@ -8,9 +8,10 @@ import { formatCents, formatCount, formatDate, formatMonth, isMonth, plural, toC
 import { Pager } from '../../ui/Pager';
 import { ApproveDialog, type Decision } from './ApproveDialog';
 import { Money } from '../../ui/MoneyCell';
-import { ResultLabel } from '../../ui/ResultLabel';
-import { Screen } from '../../ui/Screen';
-import { Loading, NotAMonth, QueryError } from '../../ui/states';
+import { Icon } from '../../ui/icons';
+import { ResultIcon, ResultLabel } from '../../ui/ResultLabel';
+import { OfMonth, Screen } from '../../ui/Screen';
+import { Empty, Loading, NotAMonth, QueryError } from '../../ui/states';
 
 const RESULTS: Result[] = ['MATCHED', 'AMOUNT_DIFFERS', 'POSSIBLE_DUPLICATE', 'NOT_REPORTED', 'UNCLEAR'];
 const MISMATCHES: Result[] = RESULTS.slice(1);
@@ -26,8 +27,6 @@ const SIZE = 50;
 const DIFFERENCE_WORD = { NET: 'net', VAT: 'VAT', BOTH: 'net and VAT' } as const;
 
 const same = (a: string[], b: string[]) => a.length === b.length && a.every((value) => b.includes(value));
-const link = 'text-blue-900 underline hover:bg-blue-50';
-const control = 'rounded border border-slate-500 bg-white px-2 py-1';
 
 /** The filters, the sorting and the page, read from the address. Only the names of the contract are kept. */
 function readFilters(params: URLSearchParams) {
@@ -81,27 +80,25 @@ const REFUSAL_WORD = (problem: RefusedRecord['problem']) =>
 function Row({ row, month, picker }: { row: RecordRow; month: string; picker: { checked: boolean; onChange: (on: boolean) => void } | null }) {
   const outcome = row.approved ? 'APPROVED' : row.result;
   return (
-    <tr className="border-t border-slate-200 align-top">
+    <tr>
       {picker ? (
-        <td className="py-1.5 pr-2">
+        <td className="w-9">
           {selectable(row) ? (
-            <input type="checkbox" aria-label={`Select ${row.recordRef}`} checked={picker.checked} onChange={(event) => picker.onChange(event.target.checked)} className="size-4" />
+            <input type="checkbox" aria-label={`Select ${row.recordRef}`} checked={picker.checked} onChange={(event) => picker.onChange(event.target.checked)} className="mt-0.5 block" />
           ) : null}
         </td>
       ) : null}
-      <th scope="row" className="py-1.5 pr-2 text-left font-medium whitespace-nowrap">
-        <Link to={`/months/${month}/records/${row.id}`} className={link}>{row.recordRef}</Link>
+      <th scope="row" className="whitespace-nowrap">
+        <Link to={`/months/${month}/records/${row.id}`} className="link-quiet">{row.recordRef}</Link>
       </th>
-      <td className="px-2">{row.supplierName}</td>
-      <td className="px-2">{row.invoiceNumber}</td>
-      <td className="px-2 whitespace-nowrap">{formatDate(row.invoiceDate)}</td>
-      <td className="px-2"><Money amount={row.vat} /></td>
-      <td className="px-2">{row.vatToClaim === null ? <span className="block text-right text-slate-700">none</span> : <Money amount={row.vatToClaim} />}</td>
-      <td className="px-2">
-        <div className="flex flex-wrap items-center gap-1">
-          <ResultLabel outcome={outcome} />
-        </div>
-        <p className="mt-0.5">{row.message}</p>
+      <td className="min-w-34 text-pretty 2xl:min-w-60">{row.supplierName}</td>
+      <td className="number min-w-33.5 wrap-anywhere min-[85rem]:min-w-37.5">{row.invoiceNumber}</td>
+      <td className="whitespace-nowrap text-ink-2">{formatDate(row.invoiceDate)}</td>
+      <td><Money amount={row.vat} /></td>
+      <td>{row.vatToClaim === null ? <span className="block text-right text-ink-3">none</span> : <Money amount={row.vatToClaim} />}</td>
+      <td className="w-[30%] min-w-60">
+        <ResultLabel outcome={outcome} />
+        <p className="mt-1 text-xs text-pretty text-ink-2">{row.message}</p>
       </td>
     </tr>
   );
@@ -118,27 +115,29 @@ function Refusal({ month, refusal, onDismiss }: { month: string; refusal: Approv
     heading.current?.focus();
   }, []);
   return (
-    <section aria-labelledby="refusal-title" className="space-y-2 rounded border border-red-300 bg-red-50 p-3 text-red-950">
-      <h2 id="refusal-title" ref={heading} tabIndex={-1} className="font-semibold">
-        Nothing was approved. {plural(refusal.records.length, 'record', 'records')} could not be approved.
-      </h2>
-      <p className="text-sm">Something changed after you opened the list. The list below was loaded again and shows run {refusal.currentRun}, and your selection was cleared. Read each reason, then select again.</p>
-      <table className="w-full text-sm">
+    <section aria-labelledby="refusal-title" className="mb-6 rounded-md border border-red/35 bg-red-soft/50 px-5 py-4">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <h2 id="refusal-title" ref={heading} tabIndex={-1} className="font-display text-base font-semibold text-red-ink focus-visible:outline-none">
+          Nothing was approved. {plural(refusal.records.length, 'record', 'records')} could not be approved.
+        </h2>
+      </div>
+      <p className="mt-1 max-w-3xl text-ink-2">Something changed after you opened the list. The list below was loaded again and shows run {refusal.currentRun}, and your selection was cleared. Read each reason, then select again.</p>
+      <table className="mt-3 w-full max-w-3xl text-sm tabular-nums">
         <caption className="sr-only">Records that could not be approved</caption>
-        <thead className="text-left"><tr><th scope="col" className="pr-2 font-medium">Record</th><th scope="col" className="px-2 font-medium">Why</th></tr></thead>
+        <thead className="text-left text-xs text-ink-2"><tr><th scope="col" className="w-44 border-b border-red/30 py-1.5 pr-3 font-semibold">Record</th><th scope="col" className="border-b border-red/30 py-1.5 font-semibold">Why</th></tr></thead>
         <tbody>
           {shown.map((item) => (
-            <tr key={item.id} className="border-t border-red-200 align-top">
-              <th scope="row" className="py-1 pr-2 text-left font-medium whitespace-nowrap">
-                {item.problem === 'REMOVED' ? (item.recordRef ?? `Record ${item.id}`) : <Link to={`/months/${month}/records/${item.id}`} className={link}>{item.recordRef ?? `Record ${item.id}`}</Link>}
+            <tr key={item.id} className="align-top">
+              <th scope="row" className="border-b border-red/15 py-1.5 pr-3 text-left font-normal whitespace-nowrap">
+                {item.problem === 'REMOVED' ? (item.recordRef ?? `Record ${item.id}`) : <Link to={`/months/${month}/records/${item.id}`} className="link">{item.recordRef ?? `Record ${item.id}`}</Link>}
               </th>
-              <td className="px-2">{REFUSAL_WORD(item.problem)}</td>
+              <td className="border-b border-red/15 py-1.5">{REFUSAL_WORD(item.problem)}</td>
             </tr>
           ))}
         </tbody>
       </table>
-      {refusal.records.length > REFUSED_SHOWN ? <Pager page={page} size={REFUSED_SHOWN} total={refusal.records.length} what="refused records" onPage={setPage} /> : null}
-      <button type="button" onClick={onDismiss} className="rounded border border-slate-500 bg-white px-3 py-1 hover:bg-slate-100">Dismiss this message</button>
+      {refusal.records.length > REFUSED_SHOWN ? <div className="max-w-3xl"><Pager page={page} size={REFUSED_SHOWN} total={refusal.records.length} what="refused records" onPage={setPage} /></div> : null}
+      <button type="button" onClick={onDismiss} className="btn btn-secondary btn-small mt-4">Dismiss this message</button>
     </section>
   );
 }
@@ -290,21 +289,26 @@ function RecordsLoaded({ month }: { month: string }) {
   };
   const chips: [string, Result[]][] = [
     ['All results', []],
-    ...RESULTS.map((result): [string, Result[]] => [result === 'MATCHED' ? 'Matched' : { AMOUNT_DIFFERS: 'Amount differs', POSSIBLE_DUPLICATE: 'Possible duplicate', NOT_REPORTED: 'Not reported', UNCLEAR: 'Unclear' }[result], [result]]),
+    ['Matched', ['MATCHED']],
     ['All mismatches', MISMATCHES],
+    ...(['AMOUNT_DIFFERS', 'POSSIBLE_DUPLICATE', 'NOT_REPORTED', 'UNCLEAR'] as const).map((result): [string, Result[]] => [{ AMOUNT_DIFFERS: 'Amount differs', POSSIBLE_DUPLICATE: 'Possible duplicate', NOT_REPORTED: 'Not reported', UNCLEAR: 'Unclear' }[result], [result]]),
   ];
 
   return (
-    <Screen title={`Records, ${formatMonth(month)}`}>
-      {data ? <p className="text-sm text-slate-700">List from run {data.run}</p> : null}
+    <Screen
+      title={`Records, ${formatMonth(month)}`}
+      heading={<OfMonth what="Records" month={formatMonth(month)} />}
+      meta={data ? <p className="text-xs text-ink-3">List from run {data.run}</p> : null}
+    >
       {refusal ? <Refusal key={refusal.currentRun} month={month} refusal={refusal} onDismiss={() => setRefusal(null)} /> : null}
-      {notice ? <p ref={noticeBox} tabIndex={-1} role={notice.alert ? 'alert' : 'status'} className={`rounded border p-2 ${notice.approved ? 'border-green-700 bg-green-50 text-green-900' : 'border-amber-600 bg-amber-50 text-amber-950'}`}>{notice.text}</p> : null}
+      {notice ? <p ref={noticeBox} tabIndex={-1} role={notice.alert ? 'alert' : 'status'} className={`notice mb-5 ${notice.approved ? 'notice-good' : 'notice-warn'}`}>{notice.text}</p> : null}
 
-      <div role="group" aria-label="Show results" className="flex flex-wrap gap-1">
+      <div role="group" aria-label="Show results" className="-mx-5 flex gap-x-1 overflow-x-auto border-b border-line px-5 sm:mx-0 sm:flex-wrap sm:px-0">
         {chips.map(([label, value]) => {
           const on = same(filters.results, value);
           const waiting = waitingFor(value);
           const shown = waiting === null ? null : waiting.toLocaleString('en-US');
+          const only = value.length === 1 ? value[0] : undefined;
           return (
             <button
               key={label}
@@ -312,10 +316,11 @@ function RecordsLoaded({ month }: { month: string }) {
               aria-pressed={on}
               aria-label={shown === null ? undefined : `${label}, ${shown} waiting`}
               onClick={() => setResults(value)}
-              className={`rounded border px-3 py-1 text-sm ${on ? 'border-blue-900 bg-blue-900 font-semibold text-white' : 'border-slate-500 bg-white hover:bg-slate-100'}`}
+              className={`-mb-px flex h-10 shrink-0 cursor-pointer items-center gap-1.5 rounded-t-md border-b-2 px-2.5 text-sm whitespace-nowrap focus-visible:-outline-offset-2 ${on ? 'border-teal font-semibold text-ink' : 'border-transparent font-medium text-ink-2 hover:border-control hover:text-ink'}`}
             >
+              {only ? <ResultIcon outcome={only} /> : null}
               {label}{shown === null ? null : ' '}
-              {shown === null ? null : <span className={`ml-1 tabular-nums ${on ? '' : 'text-slate-700'}`}>{shown}</span>}
+              {shown === null ? null : <span className="text-xs font-normal text-ink-3 tabular-nums">{shown}</span>}
             </button>
           );
         })}
@@ -323,134 +328,142 @@ function RecordsLoaded({ month }: { month: string }) {
 
       <form
         role="search"
-        className="flex flex-wrap items-end gap-3 text-sm"
+        className="grid grid-cols-2 items-end gap-3 py-4 sm:flex sm:flex-wrap"
         onSubmit={(event) => {
           event.preventDefault();
           const text = searchText.trim();
           change((next) => (text ? next.set('search', text) : next.delete('search')));
         }}
       >
-        <label className="flex flex-col gap-0.5">
-          Search
-          <input type="search" value={searchText} maxLength={40} onChange={(event) => setSearchText(event.target.value)} placeholder="record or invoice number" className={`${control} w-56`} />
-        </label>
-        <button type="submit" className="rounded border border-slate-500 bg-white px-3 py-1 hover:bg-slate-100">Search</button>
-        <label className="flex flex-col gap-0.5">
+        <div className="flex items-end gap-2 max-sm:col-span-2">
+          <label className="label flex min-w-0 flex-col gap-1 max-sm:grow">
+            Search
+            <input type="search" value={searchText} maxLength={40} onChange={(event) => setSearchText(event.target.value)} placeholder="record or invoice number" className="field w-full font-normal sm:w-56" />
+          </label>
+          <button type="submit" className="btn btn-secondary"><Icon name="search" className="-ml-0.5 size-4" />Search</button>
+        </div>
+        <label className="label flex min-w-0 flex-col gap-1 max-sm:col-span-2">
           Supplier
-          <select value={filters.supplier} onChange={(event) => change((next) => (event.target.value ? next.set('supplier', event.target.value) : next.delete('supplier')))} className={control}>
+          <select value={filters.supplier} onChange={(event) => change((next) => (event.target.value ? next.set('supplier', event.target.value) : next.delete('supplier')))} className="field w-full font-normal sm:w-60">
             <option value="">All suppliers</option>
             {suppliers.data?.map((s) => (
               <option key={s.supplierTin} value={s.supplierTin}>{s.supplierName} ({s.records})</option>
             ))}
           </select>
         </label>
-        <label className="flex flex-col gap-0.5">
+        <label className="label flex min-w-0 flex-col gap-1">
           Approval
-          <select value={filters.approved ?? ''} onChange={(event) => change((next) => (event.target.value ? next.set('approved', event.target.value) : next.delete('approved')))} className={control}>
+          <select value={filters.approved ?? ''} onChange={(event) => change((next) => (event.target.value ? next.set('approved', event.target.value) : next.delete('approved')))} className="field font-normal">
             <option value="">Approved or not</option>
             <option value="false">Not approved</option>
             <option value="true">Approved</option>
           </select>
         </label>
-        <label className="flex flex-col gap-0.5">
+        <label className="label flex min-w-0 flex-col gap-1">
           Sort
-          <select value={filters.sort} onChange={(event) => change((next) => next.set('sort', event.target.value))} className={control}>
+          <select value={filters.sort} onChange={(event) => change((next) => next.set('sort', event.target.value))} className="field font-normal">
             {SORTS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
           </select>
         </label>
         {filtered ? (
-          <button type="button" onClick={() => setParams(new URLSearchParams())} className="rounded border border-slate-500 px-3 py-1 hover:bg-slate-100">Clear filters</button>
+          <button type="button" onClick={() => setParams(new URLSearchParams())} className="btn btn-secondary max-sm:col-span-2">Clear filters</button>
         ) : null}
       </form>
       {filters.difference ? (
-        <p className="text-sm">
+        <p className="pb-3">
           Only records that differ in {DIFFERENCE_WORD[filters.difference]}.{' '}
-          <button type="button" className={link} onClick={() => change((next) => next.delete('difference'))}>Show all differences</button>
+          <button type="button" className="link cursor-pointer" onClick={() => change((next) => next.delete('difference'))}>Show all differences</button>
         </p>
       ) : null}
 
-      {records.isPending || records.isPlaceholderData ? <Loading what="the records" /> : null}
       {records.isError ? <QueryError error={records.error} what="The records" onRetry={() => void records.refetch()} /> : null}
 
       {data && data.items.length === 0 && data.total > 0 ? (
-        <div className="space-y-2 rounded border border-dashed border-slate-400 p-4">
+        <Empty>
           <p>This page is past the last page. There are {data.total.toLocaleString('en-US')} records, on {pages} pages.</p>
-          <button type="button" onClick={() => change((next) => next.set('page', String(pages - 1)), true)} className="rounded bg-blue-900 px-3 py-1 font-medium text-white hover:bg-blue-800">Go to the last page</button>
-        </div>
+          <button type="button" onClick={() => change((next) => next.set('page', String(pages - 1)), true)} className="btn btn-primary mt-3">Go to the last page</button>
+        </Empty>
       ) : null}
 
       {data && data.items.length === 0 && data.total === 0 ? (
-        <div className="rounded border border-dashed border-slate-400 p-4">
+        <Empty>
           {filtered ? (
             <p>No record fits these filters. Clear the filters to see all records of this month.</p>
           ) : (
-            <p>{approver ? <>There are no records in this month yet. A preparer uploads them on the <Link to="/imports" className={link}>Imports</Link> screen.</> : <>There are no records in this month yet. Upload purchase records on the <Link to="/imports" className={link}>Imports</Link> screen to start.</>}</p>
+            <p>{approver ? <>There are no records in this month yet. A preparer uploads them on the <Link to="/imports" className="link">Imports</Link> screen.</> : <>There are no records in this month yet. Upload purchase records on the <Link to="/imports" className="link">Imports</Link> screen to start.</>}</p>
           )}
-        </div>
+        </Empty>
       ) : null}
 
+      {/* One line says what the list adds up to, or that it is loading, so the table below it does not move. */}
+      <div className="flex min-h-7 flex-wrap items-center gap-x-5 text-ink-2 tabular-nums">
+        {data && data.items.length > 0 ? <p aria-live="polite">
+          {plural(data.total, 'record', 'records')}. Your own VAT: {formatCents(toCents(data.vat))}. VAT to claim of the matched records: {formatCents(toCents(data.vatToClaim))}.
+        </p> : null}
+        {records.isPending || records.isPlaceholderData ? <Loading what="the records" /> : null}
+      </div>
+
       {data && data.total > 0 ? (
-        <>
-          {data.items.length > 0 ? <p className="text-sm" aria-live="polite">
-            {plural(data.total, 'record', 'records')}. Your own VAT: {formatCents(toCents(data.vat))}. VAT to claim of the matched records: {formatCents(toCents(data.vatToClaim))}.
-          </p> : null}
-          {approver ? (
-            <div role="group" aria-label="Selection" className="flex flex-wrap items-center gap-3 rounded border border-slate-300 bg-slate-50 p-2 text-sm">
-              <button type="button" onClick={() => void selectEverything()} disabled={loadingIds} className="rounded border border-slate-500 bg-white px-3 py-1 enabled:hover:bg-slate-100 disabled:text-slate-500">
-                {loadingIds ? 'Loading...' : `Select all matched records${filters.supplier || filters.search ? ' for this supplier and search' : ''}`}
-              </button>
-              <p aria-live="polite">
-                {chosen === 0
-                  ? 'Nothing is selected.'
-                  : `${plural(chosen, 'record', 'records')} selected. VAT to claim: ${formatCents(selection?.vatCents ?? 0)}.`}
-              </p>
-              <button type="button" disabled={chosen === 0} onClick={() => setSelection(null)} className="rounded border border-slate-500 bg-white px-3 py-1 enabled:hover:bg-slate-100 disabled:text-slate-500">Clear selection</button>
-              <button
-                type="button"
-                disabled={chosen === 0 || !selection}
-                onClick={() => selection && setDecision({ month, run: selection.run, ids: [...selection.ids], vatCents: selection.vatCents, key: selection.key })}
-                className="rounded bg-blue-800 px-3 py-1 font-medium text-white enabled:hover:bg-blue-900 disabled:bg-slate-500"
-              >
-                Approve{chosen > 0 ? ` ${plural(chosen, 'record', 'records')}` : ''}
-              </button>
-            </div>
-          ) : null}
-          {data.items.length > 0 ? <div className="overflow-x-auto">
-            <table className="w-full min-w-[56rem] text-sm">
-              <caption className="sr-only">Records of {formatMonth(month)}</caption>
-              <thead className="text-left text-slate-700">
-                <tr>
-                  {approver ? (
-                    <th scope="col" className="py-1 pr-2 font-medium">
-                      <input
-                        type="checkbox"
-                        aria-label={`Select the ${plural(pickable.length, 'matched record', 'matched records')} on this page`}
-                        disabled={pickable.length === 0}
-                        checked={pickable.length > 0 && picked === pickable.length}
-                        ref={(box) => { if (box) box.indeterminate = picked > 0 && picked < pickable.length; }}
-                        onChange={(event) => pick(pickable, event.target.checked)}
-                        className="size-4"
-                      />
-                    </th>
-                  ) : null}
-                  <th scope="col" className="py-1 pr-2 font-medium">Record</th>
-                  <th scope="col" className="px-2 font-medium">Supplier</th>
-                  <th scope="col" className="px-2 font-medium">Invoice</th>
-                  <th scope="col" className="px-2 font-medium">Date</th>
-                  <th scope="col" className="px-2 text-right font-medium">Your VAT</th>
-                  <th scope="col" className="px-2 text-right font-medium">VAT to claim</th>
-                  <th scope="col" className="px-2 font-medium">Result</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((row) => (
-                  <Row key={row.id} row={row} month={month} picker={approver ? { checked: selection?.ids.has(row.id) ?? false, onChange: (on) => pick([row], on) } : null} />
-                ))}
-              </tbody>
-            </table>
-          </div> : null}
+        <div className={`mt-2 ${approver ? '[--list-top:5.875rem]' : ''}`}>
+          <div className="card">
+            {approver ? (
+              <div role="group" aria-label="Selection" className={`selection-line z-20 flex min-h-14 flex-wrap items-center gap-x-3 gap-y-2 rounded-t-lg border-b px-3 py-2 lg:sticky lg:top-9 xl:h-14.5 xl:flex-nowrap ${chosen > 0 ? 'border-teal/40 bg-teal-soft' : 'border-line bg-canvas'}`}>
+                <button type="button" onClick={() => void selectEverything()} disabled={loadingIds} className="btn btn-secondary btn-small shrink-0">
+                  {loadingIds ? 'Loading...' : `Select all matched records${filters.supplier || filters.search ? ' for this supplier and search' : ''}`}
+                </button>
+                <p aria-live="polite" className={`mr-auto min-w-0 text-balance tabular-nums ${chosen > 0 ? 'font-semibold' : 'text-ink-2'}`}>
+                  {chosen === 0
+                    ? 'Nothing is selected.'
+                    : `${plural(chosen, 'record', 'records')} selected. VAT to claim: ${formatCents(selection?.vatCents ?? 0)}.`}
+                </p>
+                <button type="button" disabled={chosen === 0} onClick={() => setSelection(null)} className="btn btn-secondary btn-small shrink-0">Clear selection</button>
+                <button
+                  type="button"
+                  disabled={chosen === 0 || !selection}
+                  onClick={() => selection && setDecision({ month, run: selection.run, ids: [...selection.ids], vatCents: selection.vatCents, key: selection.key })}
+                  className="btn btn-primary shrink-0"
+                >
+                  Approve{chosen > 0 ? ` ${plural(chosen, 'record', 'records')}` : ''}
+                </button>
+              </div>
+            ) : null}
+            {data.items.length > 0 ? <div className={`list-box ${records.isPlaceholderData ? 'opacity-60' : ''}`}>
+              <table className="data-table data-list data-tight">
+                <caption className="sr-only">Records of {formatMonth(month)}</caption>
+                <thead>
+                  <tr>
+                    {approver ? (
+                      <th scope="col">
+                        <input
+                          type="checkbox"
+                          aria-label={`Select the ${plural(pickable.length, 'matched record', 'matched records')} on this page`}
+                          disabled={pickable.length === 0}
+                          checked={pickable.length > 0 && picked === pickable.length}
+                          ref={(box) => { if (box) box.indeterminate = picked > 0 && picked < pickable.length; }}
+                          onChange={(event) => pick(pickable, event.target.checked)}
+                          className="block"
+                        />
+                      </th>
+                    ) : null}
+                    <th scope="col">Record</th>
+                    <th scope="col">Supplier</th>
+                    <th scope="col">Invoice</th>
+                    <th scope="col">Date</th>
+                    <th scope="col" className="num">Your VAT</th>
+                    <th scope="col" className="num">VAT to claim</th>
+                    <th scope="col">Result</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map((row) => (
+                    <Row key={row.id} row={row} month={month} picker={approver ? { checked: selection?.ids.has(row.id) ?? false, onChange: (on) => pick([row], on) } : null} />
+                  ))}
+                </tbody>
+              </table>
+            </div> : null}
+          </div>
           <Pager page={filters.page} size={data.size} total={data.total} what="records" onPage={(page) => change((next) => next.set('page', String(page)), true)} />
-        </>
+        </div>
       ) : null}
       {decision ? (
         <ApproveDialog

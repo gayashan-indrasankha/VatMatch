@@ -51,7 +51,7 @@ export function NoteForm({ recordId }: { recordId: number }) {
   return (
     <form
       aria-label="Write a note"
-      className="space-y-2 rounded border border-slate-300 p-3 text-sm"
+      className="card space-y-4 p-4"
       onSubmit={(event) => {
         event.preventDefault();
         setSaved(false);
@@ -63,24 +63,26 @@ export function NoteForm({ recordId }: { recordId: number }) {
         save.mutate();
       }}
     >
-      <fieldset className="space-y-1">
-        <legend className="font-medium">What did you decide?</legend>
-        {DECISIONS.map((value) => (
-          <label key={value} className="mr-4 inline-flex items-center gap-1">
-            <input type="radio" name="decision" value={value} checked={decision === value} onChange={() => { setDecision(value); setSaved(false); }} />
-            {DECISION_WORD[value]}
-          </label>
-        ))}
+      <fieldset>
+        <legend className="label mb-1.5">What did you decide?</legend>
+        <div className="grid gap-1.5 sm:grid-cols-2">
+          {DECISIONS.map((value) => (
+            <label key={value} className="flex min-h-9 cursor-pointer items-center gap-2 rounded-md border border-control bg-white px-2.5 font-medium hover:border-ink-2 has-checked:border-blue has-checked:bg-blue-soft">
+              <input type="radio" name="decision" value={value} checked={decision === value} onChange={() => { setDecision(value); setSaved(false); }} />
+              {DECISION_WORD[value]}
+            </label>
+          ))}
+        </div>
       </fieldset>
-      <label className="flex flex-col gap-0.5">
-        <span>Comment{decision === 'OTHER' ? ' (needed for Other)' : ' (optional)'}</span>
-        <textarea value={comment} maxLength={MAX} rows={2} onChange={(event) => setComment(event.target.value)} className="rounded border border-slate-500 bg-white px-2 py-1" />
-        <span className="text-slate-700">{comment.length} of {MAX} characters. A note never changes the result and never makes a record approvable.</span>
+      <label className="flex flex-col gap-1.5">
+        <span className="label">Comment{decision === 'OTHER' ? ' (needed for Other)' : ' (optional)'}</span>
+        <textarea value={comment} maxLength={MAX} rows={2} onChange={(event) => setComment(event.target.value)} className="field h-auto py-2" />
+        <span className="text-xs text-ink-3">{comment.length} of {MAX} characters. A note never changes the result and never makes a record approvable.</span>
       </label>
-      {missing ? <p role="alert" className="font-medium text-red-900">{decision === '' ? 'Choose what you decided before you save.' : 'Write a comment, because you chose Other.'}</p> : null}
-      {save.isError ? <p role="alert" className="font-medium text-red-900">{failure(save.error)}</p> : null}
-      {saved ? <p role="status" className="font-medium text-green-900">The note was saved.</p> : null}
-      <button type="submit" disabled={save.isPending} className="rounded bg-blue-800 px-3 py-1 font-medium text-white hover:bg-blue-900 disabled:bg-slate-500">
+      {missing ? <p role="alert" className="notice notice-bad">{decision === '' ? 'Choose what you decided before you save.' : 'Write a comment, because you chose Other.'}</p> : null}
+      {save.isError ? <p role="alert" className="notice notice-bad">{failure(save.error)}</p> : null}
+      {saved ? <p role="status" className="notice notice-good">The note was saved.</p> : null}
+      <button type="submit" disabled={save.isPending} className="btn btn-primary">
         {save.isPending ? 'Saving...' : 'Save the note'}
       </button>
     </form>

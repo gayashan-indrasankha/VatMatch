@@ -6,6 +6,12 @@ export function toCents(amount: string): number {
   return match[1] === '-' ? -cents : cents;
 }
 
+/** Do two amounts agree within Rs 1.00? This is the tolerance of the matching rules, "2. Compare two numbers" in docs/design.md. */
+export const agree = (one: string, other: string) => Math.abs(toCents(one) - toCents(other)) <= 100;
+
+/** Is something left on an invoice? Without it no amount agrees, not even one of a few cents. */
+export const somethingLeft = (net: string, vat: string) => toCents(net) > 0 && toCents(vat) > 0;
+
 /** Whole cents as `Rs 1,800.00`. */
 export function formatCents(cents: number): string {
   const sign = cents < 0 ? '-' : '';

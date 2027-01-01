@@ -68,18 +68,18 @@ export function DemoReset() {
 
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)} className="rounded border border-slate-500 px-3 py-1 text-sm hover:bg-slate-100">Reset the demo</button>
+      <button type="button" onClick={() => setOpen(true)} className="shrink-0 cursor-pointer rounded border border-navy-control px-2 py-0.5 font-medium whitespace-nowrap text-white hover:border-navy-ink hover:bg-navy-2">Reset the demo</button>
       {open ? (
         <Modal title="Reset the demo?" busy={busy} onClose={() => setOpen(false)}>
-          <p>Everything is emptied and the sample data is loaded again. This removes the uploads, approvals and notes of everybody who uses this demo, not only yours. You cannot undo it.</p>
-          <p ref={message} tabIndex={-1} role={error ? 'alert' : 'status'} className={error ? 'font-medium text-red-900' : 'text-slate-700'}>
-            {error ? <>{error.text} {error.signIn ? <Link to="/sign-in" className="text-blue-900 underline hover:bg-blue-50">Sign in again</Link> : null}</> : busy ? 'Resetting the demo...' : ''}
+          <p className="text-ink-2">Everything is emptied and the sample data is loaded again. This removes the uploads, approvals and notes of everybody who uses this demo, not only yours. You cannot undo it.</p>
+          <p ref={message} tabIndex={-1} role={error ? 'alert' : 'status'} className={error ? 'notice notice-bad' : busy ? 'text-ink-2' : 'sr-only'}>
+            {error ? <>{error.text} {error.signIn ? <Link to="/sign-in" className="link">Sign in again</Link> : null}</> : busy ? 'Resetting the demo...' : ''}
           </p>
-          <div className="flex flex-wrap gap-2">
-            <button type="button" onClick={() => void confirm()} disabled={busy} className="rounded bg-red-800 px-3 py-1 font-medium text-white hover:bg-red-900 disabled:bg-slate-500">
+          <div className="dialog-actions">
+            <button type="button" onClick={() => void confirm()} disabled={busy} className="btn btn-danger">
               {busy ? 'Resetting...' : 'Reset the demo for everybody'}
             </button>
-            <button type="button" onClick={() => setOpen(false)} disabled={busy} className="rounded border border-slate-500 px-3 py-1 enabled:hover:bg-slate-100 disabled:text-slate-500">Cancel</button>
+            <button type="button" onClick={() => setOpen(false)} disabled={busy} className="btn btn-secondary">Cancel</button>
           </div>
         </Modal>
       ) : null}

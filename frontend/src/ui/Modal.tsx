@@ -59,19 +59,19 @@ export function Modal({ title, busy = false, onClose, children }: { title: strin
   }, []);
 
   return createPortal(
-    <div className="fixed inset-0 z-10 flex items-start justify-center overflow-y-auto bg-slate-900/40 p-4">
+    <div className="dialog-back">
       <dialog
         ref={box}
         open
         aria-modal="true"
         aria-labelledby="modal-title"
-        className="static w-full max-w-xl space-y-3 rounded border border-slate-500 bg-white p-4 text-slate-900 shadow-lg"
+        className="dialog"
         onKeyDown={(event) => {
           if (event.key === 'Escape' && !busy) onClose();
           if (event.key === 'Tab') keepFocusInside(event, box.current);
         }}
       >
-        <h2 id="modal-title" ref={heading} tabIndex={-1} className="text-lg font-semibold">{title}</h2>
+        <h2 id="modal-title" ref={heading} tabIndex={-1} className="dialog-title">{title}</h2>
         {children}
       </dialog>
     </div>,

@@ -2,162 +2,167 @@ import { useQuery } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router';
 import { getOverview } from '../../api/client';
 import { useMe } from '../../app/session';
-import type { Import, Overview, Result } from '../../api/types';
-import { formatMoney, formatMonth, isMonth } from '../../ui/money';
+import type { Import, Overview, Result, Role } from '../../api/types';
+import { formatCount, formatMoney, formatMonth, isMonth, plural } from '../../ui/money';
+import { Icon } from '../../ui/icons';
 import { Money } from '../../ui/MoneyCell';
 import { ResultLabel } from '../../ui/ResultLabel';
-import { Screen } from '../../ui/Screen';
-import { Loading, NotAMonth, QueryError } from '../../ui/states';
+import { Screen, partHeading } from '../../ui/Screen';
+import { Empty, Loading, NotAMonth, QueryError } from '../../ui/states';
 
 const MISMATCHES: Result[] = ['AMOUNT_DIFFERS', 'POSSIBLE_DUPLICATE', 'NOT_REPORTED', 'UNCLEAR'];
 
-const link = 'text-blue-900 underline hover:bg-blue-50';
-
 const recordsLink = (month: string, params: [string, string][]) => `/months/${month}/records?${new URLSearchParams(params)}`;
-const count = (n: number) => n.toLocaleString('en-US');
 
-function Row({ label, to, records, vat, note }: { label: React.ReactNode; to: string; records: number; vat: string; note?: React.ReactNode }) {
+/** One of the three groups that every record of the month is in: its VAT, and the records behind it. */
+function Group({ name, colour, to, records, vat, note }: { name: string; colour: string; to: string; records: number; vat: string; note: string }) {
   return (
-    <tr className="border-t border-slate-200">
-      <th scope="row" className="py-1.5 pr-3 text-left font-normal">
-        {label}
-        {note ? <span className="mt-0.5 block text-sm text-slate-700">{note}</span> : null}
+    <tr role="row" className="flex flex-col border-line py-4 max-sm:not-last:border-b max-sm:last:pb-0 sm:border-l sm:py-1 sm:pr-4 sm:pl-5 sm:first:border-l-0 sm:first:pl-0">
+      <th role="rowheader" scope="row" className="flex items-center gap-2 text-left font-semibold">
+        <span aria-hidden="true" className={`size-2.5 rounded-[2px] ${colour}`} />{name}
       </th>
-      <td className="px-2 text-right tabular-nums">
-        <Link to={to} className={link}>
-          {count(records)} <span className="sr-only">records</span>
-        </Link>
+      <td role="cell" className="order-3 mt-1 text-ink-2">
+        <Link to={to} className="link">{plural(records, 'record', 'records')}</Link>
+        <span className="mt-1 block text-xs text-ink-3">{note}</span>
       </td>
-      <td className="pl-2"><Money amount={vat} /></td>
+      <td role="cell" className="order-2 mt-1.5 font-display text-[1.625rem] leading-8 font-semibold tracking-[-0.015em] whitespace-nowrap tabular-nums">{formatMoney(vat)}</td>
     </tr>
   );
 }
 
-function Table({ caption, vatHeading, children }: { caption: string; vatHeading: string; children: React.ReactNode }) {
+/**
+ * Where the month stands. The bar shows how the records are split, in the order and the colours of the three groups below it, which name
+ * the numbers. The groups are a table that is laid out in columns, so the roles are written down for browsers that would forget them.
+ */
+function Standing({ month, data }: { month: string; data: Overview }) {
+  const groups = [
+    { name: 'Approved', colour: 'bg-green', ...data.approved, note: 'VAT that was saved', params: [['approved', 'true']] },
+    { name: 'Waiting for approval', colour: 'bg-amber', ...data.waitingForApproval, note: "VAT to claim, from the suppliers' documents", params: [['result', 'MATCHED'], ['approved', 'false']] },
+    { name: 'In mismatches', colour: 'bg-red', ...data.mismatches, note: 'Your own VAT', params: MISMATCHES.map((r) => ['result', r]).concat([['approved', 'false']]) },
+  ];
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full text-sm">
-        <caption className="pb-1 text-left text-base font-semibold">{caption}</caption>
-        <thead className="text-left text-slate-700">
-          <tr>
-            <th scope="col" className="py-1 font-medium"><span className="sr-only">Group</span></th>
-            <th scope="col" className="px-2 text-right font-medium">Records</th>
-            <th scope="col" className="pl-2 text-right font-medium">{vatHeading}</th>
-          </tr>
+    <div className="card p-5">
+      <div aria-hidden="true" className="mb-4 flex h-3 gap-0.5 overflow-hidden rounded-[3px]">
+        {groups.filter((group) => group.records > 0).map((group) => <span key={group.name} className={`min-w-1 ${group.colour}`} style={{ flexGrow: group.records, flexBasis: 0 }} />)}
+      </div>
+      <table role="table" className="block w-full">
+        <caption className="sr-only">Your records</caption>
+        <thead role="rowgroup" className="sr-only">
+          <tr role="row"><th role="columnheader" scope="col">Group</th><th role="columnheader" scope="col">Records</th><th role="columnheader" scope="col">VAT</th></tr>
         </thead>
-        <tbody>{children}</tbody>
+        <tbody role="rowgroup" className="grid sm:grid-cols-3">
+          {groups.map((group) => <Group key={group.name} name={group.name} colour={group.colour} to={recordsLink(month, group.params as [string, string][])} records={group.records} vat={group.vat} note={group.note} />)}
+        </tbody>
       </table>
     </div>
   );
 }
 
-/** Links to the Imports screen, which opens the right dialog. Only a preparer can upload. */
-function UploadLinks({ month }: { month: string }) {
-  const button = 'inline-block rounded border border-blue-800 px-3 py-1 font-medium text-blue-900 hover:bg-blue-50';
+function Mismatches({ month, data }: { month: string; data: Overview }) {
+  const byResult = new Map(data.results.map((entry) => [entry.result, entry]));
+  const diff = data.amountDiffers;
+  const ofKind = (kind: string) => recordsLink(month, [['result', 'AMOUNT_DIFFERS'], ['approved', 'false'], ['difference', kind]]);
   return (
-    <p className="flex flex-wrap gap-2">
-      <Link to={`/imports?${new URLSearchParams({ upload: 'purchases', month })}`} className={button}>Upload purchase records</Link>
-      <Link to="/imports?upload=supplier" className={button}>Upload supplier invoices</Link>
-    </p>
+    <div className="card self-start overflow-x-auto px-5 pt-4 pb-2">
+      <table className="data-table">
+        <caption className={`${partHeading} pb-1.5 text-left`}>Mismatches by result</caption>
+        <thead>
+          <tr>
+            <th scope="col">Result</th>
+            <th scope="col" className="num">Records</th>
+            <th scope="col" className="num">Your own VAT</th>
+          </tr>
+        </thead>
+        <tbody>
+          {MISMATCHES.map((result) => {
+            const entry = byResult.get(result);
+            if (!entry) return null;
+            return (
+              <tr key={result}>
+                <th scope="row">
+                  <ResultLabel outcome={result} />
+                  {result === 'AMOUNT_DIFFERS' ? (
+                    <span className="mt-1.5 block text-xs text-ink-2">
+                      Kind of difference:{' '}
+                      <Link className="link" to={ofKind('NET')}>net {diff.net}</Link>,{' '}
+                      <Link className="link" to={ofKind('VAT')}>VAT {diff.vat}</Link>,{' '}
+                      <Link className="link" to={ofKind('BOTH')}>both {diff.both}</Link>
+                    </span>
+                  ) : null}
+                </th>
+                <td className="num"><Link to={recordsLink(month, [['result', result], ['approved', 'false']])} className="link">{plural(entry.records, 'record', 'records')}</Link></td>
+                <td><Money amount={entry.vat} /></td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
   );
 }
 
-function uploadLine(upload: Import) {
-  const what = upload.kind === 'PURCHASES' ? 'Purchase records' : 'Supplier invoices';
-  const rejected = upload.rejected > 0 ? `, ${upload.rejected} rejected` : '';
-  return `${what}: ${upload.fileName}, run ${upload.run}, ${upload.added} added, ${upload.changed} changed, ${upload.removed} removed${rejected}`;
+/** Lists that are not one of the results of this month, each with what it means. */
+function Elsewhere({ month, data }: { month: string; data: Overview }) {
+  const item = 'py-3';
+  const note = 'mt-0.5 text-xs text-ink-3';
+  return (
+    <section aria-labelledby="elsewhere" className="card px-5 pt-4 pb-2">
+      <h2 id="elsewhere" className={partHeading}>Other things to look at</h2>
+      <ul className="mt-1 divide-y divide-line tabular-nums">
+        <li className={item}>
+          <Link to="/unrecorded" className="link-quiet">
+            Not in your records: {formatCount(data.unrecordedInvoices.invoices)} invoices, {formatMoney(data.unrecordedInvoices.vat)} VAT
+          </Link>
+          <p className={note}>Suppliers reported them, but your books do not have them. All months.</p>
+        </li>
+        <li className={item}>
+          <Link to="/unrecorded#credit-notes" className="link-quiet">Credit notes waiting: {formatCount(data.waitingCreditNotes)}</Link>
+          <p className={note}>Each one takes effect when its invoice arrives. All months.</p>
+        </li>
+        <li className={item}>
+          <Link to={`/months/${month}/changed-later`} className="link-quiet">Approved, changed later: {formatCount(data.changedLater)}</Link>
+          <p className={note}>A credit note came after the approval, so the claim may need an adjustment.</p>
+        </li>
+      </ul>
+    </section>
+  );
 }
 
-function MonthNumbers({ month, data }: { month: string; data: Overview }) {
-  const byResult = new Map(data.results.map((entry) => [entry.result, entry]));
-  const diff = data.amountDiffers;
-  const recordsOf = (params: [string, string][]) => recordsLink(month, params);
+function LatestUploads({ uploads }: { uploads: Import[] }) {
   return (
-    <div className="space-y-6">
-      <p className="text-sm text-slate-700">List from run {data.run}</p>
-
-      <Table caption="Your records" vatHeading="VAT">
-        <Row
-          label="Waiting for approval"
-          to={recordsOf([['result', 'MATCHED'], ['approved', 'false']])}
-          records={data.waitingForApproval.records}
-          vat={data.waitingForApproval.vat}
-          note="VAT to claim, from the suppliers' documents"
-        />
-        <Row
-          label="Approved"
-          to={recordsOf([['approved', 'true']])}
-          records={data.approved.records}
-          vat={data.approved.vat}
-          note="VAT that was saved"
-        />
-        <Row
-          label="In mismatches"
-          to={recordsOf(MISMATCHES.map((r): [string, string] => ['result', r]).concat([['approved', 'false']]))}
-          records={data.mismatches.records}
-          vat={data.mismatches.vat}
-          note="Your own VAT"
-        />
-      </Table>
-
-      <Table caption="Mismatches by result" vatHeading="Your own VAT">
-        {MISMATCHES.map((result) => {
-          const entry = byResult.get(result);
-          if (!entry) return null;
-          return (
-            <Row
-              key={result}
-              label={<ResultLabel outcome={result} />}
-              to={recordsOf([['result', result], ['approved', 'false']])}
-              records={entry.records}
-              vat={entry.vat}
-              note={
-                result === 'AMOUNT_DIFFERS' ? (
-                  <span>
-                    Kind of difference:{' '}
-                    <Link className={link} to={recordsOf([['result', result], ['approved', 'false'], ['difference', 'NET']])}>net {diff.net}</Link>,{' '}
-                    <Link className={link} to={recordsOf([['result', result], ['approved', 'false'], ['difference', 'VAT']])}>VAT {diff.vat}</Link>,{' '}
-                    <Link className={link} to={recordsOf([['result', result], ['approved', 'false'], ['difference', 'BOTH']])}>both {diff.both}</Link>
-                  </span>
-                ) : undefined
-              }
-            />
-          );
-        })}
-      </Table>
-
-      <section aria-labelledby="elsewhere" className="space-y-1">
-        <h2 id="elsewhere" className="text-base font-semibold">Other things to look at</h2>
-        <ul className="space-y-1 text-sm">
-          <li>
-            <Link to="/unrecorded" className={link}>
-              Not in your records: {count(data.unrecordedInvoices.invoices)} invoices, {formatMoney(data.unrecordedInvoices.vat)} VAT
-            </Link>
-          </li>
-          <li>
-            <Link to="/unrecorded#credit-notes" className={link}>Credit notes waiting: {count(data.waitingCreditNotes)}</Link>
-          </li>
-          <li>
-            <Link to={`/months/${month}/changed-later`} className={link}>Approved, changed later: {count(data.changedLater)}</Link>
-          </li>
+    <section aria-labelledby="uploads" className="card px-5 pt-4 pb-2">
+      <h2 id="uploads" className={partHeading}>Latest uploads</h2>
+      {uploads.length === 0 ? (
+        <p className="mt-1 pb-2 text-ink-2">Nothing was uploaded for this month yet.</p>
+      ) : (
+        <ul className="mt-1 divide-y divide-line">
+          {uploads.map((upload) => (
+            <li key={upload.id}>
+              <Link to="/imports" className="group block py-3 wrap-anywhere">
+                <span>{upload.kind === 'PURCHASES' ? 'Purchase records' : 'Supplier invoices'}:</span>{' '}
+                <span className="font-semibold text-blue-ink group-hover:underline">{upload.fileName}</span>
+                <span className="sr-only">, </span>
+                <span className="mt-0.5 block text-xs text-ink-3 tabular-nums">run {upload.run}, {formatCount(upload.added)} added, {formatCount(upload.changed)} changed, {formatCount(upload.removed)} removed{upload.rejected > 0 ? <span className="font-semibold text-red-ink">, {formatCount(upload.rejected)} rejected</span> : null}</span>
+              </Link>
+            </li>
+          ))}
         </ul>
-      </section>
+      )}
+    </section>
+  );
+}
 
-      <section aria-labelledby="uploads" className="space-y-1">
-        <h2 id="uploads" className="text-base font-semibold">Latest uploads</h2>
-        {data.latestUploads.length === 0 ? (
-          <p className="text-sm">Nothing was uploaded for this month yet.</p>
-        ) : (
-          <ul className="space-y-1 text-sm">
-            {data.latestUploads.map((upload) => (
-              <li key={upload.id}>
-                <Link to="/imports" className={link}>{uploadLine(upload)}</Link>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-    </div>
+/** What a person starts from here: a preparer uploads, an approver goes to the records that wait. */
+function Actions({ month, role, waiting }: { month: string; role: Role; waiting: number }) {
+  if (role === 'APPROVER') {
+    return waiting > 0 ? <Link to={recordsLink(month, [['result', 'MATCHED'], ['approved', 'false']])} className="btn btn-primary">Check and approve</Link> : null;
+  }
+  // The Imports screen opens the right dialog.
+  return (
+    <>
+      <Link to={`/imports?${new URLSearchParams({ upload: 'purchases', month })}`} className="btn btn-primary"><Icon name="imports" />Upload purchase records</Link>
+      <Link to="/imports?upload=supplier" className="btn btn-secondary"><Icon name="imports" />Upload supplier invoices</Link>
+    </>
   );
 }
 
@@ -168,21 +173,36 @@ export function MonthScreen() {
 }
 
 function MonthLoaded({ month }: { month: string }) {
-  const preparer = useMe().data?.role === 'PREPARER';
+  const role = useMe().data?.role;
+  const preparer = role === 'PREPARER';
   const overview = useQuery({ queryKey: ['overview', month], queryFn: () => getOverview(month), retry: false });
+  const data = overview.data;
+  const empty = data !== undefined && data.waitingForApproval.records + data.approved.records + data.mismatches.records === 0;
   return (
-    <Screen title={`Month, ${formatMonth(month)}`}>
-      {preparer && overview.data ? <UploadLinks month={month} /> : null}
+    <Screen
+      title={`Month, ${formatMonth(month)}`}
+      heading={<><span className="sr-only">Month,</span> {formatMonth(month)}</>}
+      meta={data && !empty ? <p className="text-xs text-ink-3">List from run {data.run}</p> : null}
+      actions={data && role ? <Actions month={month} role={role} waiting={data.waitingForApproval.records} /> : null}
+    >
       {overview.isPending ? <Loading what="the month" /> : null}
       {overview.isError ? <QueryError error={overview.error} what="This month" onRetry={() => void overview.refetch()} /> : null}
-      {overview.data ? (
-        overview.data.waitingForApproval.records + overview.data.approved.records + overview.data.mismatches.records === 0 ? (
-          <div className="rounded border border-dashed border-slate-400 p-4">
-            {preparer ? <>There are no records in this month yet. Upload purchase records on the <Link to="/imports" className={link}>Imports</Link> screen to start.</> : <>There are no records in this month yet. A preparer uploads them on the <Link to="/imports" className={link}>Imports</Link> screen.</>}
+      {empty ? (
+        <Empty>
+          {preparer ? <>There are no records in this month yet. Upload purchase records on the <Link to="/imports" className="link">Imports</Link> screen to start.</> : <>There are no records in this month yet. A preparer uploads them on the <Link to="/imports" className="link">Imports</Link> screen.</>}
+        </Empty>
+      ) : null}
+      {data && !empty ? (
+        <div className="space-y-5">
+          <Standing month={month} data={data} />
+          <div className="grid gap-5 xl:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
+            <Mismatches month={month} data={data} />
+            <div className="space-y-5">
+              <Elsewhere month={month} data={data} />
+              <LatestUploads uploads={data.latestUploads} />
+            </div>
           </div>
-        ) : (
-          <MonthNumbers month={month} data={overview.data} />
-        )
+        </div>
       ) : null}
     </Screen>
   );

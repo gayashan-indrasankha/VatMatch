@@ -15,7 +15,7 @@ description: React, TypeScript, design and accessibility conventions for the Vat
 - Money arrives as text. Turn it into whole cents before adding. Show it as `Rs 1,800.00`, aligned right, with figures of equal width.
 - The server writes the sentence that explains a result. The screens never make up their own.
 
-**Look.** Calm and dense, like an accounting tool. Colours, contrast and wireframes are in `docs/design.md#screens`. One primary button for each screen. Results always have an icon and a word.
+**Look.** Calm and dense, like an accounting tool. Colours, contrast and wireframes are in `docs/design.md#screens`. The colours and the shared classes for buttons, fields, tables, notices and dialogs are in `src/index.css`. Use those names, not the palette of Tailwind. One primary button for each screen. Results always have an icon and a word.
 
 **Every screen**
 - has four states: loading, empty with a next step, error with a retry, and data

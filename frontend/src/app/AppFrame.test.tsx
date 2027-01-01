@@ -227,7 +227,10 @@ describe('AppFrame', () => {
     server.use(...signedInHandlers(), http.post('/api/logout', () => problemJson({ title: 'No', status: 403, code: 'CSRF_TOKEN_MISSING' }, 403)));
     renderApp('/history');
     await userEvent.click(await screen.findByRole('button', { name: 'Sign out' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent('Sign out did not work. You are still signed in. Reload the page and try again.');
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Sign out did not work. You are still signed in. Reload the page and try again.');
+    // It stands in the frame next to the button, because the top of a long page can be out of sight.
+    expect(screen.getByRole('banner')).toContainElement(alert);
     expect(screen.getByRole('heading', { level: 1, name: 'History' })).toBeVisible();
   });
 

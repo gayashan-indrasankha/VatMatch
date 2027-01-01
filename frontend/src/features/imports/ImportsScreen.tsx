@@ -6,39 +6,42 @@ import type { Import } from '../../api/types';
 import { useInfo, useMe } from '../../app/session';
 import { formatCount, formatDateTime, formatMonth, isMonth, plural } from '../../ui/money';
 import { Pager } from '../../ui/Pager';
-import { Screen } from '../../ui/Screen';
+import { Screen, partHeading } from '../../ui/Screen';
+import { Icon } from '../../ui/icons';
 import { Empty, Loading, QueryError } from '../../ui/states';
 import { useMonthChoice } from '../../app/monthChoice';
 import { UploadDialog, type UploadKind } from './UploadDialog';
 
 const SIZE = 25;
 const PROBLEMS = 50;
-const primary = 'rounded bg-blue-800 px-3 py-1 font-medium text-white hover:bg-blue-900';
-const secondary = 'rounded border border-slate-500 bg-white px-3 py-1 hover:bg-slate-100';
-const num = 'px-2 py-1 text-right tabular-nums';
+
+/** A count of an upload. A zero steps back, so that the eye finds what the upload did. */
+function Count({ of }: { of: number }) {
+  return <td className={`num ${of === 0 ? 'text-ink-3' : 'font-semibold'}`}>{formatCount(of)}</td>;
+}
 
 function Problems({ item }: { item: Import }) {
   const [page, setPage] = useState(0);
   const problems = useQuery({ queryKey: ['import-problems', item.id, page, PROBLEMS], queryFn: () => listImportProblems(item.id, page, PROBLEMS), retry: false });
   return (
-    <div className="sticky left-0 w-[calc(100vw-3rem)] max-w-3xl space-y-2">
+    <div className="sticky left-0 w-[calc(100vw-3rem)] max-w-3xl space-y-2 lg:w-3xl">
       {problems.isPending ? <Loading what="the reasons" /> : null}
       {problems.isError ? <QueryError error={problems.error} what="The reasons" onRetry={() => void problems.refetch()} /> : null}
       {problems.data ? (
         <>
-          <table className="text-sm">
+          <table className="data-table">
             <caption className="pb-1 text-left font-semibold">Rejected {item.kind === 'PURCHASES' ? 'rows' : 'files'} of {item.fileName}</caption>
-            <thead className="text-left text-slate-700">
+            <thead>
               <tr>
-                <th scope="col" className="py-1 pr-4 font-medium">{item.kind === 'PURCHASES' ? 'Line' : 'File'}</th>
-                <th scope="col" className="py-1 font-medium">Reason</th>
+                <th scope="col" className="w-36">{item.kind === 'PURCHASES' ? 'Line' : 'File'}</th>
+                <th scope="col">Reason</th>
               </tr>
             </thead>
             <tbody>
               {problems.data.items.map((row) => (
-                <tr key={`${row.place}|${row.problem}`} className="border-t border-slate-200">
-                  <th scope="row" className="py-1 pr-4 text-left font-normal">{row.place}</th>
-                  <td className="py-1">{row.problem}</td>
+                <tr key={`${row.place}|${row.problem}`}>
+                  <th scope="row" className="wrap-anywhere">{row.place}</th>
+                  <td>{row.problem}</td>
                 </tr>
               ))}
             </tbody>
@@ -55,32 +58,32 @@ function ImportRow({ item }: { item: Import }) {
   const purchases = item.kind === 'PURCHASES';
   return (
     <>
-      <tr className="border-t border-slate-200 align-top">
-        <th scope="row" className="py-1 pr-2 text-left font-normal">
-          <span className="block break-all">{item.fileName}</span>
-          <span className="block text-slate-700">{formatDateTime(item.importedAt)}, {item.importedBy}</span>
+      <tr>
+        <th scope="row">
+          <span className="block font-semibold wrap-anywhere">{item.fileName}</span>
+          <span className="block text-xs text-ink-3">{formatDateTime(item.importedAt)}, {item.importedBy}</span>
         </th>
-        <td className="px-2 py-1">{purchases ? 'Purchase records' : 'Supplier invoices'}</td>
-        <td className="px-2 py-1">{item.month ? formatMonth(item.month) : 'All months'}</td>
-        <td className={num}>{formatCount(item.run)}</td>
-        <td className={num}>{formatCount(item.added)}</td>
-        <td className={num}>{formatCount(item.changed)}</td>
-        <td className={num}>{formatCount(item.removed)}</td>
-        <td className={num}>{formatCount(item.repeated)}</td>
-        <td className={num}>{formatCount(item.outsideMonth)}</td>
-        <td className={num}>
-          {item.rejected > 0 ? (
-            <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="text-blue-900 underline hover:bg-blue-50">
+        <td>{purchases ? 'Purchase records' : 'Supplier invoices'}</td>
+        <td className="whitespace-nowrap text-ink-2">{item.month ? formatMonth(item.month) : 'All months'}</td>
+        <td className="num text-ink-2">{formatCount(item.run)}</td>
+        <Count of={item.added} />
+        <Count of={item.changed} />
+        <Count of={item.removed} />
+        <Count of={item.repeated} />
+        <Count of={item.outsideMonth} />
+        {item.rejected > 0 ? (
+          <td className="num">
+            <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="link cursor-pointer">
               {open ? 'Hide' : 'Show'} {formatCount(item.rejected)} rejected
             </button>
-          ) : (
-            '0'
-          )}
-        </td>
+          </td>
+        ) : (
+          <Count of={0} />
+        )}
       </tr>
       {open ? (
         <tr>
-          <td colSpan={10} className="bg-slate-50 px-2 py-2"><Problems item={item} /></td>
+          <td colSpan={10} className="bg-canvas"><Problems item={item} /></td>
         </tr>
       ) : null}
     </>
@@ -108,42 +111,45 @@ export function ImportsScreen() {
   const goTo = (next: number) => setParams((current) => { const copy = new URLSearchParams(current); copy.set('page', String(next)); return copy; });
 
   return (
-    <Screen title="Imports">
-      {isPreparer ? (
-        <div className="flex flex-wrap gap-2">
-          <button type="button" ref={purchasesButton} className={primary} onClick={() => setDialog('PURCHASES')}>Upload purchase records</button>
-          <button type="button" ref={supplierButton} className={secondary} onClick={() => setDialog('SUPPLIER_DOCUMENTS')}>Upload supplier invoices</button>
-        </div>
-      ) : (
-        <p className="text-sm text-slate-700">Only a preparer can upload files.</p>
-      )}
+    <Screen
+      title="Imports"
+      meta={isPreparer ? null : <p className="text-xs text-ink-3">Only a preparer can upload files.</p>}
+      actions={
+        isPreparer ? (
+          <>
+            <button type="button" ref={purchasesButton} className="btn btn-primary" onClick={() => setDialog('PURCHASES')}><Icon name="imports" />Upload purchase records</button>
+            <button type="button" ref={supplierButton} className="btn btn-secondary" onClick={() => setDialog('SUPPLIER_DOCUMENTS')}><Icon name="imports" />Upload supplier invoices</button>
+          </>
+        ) : null
+      }
+    >
 
       {list.isPending ? <Loading what="the uploads" /> : null}
       {list.isError ? <QueryError error={list.error} what="The uploads" onRetry={() => void list.refetch()} /> : null}
       {list.data && list.data.items.length === 0 && list.data.total > 0 ? (
         <Empty>
           <p>This page is past the last page. There are {plural(list.data.total, 'upload', 'uploads')}, on {plural(pages, 'page', 'pages')}.</p>
-          <button type="button" onClick={() => goTo(pages - 1)} className={`mt-2 ${secondary}`}>Go to the last page</button>
+          <button type="button" onClick={() => goTo(pages - 1)} className="btn btn-secondary btn-small mt-3">Go to the last page</button>
         </Empty>
       ) : null}
       {list.data && list.data.items.length === 0 && list.data.total === 0 ? <Empty>Nothing was uploaded yet. {isPreparer ? 'Upload the purchase records of a month first, then the supplier invoices.' : 'A preparer has to upload the files first.'}</Empty> : null}
       {list.data && list.data.items.length > 0 ? (
-        <div className="space-y-2">
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[52rem] text-sm">
-              <caption className="pb-1 text-left text-base font-semibold">Uploads, newest first</caption>
-              <thead className="text-left text-slate-700">
+        <div>
+          <div className="list-box card">
+            <table className="data-table data-list data-tight">
+              <caption className={`${partHeading} px-3 pt-3.5 pb-1 text-left`}>Uploads, newest first</caption>
+              <thead>
                 <tr>
-                  <th scope="col" className="py-1 pr-2 font-medium">File</th>
-                  <th scope="col" className="px-2 font-medium">What</th>
-                  <th scope="col" className="px-2 font-medium">Month</th>
-                  <th scope="col" className="px-2 text-right font-medium">Run</th>
-                  <th scope="col" className="px-2 text-right font-medium">Added</th>
-                  <th scope="col" className="px-2 text-right font-medium">Changed</th>
-                  <th scope="col" className="px-2 text-right font-medium">Removed</th>
-                  <th scope="col" className="px-2 text-right font-medium">Already known</th>
-                  <th scope="col" className="px-2 text-right font-medium">In another month</th>
-                  <th scope="col" className="px-2 text-right font-medium">Rejected</th>
+                  <th scope="col" className="min-w-62">File</th>
+                  <th scope="col">What</th>
+                  <th scope="col">Month</th>
+                  <th scope="col" className="num">Run</th>
+                  <th scope="col" className="num">Added</th>
+                  <th scope="col" className="num">Changed</th>
+                  <th scope="col" className="num">Removed</th>
+                  <th scope="col" className="num w-20 whitespace-normal">Already known</th>
+                  <th scope="col" className="num w-24 whitespace-normal">In another month</th>
+                  <th scope="col" className="num">Rejected</th>
                 </tr>
               </thead>
               <tbody>{list.data.items.map((item) => <ImportRow key={item.id} item={item} />)}</tbody>

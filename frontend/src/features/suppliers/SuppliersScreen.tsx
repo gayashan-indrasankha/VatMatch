@@ -3,55 +3,70 @@ import { Link, useParams, useSearchParams } from 'react-router';
 import { useMe } from '../../app/session';
 import { getSupplierList, listSuppliers, supplierCsvAddress } from '../../api/client';
 import type { SupplierToAsk } from '../../api/types';
-import { formatDate, formatMonth, isMonth, plural } from '../../ui/money';
-import { Money } from '../../ui/MoneyCell';
+import { Icon } from '../../ui/icons';
+import { agree, formatDate, formatMoney, formatMonth, isMonth, plural, somethingLeft } from '../../ui/money';
 import { ResultLabel } from '../../ui/ResultLabel';
-import { Screen } from '../../ui/Screen';
+import { OfMonth, Screen, partHeading } from '../../ui/Screen';
 import { Empty, Loading, NotAMonth, QueryError } from '../../ui/states';
 
-const link = 'text-blue-900 underline hover:bg-blue-50';
-const control = 'rounded border border-slate-500 bg-white px-2 py-1';
-const download = 'inline-block rounded border border-blue-800 px-3 py-1 font-medium text-blue-900 hover:bg-blue-50';
+/**
+ * A row has two lines: the two sides next to each other, and below them what to check. The rows are laid out as a grid,
+ * so the roles of the table are written down for browsers that would forget them.
+ */
+const COLUMNS = 'grid grid-cols-[7.5rem_minmax(9.25rem,1.4fr)_6rem_minmax(6.5rem,1fr)_minmax(6rem,0.9fr)_minmax(10rem,1.4fr)_minmax(6.5rem,1fr)_minmax(5.5rem,0.9fr)]';
+const amount = 'text-right whitespace-nowrap';
+
+/** An amount of the supplier. It is marked where it differs from the amount of the record by more than the rules accept, or when nothing is left on the invoice. */
+function Theirs({ amount: theirs, yours, left }: { amount: string | null; yours: string; left: boolean }) {
+  if (theirs === null) return <span className="text-ink-3">None</span>;
+  return <span className={left && agree(theirs, yours) ? '' : '-mx-1 rounded-sm bg-red-soft px-1 font-semibold text-red-ink'}>{formatMoney(theirs)}</span>;
+}
+
+const isLeft = (row: SupplierToAsk['records'][number]) => row.supplierNet !== null && row.supplierVat !== null && somethingLeft(row.supplierNet, row.supplierVat);
 
 function SupplierBlock({ month, supplier }: { month: string; supplier: SupplierToAsk }) {
   const headingId = `supplier-${supplier.supplierTin}`;
+  const heading = 'pb-2 text-left text-xs font-semibold text-ink-2 pr-3';
   return (
-    <section aria-labelledby={headingId} className="space-y-1">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 id={headingId} className="text-base font-semibold">
-          {supplier.supplierName} <span className="font-normal text-slate-700">(TIN {supplier.supplierTin}, {plural(supplier.records.length, 'record', 'records')})</span>
+    <section aria-labelledby={headingId} className="card">
+      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 rounded-t-lg border-b border-line bg-canvas px-3 py-2.5">
+        <h2 id={headingId} className={partHeading}>
+          {supplier.supplierName} <span className="font-sans text-xs font-normal text-ink-2">(TIN {supplier.supplierTin}, {plural(supplier.records.length, 'record', 'records')})</span>
         </h2>
-        <a href={supplierCsvAddress(month, supplier.supplierTin)} download className={link}>Download the list of {supplier.supplierName} as CSV</a>
+        <a href={supplierCsvAddress(month, supplier.supplierTin)} download className="link-quiet inline-flex items-center gap-1.5 text-xs">
+          <Icon name="download" className="size-3.5" />
+          <span>Download{' '}<span className="sr-only">the list of {supplier.supplierName} as CSV</span></span>
+        </a>
       </div>
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[56rem] text-sm">
+        <table role="table" className="block min-w-[59rem] text-sm tabular-nums">
           <caption className="sr-only">What {supplier.supplierName} has to check</caption>
-          <thead className="text-left text-slate-700">
-            <tr>
-              <th scope="col" className="py-1 pr-2 font-medium">Record</th>
-              <th scope="col" className="px-2 font-medium">Invoice number in your records</th>
-              <th scope="col" className="px-2 font-medium">Date</th>
-              <th scope="col" className="px-2 text-right font-medium">Net</th>
-              <th scope="col" className="px-2 text-right font-medium">VAT</th>
-              <th scope="col" className="px-2 font-medium">Supplier's invoice number</th>
-              <th scope="col" className="px-2 text-right font-medium">Supplier's net</th>
-              <th scope="col" className="px-2 text-right font-medium">Supplier's VAT</th>
-              <th scope="col" className="px-2 font-medium">What to check</th>
+          <thead role="rowgroup" className="block">
+            <tr role="row" className={`${COLUMNS} relative items-end border-b border-control/50 px-3 pt-3`}>
+              <th role="columnheader" scope="col" className={heading}>Record</th>
+              <th role="columnheader" scope="col" className={heading}>Invoice number in your records</th>
+              <th role="columnheader" scope="col" className={heading}>Date</th>
+              <th role="columnheader" scope="col" className={`${heading} text-right`}>Net</th>
+              <th role="columnheader" scope="col" className={`${heading} text-right`}>VAT</th>
+              <th role="columnheader" scope="col" className={`${heading} pl-6`}>Supplier's invoice number</th>
+              <th role="columnheader" scope="col" className={`${heading} text-right`}>Supplier's net</th>
+              <th role="columnheader" scope="col" className={`${heading} pr-0! text-right`}>Supplier's VAT</th>
+              <th role="columnheader" scope="col" className="sr-only">What to check</th>
             </tr>
           </thead>
-          <tbody>
+          <tbody role="rowgroup" className="block">
             {supplier.records.map((row) => (
-              <tr key={row.recordRef} className="border-t border-slate-200 align-top">
-                <th scope="row" className="py-1.5 pr-2 text-left font-medium whitespace-nowrap">{row.recordRef}</th>
-                <td className="px-2 whitespace-nowrap">{row.invoiceNumber}</td>
-                <td className="px-2 whitespace-nowrap">{formatDate(row.invoiceDate)}</td>
-                <td className="px-2"><Money amount={row.net} /></td>
-                <td className="px-2"><Money amount={row.vat} /></td>
-                <td className="px-2 whitespace-nowrap">{row.supplierInvoiceNumber ?? 'Not reported'}</td>
-                <td className="px-2">{row.supplierNet === null ? <span className="block text-right">None</span> : <Money amount={row.supplierNet} />}</td>
-                <td className="px-2">{row.supplierVat === null ? <span className="block text-right">None</span> : <Money amount={row.supplierVat} />}</td>
-                <td className="px-2">
-                  <ResultLabel outcome={row.result} /> <span className="block">{row.message}</span>
+              <tr role="row" key={row.recordRef} className={`${COLUMNS} border-b border-line px-3 py-3 last:border-b-0`}>
+                <th role="rowheader" scope="row" className="row-span-2 pr-3 text-left font-semibold whitespace-nowrap">{row.recordRef}</th>
+                <td role="cell" className="number pr-3 wrap-anywhere">{row.invoiceNumber}</td>
+                <td role="cell" className="whitespace-nowrap text-ink-2">{formatDate(row.invoiceDate)}</td>
+                <td role="cell" className={`${amount} pr-3`}>{formatMoney(row.net)}</td>
+                <td role="cell" className={`${amount} pr-3`}>{formatMoney(row.vat)}</td>
+                <td role="cell" className={`pr-3 pl-6 ${row.supplierInvoiceNumber === null ? 'text-ink-3' : 'number wrap-anywhere'}`}>{row.supplierInvoiceNumber ?? 'Not reported'}</td>
+                <td role="cell" className={`${amount} pr-3`}><Theirs amount={row.supplierNet} yours={row.net} left={isLeft(row)} /></td>
+                <td role="cell" className={amount}><Theirs amount={row.supplierVat} yours={row.vat} left={isLeft(row)} /></td>
+                <td role="cell" className="col-start-2 col-end-[-1] mt-2 grid grid-cols-[12rem_1fr] items-start">
+                  <span><ResultLabel outcome={row.result} /></span> <span className="pt-px text-ink-2">{row.message}</span>
                 </td>
               </tr>
             ))}
@@ -77,13 +92,13 @@ function SuppliersLoaded({ month }: { month: string }) {
   const names = useQuery({ queryKey: ['suppliers', month], queryFn: () => listSuppliers(month), retry: false });
   const total = list.data?.reduce((sum, entry) => sum + entry.records.length, 0) ?? 0;
   return (
-    <Screen title={`Suppliers, ${formatMonth(month)}`}>
-      <p className="text-sm">
+    <Screen title={`Suppliers, ${formatMonth(month)}`} heading={<OfMonth what="Suppliers" month={formatMonth(month)} />}>
+      <p className="max-w-3xl text-ink-2">
         The records that each supplier has not reported or where the amounts differ. Records where only your own books miss a credit note are not here, because the supplier has nothing to check.
       </p>
-      <form className="flex flex-wrap items-end gap-3 text-sm" onSubmit={(event) => event.preventDefault()}>
-        <label className="flex flex-col gap-0.5">
-          Supplier
+      <form className="mt-6 mb-5 flex flex-wrap items-end gap-3" onSubmit={(event) => event.preventDefault()}>
+        <label className="flex min-w-0 flex-col gap-1.5 max-sm:w-full">
+          <span className="label">Supplier</span>
           <select
             value={supplier}
             onChange={(event) =>
@@ -94,14 +109,15 @@ function SuppliersLoaded({ month }: { month: string }) {
                 return next;
               })
             }
-            className={control}
+            className="field sm:w-72"
           >
             <option value="">All suppliers</option>
             {names.data?.map((entry) => <option key={entry.supplierTin} value={entry.supplierTin}>{entry.supplierName}</option>)}
             {supplier && names.data && !names.data.some((entry) => entry.supplierTin === supplier) ? <option value={supplier}>TIN {supplier}</option> : null}
           </select>
         </label>
-        <a href={supplierCsvAddress(month, supplier)} download className={download}>
+        <a href={supplierCsvAddress(month, supplier)} download className="btn btn-secondary">
+          <Icon name="download" />
           {supplier ? 'Download this supplier as CSV' : 'Download all suppliers as CSV'}
         </a>
       </form>
@@ -112,13 +128,13 @@ function SuppliersLoaded({ month }: { month: string }) {
           {supplier ? (
             <p>This supplier has nothing to check in {formatMonth(month)}. Choose all suppliers to see the others.</p>
           ) : (
-            <p>No supplier has anything to check in {formatMonth(month)}. {approver ? 'A preparer uploads purchase records and supplier invoices' : 'Upload purchase records and supplier invoices'} on the <Link to="/imports" className={link}>Imports</Link> screen, or look at the <Link to={`/months/${month}/records`} className={link}>records</Link>.</p>
+            <p>No supplier has anything to check in {formatMonth(month)}. {approver ? 'A preparer uploads purchase records and supplier invoices' : 'Upload purchase records and supplier invoices'} on the <Link to="/imports" className="link">Imports</Link> screen, or look at the <Link to={`/months/${month}/records`} className="link">records</Link>.</p>
           )}
         </Empty>
       ) : null}
       {list.data && list.data.length > 0 ? (
         <>
-          <p className="text-sm" aria-live="polite">{plural(list.data.length, 'supplier', 'suppliers')} with {plural(total, 'record', 'records')} to check. The download has these rows.</p>
+          <p className="mb-3 text-ink-2 tabular-nums" aria-live="polite">{plural(list.data.length, 'supplier', 'suppliers')} with {plural(total, 'record', 'records')} to check. The download has these rows.</p>
           <div className="space-y-5">
             {list.data.map((entry) => <SupplierBlock key={entry.supplierTin} month={month} supplier={entry} />)}
           </div>

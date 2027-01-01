@@ -1,6 +1,169 @@
 @import "tailwindcss";
 
+/*
+ * The design tokens. Every colour of the screens is named here, and docs/design.md#screens says what each one is for.
+ * The plain names are the theme. "-soft" is a light tint behind words. "-ink" is a darker shade for words, where the plain colour
+ * would be too light to read: WCAG AA asks for 4.5:1, and a unit test measures the pairs.
+ */
+@theme {
+  --font-sans: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+  --font-display: "Segoe UI Variable Display", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: "Cascadia Mono", "SF Mono", ui-monospace, Menlo, Consolas, monospace;
+
+  --text-2xs: 0.75rem;
+  --text-2xs--line-height: 1rem;
+  --text-xs: 0.8125rem;
+  --text-xs--line-height: 1.125rem;
+  --text-sm: 0.875rem;
+  --text-sm--line-height: 1.25rem;
+  --text-base: 0.9375rem;
+  --text-base--line-height: 1.4375rem;
+
+  /* The frame: the strip, the menu and the picture next to the sign-in form. */
+  --color-navy: #0b1f3b;
+  --color-navy-2: #1b3354;
+  --color-navy-line: #2b4568;
+  --color-navy-control: #6b82a6;
+  --color-navy-ink: #b8c5d9;
+
+  /* What a person can press. Buttons are one step darker than the theme, so that white words on them can be read. */
+  --color-blue: #0f76e6;
+  --color-blue-soft: #eef5fe;
+  --color-blue-fill: #0e70da;
+  --color-blue-ink: #0c68cb;
+  --color-blue-dark: #0b5cb5;
+
+  /* Accent and highlight: the chosen screen, tab and rows, and a small difference that the rules accept. */
+  --color-teal: #0d9488;
+  --color-teal-soft: #dff3f0;
+  --color-teal-faint: #f1faf9;
+  --color-teal-ink: #0b6b63;
+
+  /* Matched and approved. */
+  --color-green: #16a34a;
+  --color-green-soft: #e6f6ec;
+  --color-green-ink: #14713a;
+  /* Waits for a person. */
+  --color-amber: #d97706;
+  --color-amber-soft: #fdf0dc;
+  --color-amber-ink: #92400e;
+  /* The two sides do not agree, or something went wrong. */
+  --color-red: #dc2626;
+  --color-red-soft: #fde8e8;
+  --color-red-ink: #b91c1c;
+
+  /* The page, the cards on it, the lines and the words. */
+  --color-canvas: #f8fafc;
+  --color-white: #ffffff;
+  --color-line: #e2e8f0;
+  --color-control: #7c8ba1;
+  --color-ink: #1e293b;
+  --color-ink-2: #475569;
+  --color-ink-3: #5b6b80;
+
+  --shadow-dialog: 0 1px 2px rgb(11 31 59 / 0.2), 0 24px 60px -12px rgb(11 31 59 / 0.35);
+}
+
 @layer base {
-  body { @apply bg-slate-50 text-slate-900 antialiased; }
-  :focus-visible { outline: 3px solid #1d4ed8; outline-offset: 2px; }
+  /* What stays at the top of the window must not cover the element that gets the focus. */
+  html { scroll-padding-top: 4rem; }
+  @media (width >= 64rem) { html:has(.selection-line) { scroll-padding-top: 9rem; } }
+  @media (width >= 80rem) { html { scroll-padding-top: 5.5rem; } }
+  body { @apply bg-canvas font-sans text-sm text-ink antialiased; }
+  h1, h2, h3 { @apply text-balance; }
+  :focus-visible { outline: 2px solid var(--color-blue); outline-offset: 2px; }
+  ::selection { background: color-mix(in srgb, var(--color-teal) 28%, white); }
+  ::placeholder { color: var(--color-ink-3); opacity: 1; }
+}
+
+@layer components {
+  /* Buttons. One primary for each screen. */
+  .btn {
+    @apply inline-flex h-9 items-center justify-center gap-2 rounded-md px-3.5 text-sm font-semibold whitespace-nowrap select-none;
+  }
+  .btn-primary { @apply bg-blue-fill text-white enabled:cursor-pointer hover:bg-blue-dark disabled:bg-line disabled:text-ink-3; }
+  .btn-secondary { @apply border border-control bg-white text-ink enabled:cursor-pointer hover:border-ink-2 hover:bg-canvas disabled:border-line disabled:bg-white disabled:text-ink-3; }
+  .btn-danger { @apply bg-red text-white enabled:cursor-pointer hover:bg-red-ink disabled:bg-line disabled:text-ink-3; }
+  .btn-small { @apply h-8 px-3 text-xs; }
+
+  /* A link in a sentence is underlined. A link that stands alone in a table or a list shows its line on hover. */
+  .link { @apply font-medium text-blue-ink underline decoration-blue-ink/40 underline-offset-[3px] hover:decoration-blue-ink; }
+  .link-quiet { @apply font-semibold text-blue-ink underline decoration-transparent underline-offset-[3px] hover:decoration-blue-ink; }
+
+  /* Form controls. */
+  .field { @apply h-9 rounded-md border border-control bg-white px-2.5 text-sm text-ink hover:border-ink-2; }
+  .field:focus-visible { outline-offset: 0; border-color: var(--color-blue); }
+  .field[aria-invalid="true"] { border-color: var(--color-red); }
+  select.field {
+    @apply cursor-pointer appearance-none bg-no-repeat pr-8;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23475569' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4.5 6.5 8 10l3.5-3.5'/%3E%3C/svg%3E");
+    background-position: right 0.5rem center;
+    background-size: 1rem;
+  }
+  .label { @apply text-xs font-semibold text-ink-2; }
+  input[type="checkbox"], input[type="radio"] { @apply size-4 shrink-0 cursor-pointer accent-blue-fill; }
+
+  /* Lists and tables stand on a white card, and the page behind them is light grey. */
+  .card { @apply rounded-lg border border-line bg-white; }
+
+  /* Tables. Headings and cells share one grid, rows are ruled with a hairline, and figures have equal width. A table inside a row keeps its own look. */
+  .data-table { --cell: 0.75rem; @apply w-full border-separate border-spacing-0 text-sm tabular-nums; }
+  .data-table > * > tr > :is(th, td) { @apply px-(--cell) text-left align-top; }
+  .data-table > * > tr > :is(th, td):first-child { @apply pl-0; }
+  .data-table > * > tr > :is(th, td):last-child { @apply pr-0; }
+  .data-table > thead > tr > :is(th, td) { @apply border-b border-control/50 py-2 align-bottom text-xs font-semibold text-ink-2; }
+  .data-table > tbody > tr > :is(th, td) { @apply border-b border-line py-2.5 font-normal; }
+  .data-table > tbody:last-child > tr:last-child > :is(th, td) { @apply border-b-0; }
+  .data-table > * > tr > .num { @apply text-right whitespace-nowrap; }
+  /* A long list: the row under the pointer is marked, and the headings stay in sight while the page scrolls. */
+  .data-list { @apply min-w-[58rem]; }
+  .data-tight { --cell: 0.5rem; }
+  .data-list > * > tr > :is(th, td):first-child { @apply pl-3; }
+  .data-list > * > tr > :is(th, td):last-child { @apply pr-3; }
+  .data-list > tbody > tr:hover > :is(th, td) { @apply bg-canvas; }
+  .data-list > tbody > tr:has(input:checked) > :is(th, td) { @apply bg-teal-faint; }
+  /* The box of a long list scrolls sideways while the window is too narrow for it. Headings cannot stay in sight inside such a box, so they do that only without it. */
+  .list-box { @apply overflow-x-auto; }
+  @media (width >= 80rem) {
+    .list-box { overflow-x: visible; }
+    .data-list > thead > tr > :is(th, td) { @apply sticky z-10 bg-white; top: var(--list-top, 2.25rem); }
+    :is(.card, .card > .list-box:first-child) > .data-list > thead > tr > :first-child { @apply rounded-tl-lg; }
+    :is(.card, .card > .list-box:first-child) > .data-list > thead > tr > :last-child { @apply rounded-tr-lg; }
+  }
+  /* On a phone a short table gets closer columns, so that it fits without scrolling. */
+  @media (width < 40rem) {
+    .data-table:not(.data-list) { --cell: 0.375rem; @apply text-xs; }
+  }
+  /* Numbers of invoices are compared sign by sign, so every sign has the same width. */
+  .number { @apply font-mono text-[0.8125rem] leading-5; }
+
+  /* A box that tells something: an answer, a warning or a refusal. */
+  .notice { @apply rounded-md border px-3.5 py-2.5 text-sm; }
+  .notice-good { @apply border-green/40 bg-green-soft text-green-ink; }
+  .notice-warn { @apply border-amber/45 bg-amber-soft text-amber-ink; }
+  .notice-bad { @apply border-red/35 bg-red-soft text-red-ink; }
+
+  .dialog-back { @apply fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-navy/55 p-4 sm:py-[10vh]; }
+  .dialog { @apply static w-full max-w-xl space-y-4 rounded-xl bg-white p-6 text-ink shadow-dialog; }
+  .dialog-title { @apply font-display text-lg leading-7 font-semibold focus-visible:outline-none; }
+  .dialog-actions { @apply -mx-6 mt-6 -mb-6 flex flex-wrap justify-end gap-2 rounded-b-xl border-t border-line bg-canvas px-6 py-4; }
+
+  /* The same parts on navy. */
+  .on-navy { @apply bg-navy text-navy-ink; }
+  .on-navy :focus-visible { outline-color: white; }
+  .on-navy .label { @apply text-navy-ink; }
+  .on-navy .field {
+    @apply border-navy-control bg-navy-2 text-white hover:border-navy-ink;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23b8c5d9' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4.5 6.5 8 10l3.5-3.5'/%3E%3C/svg%3E");
+  }
+  .on-navy .btn-secondary { @apply border-navy-control bg-transparent text-white hover:border-navy-ink hover:bg-navy-2; }
+}
+
+/* Waiting shows only when it takes longer than a moment, so that quick answers do not flicker. */
+.appear-late { animation: appear 150ms 250ms both; }
+.spin::before { animation: spin 800ms linear infinite; }
+@keyframes appear { from { opacity: 0; } }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .spin::before { animation-duration: 4s; }
 }

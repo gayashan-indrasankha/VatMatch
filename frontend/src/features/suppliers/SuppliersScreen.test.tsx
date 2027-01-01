@@ -58,6 +58,24 @@ function serve(all: SupplierToAsk[] = [paper, ink]) {
 }
 
 describe('SuppliersScreen', () => {
+  it('[R12] marks only the amount that the rules do not accept', async () => {
+    const [first] = paper.records;
+    if (!first) throw new Error('The sample has no record');
+    serve([{ ...paper, records: [{ ...first, net: '35000.50', vat: '7200.00' }] }]);
+    renderApp('/months/2026-10/suppliers');
+    expect(await screen.findByText('Rs 35,000.00')).not.toHaveClass('text-red-ink');
+    expect(screen.getByText('Rs 6,300.00')).toHaveClass('text-red-ink');
+  });
+  it('[R12] marks both amounts when nothing is left on the invoice', async () => {
+    const [first] = paper.records;
+    if (!first) throw new Error('The sample has no record');
+    serve([{ ...paper, records: [{ ...first, net: '0.90', vat: '0.16', supplierNet: '0.00', supplierVat: '0.00' }] }]);
+    renderApp('/months/2026-10/suppliers');
+    const amounts = await screen.findAllByText('Rs 0.00');
+    expect(amounts).toHaveLength(2);
+    for (const amount of amounts) expect(amount).toHaveClass('text-red-ink');
+  });
+
   it('[R20] shows the honesty line, one h1 and the page title', async () => {
     serve();
     renderApp('/months/2026-10/suppliers');

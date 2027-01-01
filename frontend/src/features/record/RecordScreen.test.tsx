@@ -1,10 +1,11 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import { HttpResponse, http } from 'msw';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import type { Invoice, RecordDetail, RecordRow } from '../../api/types';
 import { renderApp } from '../../test/render';
 import { notSignedIn, server, signedInHandlers, unexpected } from '../../test/server';
+import { Sign, type Comparison } from '../../ui/icons';
 import { HONESTY_LINE } from '../../ui/HonestyLine';
 
 const creditNote = { supplierTin: '999100001', supplierName: 'Sample Paper', number: '26OCT_COLCN_00003', invoiceNumber: '26OCT_COL_00140', issueDate: '2026-10-20', net: '-5000.00', vat: '-900.00' };
@@ -30,7 +31,42 @@ function serve(answer: () => Response | Promise<Response>) {
   server.use(http.get('/api/records/2', answer), ...signedInHandlers());
 }
 
+/** The signs of the four lines, read from the drawings, because they are hidden from a screen reader. */
+async function signs() {
+  const table = await screen.findByRole('table', { name: "Your record and the supplier's invoice" });
+  const drawings = (['same', 'accepted', 'different', 'nothing'] as Comparison[]).map((of): [string, Comparison] => {
+    const { container, unmount } = render(<Sign of={of} />);
+    const drawing = container.querySelector('svg')?.innerHTML ?? '';
+    unmount();
+    return [drawing, of];
+  });
+  return ['Invoice number', 'Date', 'Net', 'VAT'].map((name) => {
+    const row = within(table).getByRole('rowheader', { name }).closest('tr');
+    return new Map(drawings).get(row?.querySelector('svg')?.innerHTML ?? '');
+  });
+}
+const plain: Invoice = { ...invoice, netLeft: '40000.00', vatLeft: '7200.00', creditNotes: [] };
+
 describe('RecordScreen', () => {
+  it.each<[string, Partial<RecordRow>, Invoice | null, Partial<RecordDetail>, Comparison[]]>([
+    ['both amounts differ', {}, invoice, {}, ['same', 'same', 'different', 'different']],
+    ['a short number fits although the amounts differ', { invoiceNumber: '140' }, invoice, {}, ['accepted', 'same', 'different', 'different']],
+    ['only the VAT differs, and the net amount is 50 cents away', { difference: 'VAT', reason: 'AMOUNTS_DIFFER', net: '40000.50', vat: '7300.00' }, plain, {}, ['same', 'same', 'accepted', 'different']],
+    ['only the net amount differs', { difference: 'NET', reason: 'AMOUNTS_DIFFER', net: '41000.00' }, plain, {}, ['same', 'same', 'different', 'same']],
+    ['nothing is left on the invoice, which always differs', { difference: 'BOTH', net: '0.50', vat: '0.09' }, { ...invoice, netLeft: '0.00', vatLeft: '0.00' }, {}, ['same', 'same', 'different', 'different']],
+    ['a duplicate with another date and amounts that agree', { result: 'POSSIBLE_DUPLICATE', reason: 'INVOICE_ALREADY_USED', difference: null, invoiceDate: '2026-10-13', vat: '7199.00' }, plain, {}, ['same', 'nothing', 'same', 'accepted']],
+    ['a duplicate with another amount', { result: 'POSSIBLE_DUPLICATE', reason: 'INVOICE_ALREADY_USED', difference: null, net: '30000.00' }, plain, {}, ['same', 'same', 'different', 'same']],
+    ['a matched record with a short number', { result: 'MATCHED', reason: 'SHORT_NUMBER', difference: null, invoiceNumber: '140' }, plain, {}, ['accepted', 'same', 'same', 'same']],
+    ['an approved record whose invoice got a credit note later', { result: 'MATCHED', reason: 'SAME_NUMBER', difference: null, approved: true }, invoice, { approval: { approvedBy: 'kamala', approvedAt: '2026-10-31T11:00:00+05:30', net: '40000.00', vat: '7200.00', changedLater: true } }, ['same', 'same', 'different', 'different']],
+    ['an approved record of a few cents whose invoice has nothing left', { result: 'MATCHED', reason: 'SAME_NUMBER', difference: null, approved: true, net: '0.90', vat: '0.16' }, { ...invoice, netLeft: '0.00', vatLeft: '0.00' }, {}, ['same', 'same', 'different', 'different']],
+    ['no invoice', { result: 'NOT_REPORTED', reason: 'NOTHING_FOUND', difference: null }, null, {}, ['nothing', 'nothing', 'nothing', 'nothing']],
+  ])('[R11] puts the sign of the matching rules between the two sides: %s', async (_, patch, theirs, rest, wanted) => {
+    serve(() => HttpResponse.json(detail({ record: { ...row, ...patch }, invoice: theirs, ...rest })));
+    renderApp('/months/2026-10/records/2');
+    expect(await signs()).toEqual(wanted);
+  });
+
+
   it('[R20] shows the honesty line, one h1 with the reference and the page title', async () => {
     serve(() => HttpResponse.json(detail()));
     renderApp('/months/2026-10/records/2');
@@ -65,6 +101,39 @@ describe('RecordScreen', () => {
     serve(() => HttpResponse.json(detail({ record: matched, invoice: { ...invoice, vat: '1799.00', vatLeft: '1799.00', net: '10000.00', netLeft: '10000.00', creditNotes: [] } })));
     renderApp('/months/2026-10/records/2');
     expect(await screen.findByText(/VAT to claim: Rs 1,799.00. This is the supplier's VAT, not yours./)).toBeVisible();
+  });
+
+  it('[R11] marks the figures that are not the same when a number has one slip, and leaves both numbers whole', async () => {
+    const slipped: RecordRow = { ...row, invoiceNumber: '26OCT_COL_00113', result: 'MATCHED', reason: 'MISTYPED_NUMBER', difference: null, message: 'Your number is one slip away from 26OCT_COL_00131.' };
+    serve(() => HttpResponse.json(detail({ record: slipped, invoice: { ...invoice, number: '26OCT_COL_00131', netLeft: '40000.00', vatLeft: '7200.00', creditNotes: [] } })));
+    renderApp('/months/2026-10/records/2');
+    const table = await screen.findByRole('table', { name: "Your record and the supplier's invoice" });
+    const number = within(table).getByRole('row', { name: /^Invoice number/ });
+    expect(within(number).getAllByRole('cell').map((cell) => cell.textContent)).toEqual(['26OCT_COL_00113', '26OCT_COL_00131']);
+    expect(within(number).getAllByRole('mark').map((mark) => mark.textContent)).toEqual(['13', '31']);
+    expect(within(table).getAllByRole('mark')).toHaveLength(2);
+  });
+
+  it.each([
+    ['26oct-col-00113', '26OCT_COL_00131', ['13', '31']],
+    ['26OCT_COL_113', '26OCT_COL_00131', ['13', '31']],
+    ['26OCT_CL_00131', '26OCT_COL_00131', ['O']],
+    ['26OCT_COL_00191', '26OCT_COL_00131', ['9', '3']],
+  ])('[R11] marks only the slip, and not what the rules ignore: %s', async (ours, theirs, marks) => {
+    const slipped: RecordRow = { ...row, invoiceNumber: ours, result: 'MATCHED', reason: 'MISTYPED_NUMBER', difference: null };
+    serve(() => HttpResponse.json(detail({ record: slipped, invoice: { ...plain, number: theirs } })));
+    renderApp('/months/2026-10/records/2');
+    const number = (await screen.findByRole('rowheader', { name: 'Invoice number' })).closest('tr') as HTMLElement;
+    expect(within(number).getAllByRole('cell').map((cell) => cell.textContent)).toEqual([ours, theirs]);
+    expect(within(number).getAllByRole('mark').map((mark) => mark.textContent)).toEqual(marks);
+  });
+
+  it.each<[string, string[]]>([['26OCT_COL_00113', ['13', '31']], ['131', []]])('[R11] marks a slip of a duplicate, and nothing in a short number: %s', async (ours, marks) => {
+    const duplicate: RecordRow = { ...row, invoiceNumber: ours, result: 'POSSIBLE_DUPLICATE', reason: 'INVOICE_ALREADY_USED', difference: null };
+    serve(() => HttpResponse.json(detail({ record: duplicate, invoice: { ...plain, number: '26OCT_COL_00131' } })));
+    renderApp('/months/2026-10/records/2');
+    const number = (await screen.findByRole('rowheader', { name: 'Invoice number' })).closest('tr') as HTMLElement;
+    expect(within(number).queryAllByRole('mark').map((mark) => mark.textContent)).toEqual(marks);
   });
 
   it('[R8] says how many invoices an unclear record could be, and that nothing is chosen', async () => {

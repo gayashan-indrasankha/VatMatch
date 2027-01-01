@@ -4,5 +4,5 @@ export const HONESTY_LINE = 'Made-up data. Not connected to any tax system. Not 
 export const UPLOAD_HONESTY_LINE = 'Upload made-up data only. Other visitors can see what you upload.';
 
 export function HonestyLine() {
-  return <p className="text-sm text-slate-700">{HONESTY_LINE}</p>;
+  return <p>{HONESTY_LINE}</p>;
 }

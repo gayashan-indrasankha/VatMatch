@@ -5,7 +5,7 @@ import { Screen } from './Screen';
 
 export function Loading({ what }: { what: string }) {
   return (
-    <p role="status" className="text-slate-700">
+    <p role="status" className="appear-late spin relative py-1 pl-6 text-ink-2 before:absolute before:top-1/2 before:left-0 before:-mt-[7px] before:size-3.5 before:rounded-full before:border-2 before:border-line before:border-t-blue before:content-['']">
       Loading {what}...
     </p>
   );
@@ -13,17 +13,18 @@ export function Loading({ what }: { what: string }) {
 
 export function ErrorWithRetry({ what, onRetry }: { what: string; onRetry: () => void }) {
   return (
-    <div role="alert" className="space-y-2 rounded border border-red-300 bg-red-50 p-3 text-red-900">
+    <div role="alert" className="notice notice-bad flex flex-wrap items-center justify-between gap-3">
       <p>{what} could not be loaded. Nothing was changed.</p>
-      <button type="button" onClick={onRetry} className="rounded border border-red-800 px-3 py-1 font-medium hover:bg-red-100">
+      <button type="button" onClick={onRetry} className="btn btn-secondary btn-small">
         Try again
       </button>
     </div>
   );
 }
 
+/** What stands in place of a list that has nothing in it, with the next step. */
 export function Empty({ children }: { children: ReactNode }) {
-  return <div className="rounded border border-dashed border-slate-400 p-4 text-slate-800">{children}</div>;
+  return <div className="card max-w-3xl px-4 py-3.5 text-ink-2">{children}</div>;
 }
 
 /** An error of a query. An expired session leads to the sign-in screen and back, all else can be retried. */
@@ -39,10 +40,10 @@ export function QueryError({ error, what, onRetry }: { error: unknown; what: str
 export function NotAMonth() {
   return (
     <Screen title="Not a month">
-      <div className="rounded border border-slate-400 p-4">
+      <Empty>
         <p>This address does not name a month.</p>
-        <p><Link to="/" className="text-blue-900 underline hover:bg-blue-50">Go to the start</Link></p>
-      </div>
+        <p className="mt-1"><Link to="/" className="link">Go to the start</Link></p>
+      </Empty>
     </Screen>
   );
 }
