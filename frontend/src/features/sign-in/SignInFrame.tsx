@@ -1,11 +1,23 @@
-import { useState } from 'react';
-import { Navigate, Outlet, useSearchParams } from 'react-router';
+import { useQueryClient } from '@tanstack/react-query';
+import { useEffect, useState } from 'react';
+import { Outlet, useNavigate, useSearchParams } from 'react-router';
 import { useMe } from '../../app/session';
 import { Mark } from '../../ui/icons';
 import { Strip } from '../../ui/Strip';
 import { safeNext } from './safeNext';
-import type { SignInSteps, Waiting } from './steps';
+import { forgetEarlierAnswers, type SignInSteps, type Waiting } from './steps';
 import { TwoSides } from './TwoSides';
+
+/** Leads a person who is signed in already to the application. It may be another person than the last one here. */
+function SendOn({ to }: { to: string }) {
+  const client = useQueryClient();
+  const navigate = useNavigate();
+  useEffect(() => {
+    forgetEarlierAnswers(client);
+    void navigate(to, { replace: true });
+  }, [client, navigate, to]);
+  return null;
+}
 
 /**
  * The frame of the pages before a person is signed in. It stays while they move from step to step,
@@ -20,7 +32,7 @@ export function SignInFrame() {
   const [signedIn, setSignedIn] = useState<boolean>();
   if (signedIn === undefined && me.isFetchedAfterMount) setSignedIn(Boolean(me.data) && !me.isError);
 
-  if (signedIn) return <Navigate to={safeNext(params.get('next'))} replace />;
+  if (signedIn) return <SendOn to={safeNext(params.get('next'))} />;
   const steps: SignInSteps = { pending, setPending };
   return (
     <div className="flex min-h-dvh flex-col">

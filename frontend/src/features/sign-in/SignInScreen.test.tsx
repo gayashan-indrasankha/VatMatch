@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { HttpResponse, http } from 'msw';
 import { describe, expect, it } from 'vitest';
 import { queryClientOf, renderApp } from '../../test/render';
-import { codeSent, info, nimal, notSignedIn, refused, server, signedInHandlers, unexpected } from '../../test/server';
+import { codeSent, imp, info, nimal, notSignedIn, refused, server, signedInHandlers, unexpected } from '../../test/server';
 import { HONESTY_LINE } from '../../ui/HonestyLine';
 
 function signedOut(demo: boolean) {
@@ -184,6 +184,46 @@ describe('SignInScreen', () => {
       renderApp('/history');
       await password();
       expect(screen.queryByRole('alert')).toBeNull();
+    });
+  });
+
+  describe('the answers that an earlier person loaded', () => {
+    const uploads = (fileName: string) => HttpResponse.json({ page: 0, size: 25, total: 1, items: [imp({ fileName })] });
+    const unanswered = () => new Promise<never>(() => {});
+
+    /** Somebody looked at the uploads, and the next answer of that list does not come. */
+    async function looked() {
+      server.use(...signedInHandlers(false));
+      server.use(http.get('/api/imports', () => uploads('earlier.csv')));
+      const router = renderApp('/imports');
+      expect(await screen.findByText('earlier.csv')).toBeVisible();
+      server.use(http.get('/api/imports', unanswered));
+      return router;
+    }
+
+    it('are not shown to the person who signs in next', async () => {
+      const router = await looked();
+      server.use(
+        http.get('/api/me', notSignedIn),
+        http.post('/api/login', () => {
+          server.use(http.get('/api/me', () => HttpResponse.json(nimal)));
+          return HttpResponse.json(nimal);
+        }),
+      );
+      await router.navigate('/sign-in?next=%2Fimports');
+      await signInWith('preparer', 'a long secret');
+      expect(await screen.findByRole('heading', { level: 1, name: 'Imports' })).toBeVisible();
+      expect(screen.queryByText('earlier.csv')).toBeNull();
+    });
+
+    it('are not shown to a person who is sent on because they are signed in already', async () => {
+      const router = await looked();
+      // Somebody else signed in meanwhile, in another tab.
+      server.use(http.get('/api/me', () => HttpResponse.json({ username: 'kamala', displayName: 'Kamala', role: 'APPROVER' })));
+      await router.navigate('/sign-in?next=%2Fimports');
+      expect(await screen.findByText(/Approver: Kamala/)).toBeVisible();
+      expect(router.state.location.pathname).toBe('/imports');
+      expect(screen.queryByText('earlier.csv')).toBeNull();
     });
   });
 
