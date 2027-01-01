@@ -769,7 +769,7 @@ A README and documents that fit the finished code, before strangers can read the
 - **Accepted when:**
   - The README has the numbers of VM-69 and their commits, and no longer says that they have to be measured again
   - README and screens promise nothing that is not there
-  - What README.md, docs/requirements.md, docs/design.md and docs/security.md say about behaviour was compared with the code. Each difference is corrected here or listed for VM-35 in docs/status/log.md. A wrong promise on a screen becomes a new task
+  - What README.md, docs/requirements.md, docs/design.md and docs/security.md say about behaviour was compared with the code. Each difference is corrected here or listed for VM-35 in docs/status/findings.md. A wrong promise on a screen becomes a new task
 
 ## VM-34 Go live
 
