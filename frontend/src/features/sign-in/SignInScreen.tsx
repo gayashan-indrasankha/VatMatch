@@ -20,9 +20,13 @@ export function SignInScreen() {
   const info = useInfo();
   const [params] = useSearchParams();
   const why = whyFrom(useLocation().state);
+  const arrived = useArrived();
+  const { pending } = useSignInSteps();
+  // The back button leads from the code to the page as it was opened, where no field asks for the focus.
+  const cameBack = !arrived && pending !== undefined;
   const demo = info.data?.demo === true;
   return (
-    <Screen title="Sign in">
+    <Screen title="Sign in" focusHeading={cameBack}>
       {info.isError ? <div className="mb-4"><ErrorWithRetry what="Parts of this page" onRetry={() => void info.refetch()} /></div> : null}
       {/* The label of the first field depends on the copy, so the form waits for the first answer about it. */}
       {info.isPending && info.errorUpdateCount === 0 ? <Loading what="the sign-in form" /> : <PasswordForm demo={demo} why={why} />}

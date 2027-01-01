@@ -134,6 +134,12 @@ describe('CodeScreen', () => {
     expect(email).toHaveAccessibleDescription(sentence);
   });
 
+  it('puts the focus on the heading after the back button of the browser, also to the first page opened', async () => {
+    const { router } = await codeStep();
+    await router.navigate(-1);
+    await waitFor(() => expect(screen.getByRole('heading', { level: 1, name: 'Sign in' })).toHaveFocus());
+  });
+
   it('leads back to the first step with a sentence when the page was loaded again', async () => {
     server.use(http.get('/api/me', notSignedIn), ...signedInHandlers(false));
     const router = renderApp('/sign-in/code');
