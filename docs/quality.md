@@ -90,6 +90,28 @@ JUnit tests carry a tag such as `@Tag("R13")` or `@Tag("T1")`. Vitest and Playwr
 | Q7 every High threat has a test | The test check in CI, and `RoleMatrixIT` | VM-04, VM-27 |
 | Q5 accessibility | `accessibility.spec.ts` | VM-28 |
 
+## How the browser tests sign in
+
+A test that only needs a signed-in person signs in over the API, with the password and the code from `GET /api/info` and the 202 answer. A test about the sign-in or the demo goes through the screens (`signInOnScreen` in `frontend/e2e/helpers.ts`).
+
+The server starts at most 120 sign-ins in 15 minutes for one network address (R26). So a session is used again by later visitors, and lent to one open visitor at a time. Two visitors who are open together are always two sessions. A whole run therefore stays far below the limit, also when two runs against one hosted copy fall into the same 15 minutes, and no setting is raised for the tests.
+
+### The sign-in pages, as the tests find them
+
+VM-79 builds these names exactly, because it may not change the tests.
+
+| Where | What the tests look for |
+|---|---|
+| `/sign-in` | The level 1 heading "Sign in", and in demo mode a link named exactly "Explore the demo" that leads to `/demo`. It keeps `next`, if the address has one |
+| `/demo` | One button for each role, both there at once. Their names start with "Continue as Preparer" and "Continue as Approver" |
+| After that button | A button named exactly "Use this code" |
+| After that button | The page that `next` named, or else the start page |
+| The application | The button "Sign out" leads back to `/sign-in` |
+
+All three pages show the honesty line once (R20), pass the accessibility check, and can be used with Tab and Enter alone (Q5).
+
+Until VM-79 is merged, the sign-in page has one button for each role, whose name starts with "Sign in as Preparer " or "Sign in as Approver ". The tests use those when the link is not there. VM-94 removes that way.
+
 ## Matching evaluation (Q1, Q2, Q6)
 
 The question is not "how many records can be matched", but "how many can be matched without a mistake".
