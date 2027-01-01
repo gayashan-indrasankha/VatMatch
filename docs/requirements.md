@@ -61,18 +61,18 @@ Each person has only one of these roles, so nobody approves records they uploade
 
 | No. | VatMatch must | It is done when |
 |---|---|---|
-| R1 | Import a month's purchase records from a CSV file | 5,000 good rows are saved, and every bad row is rejected with its line number and the reason |
+| R1 | Import a month's purchase records from a CSV file | 5,000 good rows are saved, and every bad row is rejected with its line number and the reason. A file that cannot be read safely is refused as a whole, with the reason |
 | R2 | Let the preparer correct a month by uploading its file again | New rows are added and changed rows are updated. Rows missing from the new file are removed only after the preparer confirms. Approved records never change. Uploading the same file twice changes nothing. A file without rows empties the month after confirmation, so an upload to the wrong month can be taken back |
 | R3 | Import supplier invoices and credit notes as XML, as one file or up to 5,000 in a zip | Both sample files and a zip of 5,000 files are saved |
 | R4 | Reject supplier files it cannot trust | These are rejected with a reason, without stopping the other files: broken or unsafe XML, missing fields, another buyer's TIN, a currency other than rupees, and a number already received with different details. Two files in one upload that contradict each other are both rejected. Exact repeats are ignored |
-| R5 | Accept a credit note that arrives before its invoice | The credit note is kept, and is counted once the invoice arrives. Until then the overview lists it as waiting for its invoice |
+| R5 | Accept a credit note that arrives before its invoice | The credit note is kept, and is counted once the invoice arrives. Until then the overview counts it as waiting for its invoice and links to the list |
 
 ### Matching
 
 | No. | VatMatch must | It is done when |
 |---|---|---|
 | R6 | Give every unapproved purchase record one result, with the reason in plain words | After every import, each one is Matched, Amount differs, Possible duplicate, Not reported by supplier, or Unclear. Amount differs also says whether the net amount, the VAT or both are different |
-| R7 | List supplier invoices that fit none of the company's records | They appear under Not in your records |
+| R7 | List supplier invoices that fit none of the company's records | They appear under Not in your records while there is VAT left to claim on them |
 | R8 | Leave doubtful cases to a person | A case the rules cannot settle is Unclear, never Matched, and shows the invoices it could be |
 | R9 | Be predictable | The same saved data gives the same results, whatever order it arrived in, and no invoice is matched twice |
 
@@ -84,7 +84,7 @@ Each person has only one of these roles, so nobody approves records they uploade
 | R11 | Show the records in a table | It can be filtered by result, supplier and kind of difference, searched by record reference or invoice number, sorted, and read page by page. Opening a record shows both sides next to each other, with the reason |
 | R12 | List what each supplier needs to check | The list has the records the supplier has not reported and those where the amounts differ, but not those where the company only forgot a credit note. It can be downloaded as CSV, for one supplier or for all |
 | R21 | Keep what a person decided about a mismatch | The preparer can add a note: asked the supplier, fixing our books, no action, or other with a comment. The note shows who wrote it, when, and whether the result has changed since. The result changed when the result itself is different, such as Amount differs becoming Matched, or when the record was removed. A different difference, invoice or list of possible invoices with the same result is not a change of the result. A note never changes a result and never makes a record approvable |
-| R22 | Show how a record changed | A record's page lists its earlier values and results, with the upload that changed them, who uploaded it and when. This stays after the record is removed |
+| R22 | Show how a record changed | A record's page lists its earlier values and results, with the upload that changed them, who uploaded it and when. After the record is removed, a search in History still shows them |
 
 ### Approving
 
@@ -100,14 +100,14 @@ Each person has only one of these roles, so nobody approves records they uploade
 | No. | VatMatch must | It is done when |
 |---|---|---|
 | R17 | Ask people to sign in, and check their role | The server refuses an upload from an approver and an approval from a preparer |
-| R18 | Keep a history | It shows who imported, wrote a note, approved, or was refused an import or an approval, and when. Each import also shows how many records got each result and how many credit notes it added. Nobody can edit it or delete parts of it |
+| R18 | Keep a history | It shows who imported, wrote a note, approved, or was refused an import or an approval, and when. Each import also shows how many records got each result and how many credit notes it added. Nobody can edit it or delete parts of it. An import or an approval that is refused because of the role, the file or the selection leaves an entry. A request that is turned away before that leaves none, for example when nobody is signed in, when it is too large, or when the server is busy or the demo is full |
 
 ### Public demo
 
 | No. | VatMatch must | It is done when |
 |---|---|---|
 | R19 | Let a visitor try it without help | There is sample data, one-click sign-in for each role, sample files to download, and a button that resets everything |
-| R20 | Be honest about what it is | Every page says that the data is made up and that no tax system is connected. The upload page asks visitors not to upload real data |
+| R20 | Be honest about what it is | Every screen says that the data is made up and that no tax system is connected. The upload page asks visitors not to upload real data |
 
 ## How good it must be
 
@@ -116,7 +116,7 @@ Each person has only one of these roles, so nobody approves records they uploade
 | Q1 | Wrong matches | At most 1 in every 1,000 automatic matches, on made-up months of 5,000 records with known answers |
 | Q2 | Missed matches | At least 97% of the true matches are found, on the same data. Records whose number no longer shows which invoice is meant are not counted, because R8 leaves them to a person. They are reported separately |
 | Q3 | Speed on the development PC | 5,000 supplier files imported and matched in under 15 seconds, and 5,000 records approved in under 2 seconds |
-| Q4 | Tests | Every requirement above has at least one automatic test, and these tests run on every push |
+| Q4 | Tests | Every requirement above has at least one automatic test, and GitHub runs the tests of every part that a pull request changes |
 | Q5 | Accessibility | Everything works with the keyboard, and no result is shown by colour alone |
 | Q6 | Numbers anyone can check | One command repeats the matching comparison from fixed seeds and gives the same counts. Speed numbers say which computer they came from |
 | Q7 | Security tests | Every threat marked High in [security.md](security.md) has at least one automatic test that fails without its protection |

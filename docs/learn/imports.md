@@ -32,7 +32,7 @@ refused file -> after the rollback -> one history event of its own
 ## What could go wrong
 
 - A beginner calls `history.recordRefusal` from inside the service. It joins the transaction that is rolled back, and the refusal is lost. `History` refuses to run there (`Propagation.NEVER`), and `savesNothingButTheRefusalWhenALaterStepFails` shows the event stays.
-- Hibernate runs inserts before deletes, so the rule above would fail. That is why the SQL is written by hand, and `letsAnInvoiceMoveFromOneRecordToAnotherInOneImport` checks it.
+- If the new results were inserted first, the rule above would fail. That is why the old ones are deleted first, and `letsAnInvoiceMoveFromOneRecordToAnotherInOneImport` checks it.
 - A first import of 5,000 records writes 5,000 "before" rows. `writesNoChangeRowForAFirstImportOf5000Records` stops it.
 - An upload that is refused with 413 TOO_LARGE or 503 BUSY writes no IMPORT_REFUSED event, because nothing was wrong with the file, and the same file can be sent again. Only a file that was read and refused (FILE_REFUSED), or an import that failed (UNEXPECTED_ERROR), is history.
 - A test that rolls back at the end never sees the constraints. These tests commit, and empty the tables at the start of the next test.

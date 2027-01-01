@@ -28,6 +28,22 @@ The one High finding: a purchase file of about 320 KB, with 10,000 rows that sha
 
 A Low finding that no task fixes stays open and stays in this list: 1.5, and any Low that VM-32 leaves.
 
+## Where they stand on 1 January 2027
+
+The tables below are the reports of 26 December 2026 and were not changed. Since then:
+
+- The High finding 1.1 and the Medium ones 1.2, 1.3, 1.4, 2.1 and 2.2 are fixed (VM-32 and VM-63). Finding 3.1 is done as well: GitHub answers that the Dependabot alerts are switched on, and there is no open one.
+- Gayashan answered the four questions below, and the answers are built: 2.2 and 2.6 got limits (VM-32), a note no longer says that the result changed when only the number of possible invoices grew (2.7, VM-32), and the screens have links to download the sample files (3.7, VM-61).
+- **Open:** 1.5, where a speed test is named for more than it does, and 1.8, where more than two uploads can use the temporary disk. Both are Low.
+
+For the check of everything before the release (VM-35):
+
+- The library for Hibernate is in the build, but no code uses it ([decisions](../decisions.md#what-became-of-decisions-7-and-16)). A comment in `application.properties` and one in the first migration still name it. The one in the migration stays, because a migration that has run is never changed.
+- In the upload dialog, the browser's own text "No file chosen" can stand above the name of the chosen sample file.
+- `DemoFullIT` does not check the whole sentence about the reset.
+- In demo mode, a note can wait up to 10 seconds while a slow import runs.
+- Sign in and Month were not tried on a phone.
+
 ## Open questions for Gayashan
 
 - **2.2:** the sign-in, approval and note requests accept JSON bodies of any size, so one very large request can make the server run out of memory. A limit is a new protection that docs/security.md does not name yet. Add it in VM-32, or accept the risk? Until the answer, VM-32 leaves 2.2 open.

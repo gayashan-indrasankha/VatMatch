@@ -1,8 +1,8 @@
 # VatMatch
 
-Before a company can claim back the VAT on a purchase, its own records and the invoices its suppliers reported have to agree. VatMatch compares the two, explains every mismatch, and lets an approver approve up to 5,000 safe records in one step.
+Sri Lanka is introducing e-invoicing. A buyer then reviews and approves the invoices that its suppliers reported, before it claims the VAT back. VatMatch is a demo of that review. It compares a company's purchase records with the reported invoices, explains every mismatch, and lets an approver approve up to 5,000 matched records in one step.
 
-**Status: in development.** The features of version 1 are built and tested, and a copy for testing runs in Azure. There is no public demo yet. A review of the whole code was done on 26 December 2026, and its fixes are being finished. The first release is still to come.
+**Status: in development.** The features of version 1 are built and tested, and a copy for testing runs in Azure. There is no public demo yet. A review of the whole code was done on 26 December 2026, and its High and Medium findings are fixed. The first release is still to come.
 
 ## What it does
 
@@ -24,19 +24,19 @@ Four ways of matching were compared on 320,000 made-up purchase records with kno
 | The most similar invoice | 95.20% | 11.879% |
 | **VatMatch's rules** | **98.30%** | **0.006%** |
 
-These are the results of commit `661af7a`. They compare the methods and do not predict any real company, because the data is made up. In some records the number no longer shows which invoice is meant. VatMatch leaves those to a person, and the table does not count them as missed. If they are counted, VatMatch finds 95.49%. [All results](docs/benchmarks/matching.md) and [how they were measured](docs/quality.md#matching-evaluation-q1-q2-q6) are in the documents.
+These are the results of commit `b0f48ac`. They compare the methods and do not predict any real company, because the data is made up. In some records the number no longer shows which invoice is meant. VatMatch leaves those to a person, and the table does not count them as missed. If they are counted, VatMatch finds 95.49%. [All results](docs/benchmarks/matching.md) and [how they were measured](docs/quality.md#matching-evaluation-q1-q2-q6) are in the documents.
 
 ## How fast it is
 
-Measured by hand on a development PC at commit `1e7c3ce`, with the median of five runs ([all numbers](docs/benchmarks/speed.md)):
+Measured by hand on a development PC at commit `5acbf83`, with the median of five runs ([all numbers](docs/benchmarks/speed.md)):
 
 | What | Median |
 |---|---|
-| Match 5,000 purchase records against 4,861 invoices | 47 ms |
-| Import a zip of 5,000 supplier files and match them | 2,359 ms |
-| Approve 5,000 matched records in one request | 177 ms |
+| Match 5,000 purchase records against 4,861 invoices | 36 ms |
+| Import a zip of 5,000 supplier files and match them | 2,422 ms |
+| Approve 5,000 matched records in one request | 175 ms |
 
-**Not measured again yet:** the matching code was changed after the commits of both tables, `661af7a` and `1e7c3ce`. Both are measured again on the finished code before the first release.
+These numbers say nothing about the copy in Azure, which has far less processor time. There, the first visit after a pause is slow, because the application and the database have to wake up.
 
 ## Start it on your own computer
 
@@ -65,9 +65,9 @@ You need Java 21, Node 24 and Docker.
 
 ## How it was made
 
-VatMatch is a portfolio project by Gayashan Indrasankha. AI coding agents wrote most of the code. Gayashan decided what it does, how it is built and when it is good enough.
+VatMatch is a portfolio project by Gayashan Indrasankha. AI coding agents wrote most of the code. Gayashan decided what it does, how it is built and when it may be released. A leading agent checked the steps in between and reported them to Gayashan.
 
-Each task had its own branch and pull request. A script checked that its tests ran and that it changed only its own files, and a separate reviewer agent read the pull requests before they were merged. One, which changed only documents, was merged without that review. At the end, three reviewers read the whole code base. They found 1 High, 6 Medium and 21 Low findings, which are listed in [the findings](docs/status/findings.md) with the task that each one was given to. Some of the Low ones stay open.
+Each task had its own branch and pull request. A script checked that its tests ran and that it changed only its own files, and a separate reviewer agent read the pull requests before they were merged. One, which changed only documents, was merged without that review. At the end, three reviewers read the whole code base. They found 1 High, 6 Medium and 21 Low findings, which are listed in [the findings](docs/status/findings.md) with the task that each one was given to and with the ones that stay open.
 
 It is one application with a Java 21 and Spring Boot server, a PostgreSQL database, and screens in React and TypeScript. GitHub Actions checks every pull request before it is merged. Depending on what changed, it runs the server, screen and browser tests, and it looks for secrets and for libraries with known security holes.
 

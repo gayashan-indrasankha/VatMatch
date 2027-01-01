@@ -1,6 +1,6 @@
 # VatMatch: security
 
-Draft 2, 24 December 2026. This is the threat model and the security design. Every threat marked **High** needs an automatic test that fails when its protection is taken away (Q7). The test names below are the ones to write.
+Written on 24 December 2026 and compared with the code on 1 January 2027. This is the threat model and the security design. Every threat marked **High** needs an automatic test that fails when its protection is taken away (Q7). The tests are named below.
 
 VatMatch handles made-up data, but it is built as if the data were real. The most valuable things in it are:
 
@@ -33,7 +33,7 @@ Everything that crosses into the trusted box is checked there, again, whatever t
 | T5 | Broken XML, missing or repeated fields | Medium | Each field exactly once at its path. One bad file does not stop the others | `SupplierDocumentReaderTest` |
 | T6 | A small zip that unpacks to a huge size, or a zip in a zip | High | 5,000 files, 1 MB each and 100 MB in total, counted while reading. An inner zip is not opened | `ZipAttackTest` |
 | T7 | File names in a zip that point outside it | High | Names are only displayed. Nothing is ever written under an uploaded name | `ZipAttackTest`, with `../`, `/` and `C:\` names |
-| T8 | Very large uploads, or many at once | Medium | 20 MB for each upload. At most two uploads are read at the same time, and a third gets 503. Every other request body, such as a sign-in, a note or an approval, is at most 256 KB (262,144 bytes), whatever its content type and whether or not it gives its length. The server stops reading once more has arrived, and answers 413 | `UploadLimitIT`, and `BodyLimitIT` for the 256 KB |
+| T8 | Very large uploads, or many at once | Medium | 20 MB for each upload. At most two uploads are unpacked and saved at the same time, and a third gets 503. The web server receives each upload into a temporary file before that, so more than two can use the temporary disk (finding 1.8 in [the findings](status/findings.md)). Every other request body, such as a sign-in, a note or an approval, is at most 256 KB (262,144 bytes), whatever its content type and whether or not it gives its length. The server stops reading once more has arrived, and answers 413 | `UploadLimitIT`, and `BodyLimitIT` for the 256 KB |
 | T9 | Spreadsheet formulas hidden in the supplier list | High | A cell that starts with `=`, `+`, `-`, `@`, a tab or a line break gets a `'` in front, and every cell is quoted. A `;` needs nothing more: inside quotes it is text, also for a spreadsheet that splits cells on `;` | `SupplierListCsvTest` |
 | T10 | SQL hidden in a search, filter or sort | High | Values are always parameters. Sorting picks from a fixed list and never puts text from the request into SQL | `RecordSearchIT` |
 | T11 | Script hidden in a supplier name, file name or note (XSS) | High | React shows text as text, `dangerouslySetInnerHTML` is banned by the linter, and the page only runs its own scripts (CSP) | `xss.spec.ts` |
@@ -44,8 +44,8 @@ Everything that crosses into the trusted box is checked there, again, whatever t
 | T16 | Approving twice, approving old information, or approving during an import | High | One lock, the run number, the idempotency key and unique constraints ([design](design.md#approving-step-by-step-r13-to-r16)) | `ApprovalConcurrencyIT` |
 | T17 | Changing the history, a supplier's invoice, or an approved record | High | Triggers and foreign keys refuse it, whatever the code does | `DatabaseRulesIT` |
 | T18 | Error messages that show SQL, paths or stack traces | Medium | One error format with a code and a plain sentence. Details only go to the log | `ErrorFormatIT` |
-| T19 | Secrets in the repository, the image or the logs | High | Secrets come from the environment. A secret scan runs on every push. The log never has passwords, TINs, amounts or file contents | `gitleaks` in CI, `LogContentIT` |
-| T20 | A dependency or GitHub Action with a known hole, or one that was taken over | Medium | Lock files, Dependabot alerts, a scan on every push, and actions pinned to an exact commit | The scan in CI |
+| T19 | Secrets in the repository, the image or the logs | High | Secrets come from the environment. A secret scan over the whole history runs on every pull request and on `main`. The log never has passwords, TINs, amounts or file contents | `gitleaks` in CI, `LogContentIT` |
+| T20 | A dependency or GitHub Action with a known hole, or one that was taken over | Medium | Exact versions from Spring Boot and `pom.xml`, a lock file for the screens, Dependabot alerts, a scan on every pull request and on `main`, and actions pinned to an exact commit | The scan in CI |
 | T21 | Visitors who fill the public demo or upload real data | Medium | At most 50,000 records and 50,000 supplier documents, at most 50,000 rows and files that an import refused, at most 20 saved suggestions for each record, at most 50 notes for each record and 20,000 history events. At a limit the new action is refused with a message that says why: 400 for the records, documents and refused rows of a file, 507 for the notes and history events. The limit of 507 is checked before anything is carried out, so the refused request has no event, and nothing is deleted or left out of the history to make room. At the limit, a request that would only write a refusal event also gets 507. Refusal events that are written after the lock is let go can pass 20,000 only by the number of requests that run at the same moment, at most 200 by default. A reset button, a warning next to the upload button, and a fresh start when the application wakes up more than 20 hours after the last reset | `DemoLimitIT`, `DemoFullIT` for the notes and history events, and `MatcherRulesTest` and `ReviewApiIT` for the 20 suggestions |
 | T22 | The page shown inside another site, or a file read as the wrong type | Low | `frame-ancestors 'none'`, `nosniff` and a strict `Referrer-Policy` | `SecurityHeadersIT` |
 
@@ -54,7 +54,7 @@ Everything that crosses into the trusted box is checked there, again, whatever t
 These settings were tried on Java 21 with the attacks in T1 to T4. With Java's defaults, a file revealed a local file, and a DOCTYPE made the server call another address. With these settings both are refused, no request leaves the server, and it makes no difference whether the file is UTF-8 or UTF-16. The two samples are accepted.
 
 ```java
-var factory = DocumentBuilderFactory.newInstance();
+var factory = DocumentBuilderFactory.newDefaultInstance();
 factory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
 factory.setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true);
 factory.setAttribute(XMLConstants.ACCESS_EXTERNAL_DTD, "");
@@ -100,13 +100,13 @@ Referrer-Policy: same-origin
 Strict-Transport-Security: max-age=31536000
 ```
 
-Swagger's page may need a looser policy of its own. If so, it applies to `/swagger-ui/**` only.
+The page of the API description (`/swagger-ui/**`) has the same policy. Opened on staging on 1 January 2027, it listed all 26 operations, and the browser blocked one inline style of the page. So it has no looser policy.
 
 ## Secrets
 
 | Secret | Where it lives | Who can see it |
 |---|---|---|
-| Database password for staging and production | Container Apps secret, set once by Gayashan | Gayashan |
+| Database password for staging, and for production from VM-34 on | Container Apps secret, set once by Gayashan | Gayashan |
 | Hash of each account's password | Container Apps secret or environment setting | Gayashan. The demo passwords are public on purpose |
 | Azure sign-in for GitHub Actions | None. GitHub proves who it is with a short-lived token (OIDC) | Nobody |
 | Local database password | None. `compose.yaml` has a made-up one, and that database only answers on the PC it runs on | Everybody, on purpose |
@@ -119,7 +119,7 @@ VatMatch needs no `.env` file. If somebody makes one, Git ignores it and agents 
 |---|---|
 | Supplier documents are UBL 2.1, and the samples pass its official schema | Standard (OASIS UBL 2.1). Checked |
 | Errors use RFC 9457, and CSV quoting follows RFC 4180 | Standard |
-| Text contrast is at least 4.5:1 | Standard (WCAG 2.2, level AA). Checked for the result colours. No full audit is claimed |
+| Text contrast is at least 4.5:1 | Standard (WCAG 2.2, level AA). The browser tests check every screen with axe. No full audit is claimed |
 | A buyer reviews and approves a supplier's record before claiming the VAT, one by one or 5,000 at once | Regulation, from the IRD notice of 4 May 2026 |
 | Invoice numbers like `26OCT_COL_00125` and nine-digit TINs | Regulation, from the prescribed VAT invoice format of October 2026. The samples only imitate its look |
 | Rs 1.00 tolerance, the matching rounds, the reason codes, LKR only, the two roles, and the file limits | VatMatch's own choices |
@@ -135,7 +135,7 @@ VatMatch is not certified, not legally reviewed and not connected to a tax syste
 | Any visitor can reset the demo while someone else uses it | It is a shared demo. The screen says so, and the history shows the reset |
 | The application's database user could empty the history with `TRUNCATE` | The demo reset needs it. A real system would use a second user for that |
 | Staging has the same public accounts | It has the same made-up data |
-| A month made for the purpose can keep an import busy for about a minute: 50,000 records of one supplier that all have different long numbers with many repeated groups. On the PC the matcher alone took about 30 seconds for the slowest one known ([the measured months](learn/matching.md)). A month of the same kind was uploaded on 31 December 2026 to a server on the PC with the limits of staging, half a core and 1 GB. The whole upload took 57 to 60 seconds when every result was new, and 40 to 43 seconds after that (three runs, [the runbook](runbook.md#the-slowest-known-month-with-the-limits-of-staging)). Other imports and approvals of the company are refused with 503 meanwhile | The numbers have to be made up to be slow, no result is wrong, the server kept running with at most 834 MiB of its 1,024 MiB, and the demo has only made-up data. The two slow months found before are fixed (VM-63). Gayashan accepted this on 31 December 2026, after seeing these numbers |
+| A month made for the purpose can keep an import busy for about a minute: 50,000 records of one supplier that all have different long numbers with many repeated groups. On the PC the matcher alone took about 30 seconds for the slowest one known ([the measured months](learn/matching.md)). A month of the same kind was written into the database of a server on the PC with the limits of staging, half a core and 1 GB, on 31 December 2026. A file of 12 more records was then uploaded, which matches the whole month again. That upload took 57 to 60 seconds when every result was new, and 40 to 43 seconds after that (three runs, [the runbook](runbook.md#the-slowest-known-month-with-the-limits-of-staging)). Other imports and approvals of the company wait up to 10 seconds meanwhile and are then refused with 503 | The numbers have to be made up to be slow, no result is wrong, the server kept running with at most 834 MiB of its 1,024 MiB, and the demo has only made-up data. The two slow months found before are fixed (VM-63). Gayashan accepted this on 31 December 2026, after seeing these numbers |
 
 ## When something is found
 

@@ -86,8 +86,6 @@ What draft 1 said, what was tested, and what could not be checked is in [review.
 
 ## The repository
 
-Lines with `+` do not exist yet. The task that creates them is named.
-
 ```text
   CLAUDE.md                 rules that every session and agent loads
   .claude/
@@ -98,15 +96,15 @@ Lines with `+` do not exist yet. The task that creates them is named.
     hooks/                  refuse forbidden commands and foreign files, show the state at the start
   .githooks/                check every commit and push on the PC
   .github/                  pull request template
-    workflows/              checks on every pull request, and storing the image by hand
+    workflows/              checks, the image and staging after a merge, release to production
   scripts/                  task status and proof, checks for Git and documents, preflight, their tests
   docs/                     this folder
     learn/                  notes for the five core parts
     benchmarks/             measured results
-+   runbook.md              running, restoring, going back, VM-29 and VM-33
+    runbook.md              running, releasing, going back and restoring
   backend/                  Java
   frontend/                 React
-  deploy/                   image check. The smoke test and the Azure scripts come with VM-29
+  deploy/                   image check, smoke test, release and Azure scripts, and their tests
   compose.yaml              PostgreSQL for the PC
   Dockerfile                the image that is tested and released
 ```

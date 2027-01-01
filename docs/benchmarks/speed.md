@@ -13,7 +13,7 @@ Measured by hand with `./mvnw -B -ntp verify -Pspeed` in `backend/`. Each row ra
 
 ## Load during the run
 
-The CPU load was sampled about every 3 seconds, for each process. In the 20 seconds before the build the total was 2 to 5 percent. While the tests ran it was 6 to 29 percent, and apart from Java and the database's virtual machine the listed processes together used less than one of the 16 processors. Coding assistant sessions, a MongoDB service and some desktop programs stayed open. The virus scanner used up to about one processor when the build started, before the application had started.
+The CPU load was sampled about every 3 seconds, for each process. In the 20 seconds before the build the total was 2 to 6 percent. While the tests ran it was 6 to 29 percent, and apart from Java and the database's virtual machine the listed processes together used less than one of the 16 processors. Some processes were not listed, and in one sample they used up to about 1.3 processors. Coding assistant sessions, a MongoDB service and some desktop programs stayed open. The virus scanner used up to about one processor when the build started, before the application had started.
 
 This is the second run of the day, and it was decided before it ran that it would be the published one. The first was spoiled by the measuring itself: a waiting loop kept starting processes, and the virus scanner used more than one processor while the build and the database started. Its medians differed from the ones below by at most 40 ms for the import and 2 ms for every other row.
 
@@ -27,7 +27,7 @@ This is the second run of the day, and it was decided before it ran that it woul
 | Matching alone | 20,000 records, 19,340 invoices | 111 | 104 | 129 | no sudden jump | yes |
 | Matching alone | 5,000 records of one supplier, one amount, numbers equal to the invoices | 8 | 7 | 8 | under 1,000 ms | yes |
 | Matching alone | the same, numbers that fit no invoice | 32 | 25 | 42 | under 1,000 ms | yes |
-| Matching alone | the same, numbers one changed letter from every invoice | 29 | 25 | 34 | under 1,000 ms | yes |
+| Matching alone | the same, each number one changed letter from one invoice | 29 | 25 | 34 | under 1,000 ms | yes |
 | Matching alone | the same, equal numbers, no amount fits | 15 | 12 | 19 | under 1,000 ms | yes |
 | Matching alone | 5,000 records numbered INV-2, against 5,000 raw numbers that all tidy to INV\|1 | 14 | 11 | 18 | under 1,000 ms | yes |
 | Matching alone | 5,000 records numbered INV-1, against the same invoices | 20 | 16 | 25 | under 1,000 ms | yes |
