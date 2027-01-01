@@ -8,7 +8,9 @@ import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.sql.DriverManager;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import lk.vatmatch.DatabaseTestBase;
 import lk.vatmatch.VatMatchApplication;
@@ -202,6 +204,23 @@ class SessionIT extends DatabaseTestBase {
     assertThat(answer.headers().allValues("set-cookie"))
         .anyMatch(c -> c.startsWith("SESSION=;") && c.contains("Max-Age=0"));
     assertThat(me(http, preparer).statusCode()).isEqualTo(401);
+  }
+
+  @Test
+  void aNewPasswordInTheSettingsEndsTheSessionsOfThatAccount() throws Exception {
+    String own = freshDatabase();
+    List<Http.Who> signedIn = new ArrayList<>();
+    try (var before = start(own, PREPARER_HASH, false)) {
+      Http first = new Http(port(before));
+      signedIn.add(first.signIn("preparer", PREPARER_PASSWORD));
+      signedIn.add(first.signIn("approver", APPROVER_PASSWORD));
+    }
+
+    try (var after = start(own, hash("another-made-up-password"), false)) {
+      Http second = new Http(port(after));
+      assertThat(me(second, signedIn.get(0)).statusCode()).isEqualTo(401);
+      assertThat(me(second, signedIn.get(1)).statusCode()).isEqualTo(200);
+    }
   }
 
   @Test

@@ -66,6 +66,8 @@ class AccountSetup {
 
   /**
    * A demo password is hashed here. It is saved again only when it changed, as BCrypt salts differ.
+   * A changed password raises auth_version, so the sessions made with the old one end. They are
+   * kept in the database and would survive the restart.
    */
   private void save(String username, String displayName, Role role, String password, String hash) {
     String saved =
@@ -93,6 +95,7 @@ class AccountSetup {
         INSERT INTO app_user (username, password_hash, display_name, role) VALUES (?, ?, ?, ?)
         ON CONFLICT (username) DO UPDATE
           SET password_hash = EXCLUDED.password_hash,
+              auth_version = app_user.auth_version + 1,
               display_name = EXCLUDED.display_name,
               role = EXCLUDED.role
         """,
