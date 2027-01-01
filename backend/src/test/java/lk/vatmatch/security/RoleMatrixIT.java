@@ -445,6 +445,8 @@ class RoleMatrixIT extends DatabaseTestBase {
 
   @AfterEach
   void removeTheAdministrator() {
+    // Signing out as the administrator is a row of the table, and its event points at the account.
+    jdbc.update("DELETE FROM access_event");
     jdbc.update("DELETE FROM app_user WHERE username = 'matrix-admin'");
   }
 

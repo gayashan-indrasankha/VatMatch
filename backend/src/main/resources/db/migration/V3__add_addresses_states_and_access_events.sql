@@ -21,3 +21,21 @@ ALTER TABLE app_user ADD CONSTRAINT app_user_role_check
 
 -- One account for one address, whatever the case of its letters.
 CREATE UNIQUE INDEX app_user_email_lower ON app_user (lower(email));
+
+-- Who signed in, or tried to, and when (R27). It is not part of the history: a reset of the demo
+-- keeps it. The application deletes the rows that are too old or too many, and nothing else does.
+CREATE TABLE access_event (
+    id              bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    occurred_at     timestamptz NOT NULL,
+    kind            text NOT NULL
+        CONSTRAINT access_event_kind_check CHECK (kind IN ('SIGNED_IN', 'SIGN_IN_FAILED', 'SIGNED_OUT')),
+    user_id         bigint REFERENCES app_user,  -- empty when no account was meant
+    by_user_id      bigint REFERENCES app_user,  -- the administrator who did it to that account
+    network_address text NOT NULL
+);
+CREATE INDEX access_event_time ON access_event (occurred_at);
+
+CREATE TRIGGER access_event_is_unchanged BEFORE UPDATE ON access_event
+    FOR EACH ROW EXECUTE FUNCTION refuse_change();
+CREATE TRIGGER access_event_is_not_emptied BEFORE TRUNCATE ON access_event
+    FOR EACH STATEMENT EXECUTE FUNCTION refuse_change();

@@ -22,6 +22,8 @@ public final class MatchedMonth {
             + " supplier_invoice, import_problem, file_import, supplier CASCADE");
     jdbc.update("UPDATE company SET current_run = 5");
     useTheFirstApproverAgain(jdbc);
+    // The sign-ins of the second approver point at the account that is removed here.
+    jdbc.update("DELETE FROM access_event");
     jdbc.update("DELETE FROM app_user WHERE username = ?", SECOND_APPROVER);
   }
 
