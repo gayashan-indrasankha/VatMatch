@@ -1,6 +1,6 @@
 # VatMatch: requirements
 
-Draft 2, 24 December 2026. **Approved by Gayashan on 24 December 2026.** How it will be built is in [design.md](design.md). What changed since draft 1 is listed [at the end](#what-changed-in-draft-2).
+First written on 24 December 2026. **Approved by Gayashan on 24 December 2026.** How it will be built is in [design.md](design.md).
 
 VatMatch is a web app that checks a company's purchase records against the VAT invoices its suppliers have reported. It explains every mismatch, and lets an approver approve the safe records in bulk.
 
@@ -168,27 +168,6 @@ R1 to R27 and Q1 to Q7 are met, every High and Medium gap in [the gap list](stat
 ## When version 1 is finished
 
 R1 to R22 and Q1 to Q7 are met, the README shows the measured numbers, the public link works, and gate G6 in [the roadmap](plan/roadmap.md#gates) is passed.
-
-## What changed in draft 2
-
-Every row comes from comparing draft 1 with the project brief of 24 December, or from a test. The evidence is in [plan/review.md](plan/review.md).
-
-| Change | Why |
-|---|---|
-| R4 also covers files that contradict each other in one upload | Draft 1 did not say which one wins |
-| R5, R10 show credit notes whose invoice has not arrived | They were kept but nobody could see them |
-| R6 says whether net, VAT or both differ | The brief asks for amount and VAT discrepancies. There are still five results |
-| R10 adds waiting for approval, VAT in mismatches and rejected files | The brief asks for them |
-| R11 adds search, pages and a filter for the kind of difference | The brief asks for them |
-| R18 adds notes, refused imports, result counts and credit notes | The brief asks for them |
-| R12 can be downloaded for one supplier, and leaves out what only the company has to fix | A list with every supplier's data cannot be sent to one of them |
-| Q2 says which records count | With the planned test data, no careful method could reach 97% of all records, because up to 5% have a number that points to nothing |
-| R20 asks visitors not to upload real data | The demo is shared, so other visitors see uploads |
-| **New: R21, notes about mismatches** | The brief asks for a history of manual review decisions. Draft 1 had none |
-| **New: R22, how a record changed** | The brief asks for a history of record changes. Draft 1 kept only the latest version |
-| **New: Q6 and Q7** | The brief asks for benchmarks that can be repeated and for tested security |
-| Invoices without VAT are listed as left out | The database already refused them, but the document did not say so |
-| The reason for not undoing approvals is now our own | The IRD notice talks about records a supplier has submitted, not about a buyer's approvals |
 
 ## What changed for version 1.1
 

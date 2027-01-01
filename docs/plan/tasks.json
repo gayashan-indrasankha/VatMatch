@@ -659,7 +659,7 @@
       "id": "VM-33", "title": "Write the README and the runbook", "kind": "docs", "epic": "Release", "day": 6,
       "agent": "lead", "size": "M", "after": ["VM-29", "VM-31"], "covers": [],
       "files": ["README.md", "docs/runbook.md", "docs/images/**", "docs/security.md", "docs/design.md"],
-      "read": ["docs/plan/interview.md#what-to-say-and-what-not-to-say", "docs/delivery.md#when-something-breaks"],
+      "read": ["docs/delivery.md#when-something-breaks"],
       "deliver": "A README that a recruiter understands in two minutes, and a runbook for running, restoring and rolling back",
       "accept": [
         "Every number comes from docs/benchmarks and names its commit",
@@ -1806,7 +1806,8 @@
         "docs/decisions.md",
         "CLAUDE.md",
         ".claude/skills/**",
-        "scripts/**"
+        "scripts/**",
+        ".claude/agents/**"
       ],
       "read": [
         "docs/status/gaps.md"

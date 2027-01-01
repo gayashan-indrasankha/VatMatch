@@ -1,6 +1,6 @@
 # VatMatch: tests, evaluation and quality gates
 
-Draft 2, 24 December 2026. This says how VatMatch proves that it works. The rule behind all of it: **a claim counts when a command anyone can run shows it, on the commit it is about.** An agent saying that something is done is not proof.
+First written on 24 December 2026. This says how VatMatch proves that it works. The rule behind all of it: **a claim counts when a command anyone can run shows it, on the commit it is about.** An agent saying that something is done is not proof.
 
 ## Words for how far something is
 

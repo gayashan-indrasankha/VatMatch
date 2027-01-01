@@ -128,3 +128,48 @@ The reviewer wrote a second version of the rules and of the test months, only fr
 
 - By column, the first trial found 99.52% (Clean), 98.40% (Typical), 96.97% (Messy) and 95.37% (Very messy). So Q2 is met on average, but only by about half a percentage point.
 - 44 of 47 wrong matches that were looked at had the same cause: the supplier had not reported the invoice, and another invoice with the same amount was one slip away. The rules cannot see this. It is the price of round 3, and the evaluation will show how high it is.
+
+## What changed in the requirements between the two drafts
+
+Every row comes from comparing draft 1 with the project brief of 24 December, or from a test. The evidence is in [plan/review.md](review.md).
+
+| Change | Why |
+|---|---|
+| R4 also covers files that contradict each other in one upload | Draft 1 did not say which one wins |
+| R5, R10 show credit notes whose invoice has not arrived | They were kept but nobody could see them |
+| R6 says whether net, VAT or both differ | The brief asks for amount and VAT discrepancies. There are still five results |
+| R10 adds waiting for approval, VAT in mismatches and rejected files | The brief asks for them |
+| R11 adds search, pages and a filter for the kind of difference | The brief asks for them |
+| R18 adds notes, refused imports, result counts and credit notes | The brief asks for them |
+| R12 can be downloaded for one supplier, and leaves out what only the company has to fix | A list with every supplier's data cannot be sent to one of them |
+| Q2 says which records count | With the planned test data, no careful method could reach 97% of all records, because up to 5% have a number that points to nothing |
+| R20 asks visitors not to upload real data | The demo is shared, so other visitors see uploads |
+| **New: R21, notes about mismatches** | The brief asks for a history of manual review decisions. Draft 1 had none |
+| **New: R22, how a record changed** | The brief asks for a history of record changes. Draft 1 kept only the latest version |
+| **New: Q6 and Q7** | The brief asks for benchmarks that can be repeated and for tested security |
+| Invoices without VAT are listed as left out | The database already refused them, but the document did not say so |
+| The reason for not undoing approvals is now our own | The IRD notice talks about records a supplier has submitted, not about a buyer's approvals |
+
+## What changed in the design between the two drafts
+
+| Change | Why |
+|---|---|
+| The rule that the author writes `matching` by hand is gone | The brief lifts it, and asks for explanations, reviews and tests instead |
+| An invoice with nothing left never matches. Ties are settled by invoice number. A group of zeros becomes `0` | 542,672 random cases found 18,451 where draft 1 matched a fully credited invoice, and 7 where the answer depended on order. The corrected rules had neither in 543,327 cases |
+| `Difference` says net, VAT or both | R6 and R10 |
+| A list of possible invoices has at most 20 entries, and the matcher says which invoices are not in the records | A test with one supplier and one amount for 1,000 records and 1,000 invoices wrote a million rows |
+| The approver sees and confirms the supplier's amounts, the VAT to claim | Draft 1 showed one total and saved another. They could differ by a rupee for each record |
+| An upload that changes nothing starts no run | It would have cleared the approver's selection for no reason |
+| How the demo is reset, step by step | Draft 1 only named the button |
+| New package `runs`, and a table of which package may use which | Imports and matching can be built by two agents at once |
+| CSV: BOM, encoding, open quotes, row limit, repeated and foreign references, amount size | Draft 1 did not say what happens |
+| XML: namespace, currency on amounts, total check, contradicting files, direct children only | Draft 1 did not say what happens. `ID` appears several times in a UBL file |
+| Database: roles, matched pairs, supplier documents and approved records are now protected by constraints | Tests on PostgreSQL 18 showed that draft 1 let a preparer be saved as the approver, and let supplier invoices be overwritten |
+| New tables `record_change` and `review_note` | R21 and R22 |
+| New screen for what is not in the records, and places for the reset button and the sample files | R5, R7 and R19 |
+| What happens when the application starts | Draft 1 did not say where the company and the first accounts come from |
+| Approving: isolation level, lock timeout, repeated ids, key tied to the user | Tests with two sessions at once, which draft 1 had not run |
+| API: `info`, `notes`, `record-history`, `suppliers`, `waiting-credit-notes`, `imports/{id}/problems`, `samples`, search and filters. Money as text | R5, R10, R11, R19, R21, R22 |
+| ESLint replaced by Oxlint, springdoc 3.3.0 by 3.3.1 | typescript-eslint and TypeScript 7 cannot be installed together |
+| Trial numbers moved out | The scripts behind them are not in the repository |
+| Security, tests, delivery and decisions have their own documents | They grew, and different agents need them |

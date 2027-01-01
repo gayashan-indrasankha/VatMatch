@@ -1,6 +1,6 @@
 # VatMatch: seven days
 
-Draft 2, 24 December 2026. Day 1 is the day Gayashan chooses. Every task with its files, criteria, tests and checks is in [tasks.md](tasks.md). This page has the order, the gates, and what to do when it takes longer.
+Written on 24 December 2026, before the build started. Day 1 is the day Gayashan chooses. Every task with its files, criteria, tests and checks is in [tasks.md](tasks.md). This page has the order, the gates, and what to do when it takes longer.
 
 **In short:** 37 tasks, about 26 hours of agent work, and about 15 hours from first to last if two engineers work side by side. That is 1 to 3 hours of running agents on most days. The time between is needed for Gayashan's gates and learning, and for usage limits. All times are estimates until Day 1 has measured them.
 
@@ -50,7 +50,7 @@ What each day leaves room for:
 
 About two and a half hours a day. This assumes that TrafficTwin-AI leaves that much. Its deadlines were not known when this was written.
 
-| Day | Decide or do | Learn ([plan](interview.md)) |
+| Day | Decide or do | Learn ([notes](../learn)) |
 |---|---|---|
 | 0 | The list below, about an hour | Read requirements and design once |
 | 1 | Read the numbers from `/usage` and choose how to continue | How an invoice number is tidied and compared |
@@ -88,7 +88,7 @@ These need Gayashan, because they need an account, a password or a decision.
 4. **Azure.** Sign in to the portal. Write down the kind of subscription and the allowed regions (Policy, Assignments, "Allowed resource deployment regions"). Create nothing.
 5. **Neon.** Create a free account, but no project yet. Its region has to match Azure's.
 6. **Write down `/usage`** in Claude Code.
-7. **Start.** Run `claude` in `D:\VatMatch`, say yes to trusting the folder, and paste [the master prompt](master-prompt.md). Pasting it means that the plan is approved.
+7. **Start.** Run `claude` in `D:\VatMatch`, say yes to trusting the folder, and paste the first prompt. Pasting it means that the plan is approved.
 
 VM-01 then opens the first pull request from the PC and checks who GitHub shows. If anything other than Gayashan appears, everything stops there.
 

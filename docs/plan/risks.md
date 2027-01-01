@@ -1,6 +1,6 @@
 # VatMatch: risks and feasibility
 
-Draft 2, 24 December 2026.
+Written on 24 December 2026, before the build started.
 
 ## Does it fit into seven days?
 
@@ -34,7 +34,7 @@ Usage credits are a third way. Set a spending limit first. All of this is Gayash
 | K4 | The scripts or hooks behave differently on Windows. They were only tested on Linux | Medium | A few hours | The preflight runs all their tests on the PC before anything is merged, and VM-01 plays the whole path once with a real pull request. Without hooks, the Git hooks and CI still check commits | A failed line in the preflight |
 | K5 | Agents copy examples for older versions of Spring, Jackson or TypeScript | High | Repeated failures | Agents look up current documentation, all libraries are fixed in VM-02 and VM-03, three failures stop an agent | The same error twice |
 | K6 | The code and its tests share one misunderstanding | Medium | Wrong matches that look right | Two agents, worked examples written before the code, protection removed on purpose, held-out seeds | A rule that no test can break |
-| K7 | Gayashan cannot explain the code in an interview | Medium | The purpose of the project | [The learning plan](interview.md), notes for the five hard parts, one change by hand in each, practice questions | "The agent did that" as an answer |
+| K7 | Gayashan cannot explain the code in an interview | Medium | The purpose of the project | The learning notes in [docs/learn](../learn), notes for the five hard parts, one change by hand in each, practice questions | "The agent did that" as an answer |
 | K8 | The evaluation misses Q1 or Q2. In a simulation by an independent reviewer, both were met, but Q2 only by about half a percentage point | Medium | A weaker headline | Report the real number, or change the rules once and use new seeds. The rules prefer a person's decision over a wrong match | The building seeds in VM-25, before the final ones |
 | K9 | Another name or app appears on GitHub | Low | Gayashan's rule is broken in public | Settings, Git hooks, CI and a look at GitHub after each step. Web sessions never open pull requests | VM-01, or the script stops |
 | K10 | Work for TrafficTwin-AI takes the evenings | Medium | Days | Every merged task and gate is a safe place to stop | A gate that waits more than a day |
@@ -60,7 +60,7 @@ The first five are needed before the first merge. The others can wait for their 
 
 | No. | Question | Recommendation | Why |
 |---|---|---|---|
-| 1 | Are the changes in [requirements](../requirements.md#what-changed-in-draft-2) and [design](../design.md#what-changed-in-draft-2) right? | Yes | Each one comes from the brief or from a test |
+| 1 | Are the changes in [requirements](review.md#what-changed-in-the-requirements-between-the-two-drafts) and [design](review.md#what-changed-in-the-design-between-the-two-drafts) right? | Yes | Each one comes from the brief or from a test |
 | 2 | May the lead merge a task alone when checks, review and CI are all green? | Yes | Gayashan keeps the four gates, the money and the release. Any merge can be taken back |
 | 3 | Should the agent setup and the plan (`CLAUDE.md`, `.claude/`, `docs/plan/`) be visible in the repository? | Yes | The README says anyway that agents were used, and directing them well is a skill to show. To keep it private, decide **before the first merge**, because history stays |
 | 4 | Is it fine that the email address in the commits becomes public with the repository? | Yes, if it is the address for applications | The other way is GitHub's no-reply address, from the first new commit on |
