@@ -8,6 +8,7 @@ import { MonthScreen } from '../features/month/MonthScreen';
 import { NotInYourRecordsScreen } from '../features/unrecorded/NotInYourRecordsScreen';
 import { RecordScreen } from '../features/record/RecordScreen';
 import { RecordsScreen } from '../features/records/RecordsScreen';
+import { CodeScreen } from '../features/sign-in/CodeScreen';
 import { DemoScreen } from '../features/sign-in/DemoScreen';
 import { SignInFrame } from '../features/sign-in/SignInFrame';
 import { SignInScreen } from '../features/sign-in/SignInScreen';
@@ -18,6 +19,7 @@ export const routes: RouteObject[] = [
     element: <SignInFrame />,
     children: [
       { path: '/sign-in', element: <SignInScreen /> },
+      { path: '/sign-in/code', element: <CodeScreen /> },
       { path: '/demo', element: <DemoScreen /> },
     ],
   },

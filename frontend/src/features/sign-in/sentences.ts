@@ -18,6 +18,45 @@ function anyStep(error: unknown): string | undefined {
   return undefined;
 }
 
+/** Why the first step is shown again. */
+export type Why = 'over' | 'no-tries' | 'reload';
+
+export const WHY: Record<Why, string> = {
+  over: 'This sign-in has ended. Enter your email address and password again to get a new code.',
+  'no-tries': 'There were too many wrong codes. Enter your email address and password again to get a new code.',
+  reload: 'This page no longer knows your sign-in, for example after a reload. Enter your email address and password again.',
+};
+
+/** The refusals of the code step after which only the password starts over. */
+export function startsOver(error: unknown): Why | undefined {
+  const code = codeOf(error);
+  if (code === 'SIGN_IN_OVER') return 'over';
+  if (code === 'NO_TRIES_LEFT') return 'no-tries';
+  return undefined;
+}
+
+/** The first step. The sentence is the same whether an account with that name exists or not (R26). */
+export function passwordRefusal(error: unknown, byUsername: boolean): string {
+  const name = byUsername ? 'username' : 'email address';
+  if (codeOf(error) === 'NOT_SIGNED_IN') return `The ${name} or the password is wrong. Check both and try again.`;
+  if (codeOf(error) === 'INVALID_REQUEST') return `The ${name} or the password could not be read. Check that neither is much too long.`;
+  return anyStep(error) ?? 'You could not be signed in. Try again in a moment.';
+}
+
+export function codeRefusal(error: unknown): string {
+  if (codeOf(error) === 'WRONG_CODE') return 'The code is wrong. Check the newest code and type it again.';
+  if (codeOf(error) === 'INVALID_REQUEST') return 'The code has six digits. Check it and try again.';
+  return anyStep(error) ?? 'The code could not be checked. Try again in a moment.';
+}
+
+export function resendRefusal(error: unknown): string {
+  if (error instanceof ApiError && error.status === 429) {
+    const wait = error.retryAfter ? waitWords(error.retryAfter) : 'a while';
+    return `A new code cannot be sent yet. Wait ${wait}. The code you have may still work.`;
+  }
+  return anyStep(error) ?? 'A new code could not be sent. Try again in a moment.';
+}
+
 /** The demo: a role was chosen, and no code came. */
 export function demoRefusal(error: unknown): string {
   return anyStep(error) ?? 'The demo sign-in did not work. Nothing was changed. Try again in a moment.';
