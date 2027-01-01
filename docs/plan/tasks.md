@@ -84,7 +84,7 @@ Sizes are estimates of the agents' time from start to merge, with checks, review
 | [VM-75](#vm-75-plan-version-11) | Plan version 1.1 | lead | M | 9 | VM-74 | - |
 | [VM-76](#vm-76-keep-sessions-in-the-database) | Keep sessions in the database | backend-engineer | M | 9 | VM-75 | - |
 | [VM-95](#vm-95-prepare-the-screens-and-the-design-for-an-administrator) | Prepare the screens and the design for an administrator | lead | S | 9 | VM-76 | - |
-| [VM-77](#vm-77-add-email-addresses-mail-sending-and-access-events) | Add email addresses, mail sending and access events | backend-engineer | L | 9 | VM-76 | R27 |
+| [VM-77](#vm-77-add-email-addresses-mail-sending-and-access-events) | Add email addresses, mail sending and access events | backend-engineer | L | 9 | VM-76, VM-95 | R27 |
 | [VM-78](#vm-78-sign-in-with-a-code-by-email) | Sign in with a code by email | backend-engineer | L | 9 | VM-77 | R23, R26, T23, T24 |
 | [VM-93](#vm-93-let-the-browser-tests-use-both-ways-to-sign-in) | Let the browser tests use both ways to sign in | qa-engineer | S | 9 | VM-78 | - |
 | [VM-79](#vm-79-build-the-new-sign-in-screens) | Build the new sign-in screens | frontend-engineer | L | 9 | VM-78, VM-93 | R23, R19 |
@@ -1096,7 +1096,7 @@ Sessions live in PostgreSQL through Spring Session JDBC, survive a restart, end 
 
 - **Who and where:** backend-engineer, on `feature/VM-76-keep-sessions-in-the-database`, in `backend/**`, `frontend/src/api/schema.d.ts`, `docs/api.yaml`, `docs/schema.sql`, `docs/security.md`
 - **Read first:** [design.md, accounts and sign in step by step r23 to r27](../design.md#accounts-and-sign-in-step-by-step-r23-to-r27), [security.md, who may do what](../security.md#who-may-do-what), [gaps.md](../status/gaps.md)
-- **Tests that must exist and pass:** `SessionIT`, `SignInIT`, `SchemaDocumentIT`
+- **Tests that must exist and pass:** `SessionIT`, `SignInIT`, `SchemaDocumentIT`, `DatabaseAwayIT`
 - **Checked with:** `mvnw -B -ntp verify`
 - **Accepted when:**
   - A session made by one application context works in a second one on the same database
@@ -1124,7 +1124,7 @@ Accounts have an email address, a state and the role ADMIN, the package mail sen
 
 - **Who and where:** backend-engineer, on `feature/VM-77-add-email-addresses-mail-sending-and-access-events`, in `backend/**`, `frontend/src/api/schema.d.ts`, `docs/api.yaml`, `docs/schema.sql`, `docs/security.md`, `compose.yaml`, `frontend/src/features/sign-in/SignInScreen.tsx`, `frontend/src/features/history/HistoryScreen.tsx`, `frontend/src/test/server.ts`
 - **Read first:** [design.md, accounts and sign in step by step r23 to r27](../design.md#accounts-and-sign-in-step-by-step-r23-to-r27), [security.md, who may do what](../security.md#who-may-do-what), [gaps.md](../status/gaps.md)
-- **Tests that must exist and pass:** `AccessEventIT`, `MailIT`, `StartupIT`, `RoleMatrixIT`, `DatabaseRulesIT`, `SchemaDocumentIT`
+- **Tests that must exist and pass:** `AccessEventIT`, `MailIT`, `StartupIT`, `RoleMatrixIT`, `DatabaseRulesIT`, `SchemaDocumentIT`, `SessionIT`
 - **Checked with:** `mvnw -B -ntp verify`, `npm ci --no-audit --no-fund && npm run check`
 - **Accepted when:**
   - Addresses are unique whatever their case, and a disabled or invited account cannot sign in
@@ -1135,6 +1135,10 @@ Accounts have an email address, a state and the role ADMIN, the package mail sen
   - A mail that cannot be sent leaves a log line without the address
   - Mailpit runs with docker compose up, and the tests use a mail server of their own
   - The migration follows the three rules for going back to 1.0.0 in docs/design.md
+  - Only the two simple types of a session value can be read from the database, and a test shows that another Java object is refused. The line about Java serialisation leaves the accepted risks
+  - docs/security.md says that somebody who can read the session tables could also approve with an open session of an approver, and names DatabaseAwayIT for T18
+  - If VATMATCH_ADMIN_EMAIL is changed later, an administrator who was only invited gets the new address, so a mistyped address can be corrected. While an active administrator exists, the setting is not looked at
+  - An access event of a demo account has no network address
 
 ## VM-78 Sign in with a code by email
 
@@ -1152,6 +1156,8 @@ POST /api/sign-in, /api/sign-in/code and /api/sign-in/resend as designed, with t
   - A demo account gets its code in the answer, and no other account ever does
   - No log line has a code, an address or a cookie value
   - The migration follows the three rules for going back to 1.0.0 in docs/design.md
+  - Access events without an account have their own number of rows, so a stranger with wrong names cannot push out the events of real people
+  - POST /api/login never accepts an account that a person made, also if it is called preparer or approver
 
 ## VM-93 Let the browser tests use both ways to sign in
 
@@ -1199,6 +1205,7 @@ The addresses for links, passwords, people and access events as designed.
   - The last active administrator cannot be disabled, also when two administrators disable each other at the same moment. Demo accounts can neither be changed nor change a password
   - Only an administrator reaches the addresses for people and access events
   - The migration follows the three rules for going back to 1.0.0 in docs/design.md
+  - A corrected address of the first administrator deletes the open link
 
 ## VM-81 Build the screens for accounts and people
 
@@ -1288,6 +1295,7 @@ The gaps B3, B4, B5, B8 and B14 are closed.
   - A lost database gives 503 with a code, and no query can wait for ever
   - An upload without a session or a CSRF header is refused before its body is stored
   - Scripts and styles are compressed, and files with a hash in their name are cached for a year. Pages and answers of the API are not
+  - What Tomcat writes to the log about a failed request goes through the same filter as our own lines, and has no value from the database (T19)
 
 ## VM-86 Show decisions, names and finished adjustments
 

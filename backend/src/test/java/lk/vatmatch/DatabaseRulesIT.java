@@ -281,6 +281,48 @@ class DatabaseRulesIT extends DatabaseTestBase {
         .contains("approver:APPROVER", "preparer:PREPARER");
   }
 
+  // ---- accounts ----
+
+  @Test
+  @Tag("R27")
+  @Tag("R23")
+  void refusesTwoAccountsWithOneAddressWhateverItsCase() {
+    insertAccount("one", "Made.Up@Vatmatch.Example", "INVITED");
+    try {
+      refuses(
+          "INSERT INTO app_user (username, display_name, role, email, state) VALUES ('two', 'Two',"
+              + " 'PREPARER', 'made.up@vatmatch.example', 'INVITED')",
+          UNIQUE,
+          "app_user_email_lower");
+    } finally {
+      jdbc.update("DELETE FROM app_user WHERE username IN ('one', 'two')");
+    }
+  }
+
+  @Test
+  @Tag("R23")
+  void refusesAnActiveAccountWithoutAPasswordAndAnUnknownStateOrRole() {
+    insertAccount("one", "one@vatmatch.example", "INVITED");
+    try {
+      refuses(
+          "UPDATE app_user SET state = 'ACTIVE' WHERE username = 'one'",
+          CHECK,
+          "app_user_password_check");
+      refuses(
+          "UPDATE app_user SET state = 'GONE' WHERE username = 'one'",
+          CHECK,
+          "app_user_state_check");
+      refuses(
+          "UPDATE app_user SET role = 'OWNER' WHERE username = 'one'",
+          CHECK,
+          "app_user_role_check");
+      assertThat(jdbc.update("UPDATE app_user SET state = 'DISABLED' WHERE username = 'one'"))
+          .isEqualTo(1);
+    } finally {
+      jdbc.update("DELETE FROM app_user WHERE username = 'one'");
+    }
+  }
+
   // ---- rows that cannot be changed ----
 
   /** Every table that docs/design.md names as final, with a column that exists. */
@@ -429,6 +471,16 @@ class DatabaseRulesIT extends DatabaseTestBase {
 
   private long userId(String name) {
     return jdbc.queryForObject("SELECT id FROM app_user WHERE username = ?", Long.class, name);
+  }
+
+  /** An administrator without a password, as an invitation makes one. */
+  private void insertAccount(String username, String email, String state) {
+    jdbc.update(
+        "INSERT INTO app_user (username, display_name, role, email, state)"
+            + " VALUES (?, 'Made Up', 'ADMIN', ?, ?)",
+        username,
+        email,
+        state);
   }
 
   /** An approval with no records yet. */

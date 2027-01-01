@@ -45,17 +45,23 @@ class SignInController {
   private final SessionAuthenticationStrategy newCsrfToken;
   private final SignedIn signedIn;
   private final JdbcIndexedSessionRepository sessions;
+  private final AccessEvents events;
+  private final Mode mode;
 
   SignInController(
       AuthenticationManager authentication,
       SecurityContextRepository contexts,
       SignedIn signedIn,
       CookieCsrfTokenRepository csrfTokens,
-      JdbcIndexedSessionRepository sessions) {
+      JdbcIndexedSessionRepository sessions,
+      AccessEvents events,
+      Mode mode) {
     this.authentication = authentication;
     this.contexts = contexts;
     this.signedIn = signedIn;
     this.sessions = sessions;
+    this.events = events;
+    this.mode = mode;
     this.newCsrfToken = new CsrfAuthenticationStrategy(csrfTokens);
   }
 
@@ -74,8 +80,13 @@ class SignInController {
       // leaves as an ordinary error and the person gets the 500 UNEXPECTED_ERROR answer.
       throw new IllegalStateException("The account could not be looked up", broken);
     } catch (AuthenticationException refused) {
+      // Only a name that can sign in here is looked up. Any other typed text goes nowhere.
+      String account = mode.usernames().contains(login.username()) ? login.username() : null;
+      events.add(AccessEvents.Kind.SIGN_IN_FAILED, account, request.getRemoteAddr());
       throw new WrongCredentials();
     }
+    // Before the session is made, so that there is no sign-in without its event.
+    events.add(AccessEvents.Kind.SIGNED_IN, result.getName(), request.getRemoteAddr());
     // A session from before sign-in must not stay valid after it (T15). It is ended and not only
     // renamed, so that the 12 hours count from this sign-in.
     HttpSession before = request.getSession(false);
@@ -114,11 +125,13 @@ class SignInController {
   @PostMapping("/api/logout")
   @ResponseStatus(HttpStatus.NO_CONTENT)
   void logout(HttpServletRequest request) {
+    String username = signedIn.require().username();
     HttpSession session = request.getSession(false);
     if (session != null) {
       session.invalidate();
     }
     SecurityContextHolder.clearContext();
+    events.add(AccessEvents.Kind.SIGNED_OUT, username, request.getRemoteAddr());
   }
 
   @GetMapping(path = "/api/me", produces = MediaType.APPLICATION_JSON_VALUE)

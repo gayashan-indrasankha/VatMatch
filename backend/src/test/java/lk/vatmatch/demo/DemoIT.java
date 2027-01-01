@@ -237,6 +237,8 @@ class DemoIT extends DatabaseTestBase {
         Set.of(
             "app_user",
             "company",
+            // The record of access stays after a reset (R27).
+            "access_event",
             "flyway_schema_history",
             // A reset must not sign anybody out.
             "spring_session",

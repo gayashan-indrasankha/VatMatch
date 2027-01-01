@@ -17,6 +17,14 @@ record Mode(boolean demo) {
         : List.of(PREPARER, APPROVER);
   }
 
+  /**
+   * Whether an account may be used in this mode. A person's own account works in both. The others
+   * are made by the settings, and belong to one of the two modes.
+   */
+  boolean allows(String username, boolean own) {
+    return own || usernames().contains(username);
+  }
+
   static String usernameOf(Role role) {
     return role == Role.PREPARER ? PREPARER : APPROVER;
   }

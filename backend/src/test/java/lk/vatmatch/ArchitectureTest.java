@@ -25,7 +25,8 @@ class ArchitectureTest {
           "review", Set.of("history"),
           "approvals", Set.of("history"),
           "history", Set.of(),
-          "security", Set.of("history"),
+          "security", Set.of("history", "mail"),
+          "mail", Set.of(),
           "demo", Set.of("imports", "history"),
           "common", Set.of());
 
@@ -118,6 +119,7 @@ class ArchitectureTest {
             "demo",
             "history",
             "imports",
+            "mail",
             "matching",
             "review",
             "runs",

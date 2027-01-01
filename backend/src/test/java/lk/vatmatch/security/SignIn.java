@@ -4,14 +4,21 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
 import jakarta.servlet.http.Cookie;
+import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
+import java.util.Base64;
 import java.util.stream.Stream;
 import org.springframework.http.MediaType;
+import org.springframework.session.Session;
+import org.springframework.session.SessionRepository;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
-/** Signs in through the real endpoint, so the tests use the real session and its cookie. */
+/**
+ * Signs in through the real endpoint, so the tests use the real session and its cookie. Only an
+ * account that no password opens gets a session made for it.
+ */
 final class SignIn {
 
   private SignIn() {}
@@ -49,6 +56,20 @@ final class SignIn {
       request.cookie(session);
     }
     return mvc.perform(request).andReturn();
+  }
+
+  /**
+   * The cookie of a new session of an account, saved as a sign-in saves it: the id and the version
+   * 0. For an account that the sign-in with a password alone never opens, such as an administrator.
+   */
+  static <S extends Session> Cookie sessionOf(SessionRepository<S> sessions, long accountId) {
+    S session = sessions.createSession();
+    session.setAttribute(AccountSessions.ACCOUNT_ID, accountId);
+    session.setAttribute(AccountSessions.AUTH_VERSION, 0);
+    sessions.save(session);
+    return new Cookie(
+        "SESSION",
+        Base64.getEncoder().encodeToString(session.getId().getBytes(StandardCharsets.UTF_8)));
   }
 
   /** Returns the session cookie of a person who signed in. Fails if the sign-in was refused. */

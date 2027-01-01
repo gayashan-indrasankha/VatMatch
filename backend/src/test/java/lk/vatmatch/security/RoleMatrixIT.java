@@ -8,8 +8,11 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.Callable;
 import java.util.regex.Pattern;
 import lk.vatmatch.DatabaseTestBase;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DynamicTest;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -19,6 +22,8 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.HttpMethod;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.session.jdbc.JdbcIndexedSessionRepository;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
@@ -26,9 +31,10 @@ import org.springframework.web.servlet.mvc.method.RequestMappingInfo;
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
 
 /**
- * The table in docs/security.md "Who may do what", row by row, as nobody, as a preparer and as an
- * approver. "Yes" means any answer that is not 401 or 403: a later task decides what the endpoint
- * does, and until then it may answer 404. A refusal must be exactly 401 or 403.
+ * The table in docs/security.md "Who may do what", row by row, as nobody, as a preparer, as an
+ * approver and as an administrator. "Yes" means any answer that is not 401 or 403: a later task
+ * decides what the endpoint does, and until then it may answer 404. A refusal must be exactly 401
+ * or 403.
  *
  * <p>Demo mode is on, so the endpoints of the demo are mapped and checked as well. In demo mode
  * only the two demo accounts can sign in. That is enough, because the access rules do not depend on
@@ -45,7 +51,8 @@ class RoleMatrixIT extends DatabaseTestBase {
   /** What a kind of user gets. YES is "not refused". */
   private static final int YES = 0;
 
-  private record Row(HttpMethod method, String path, int nobody, int preparer, int approver) {}
+  private record Row(
+      HttpMethod method, String path, int nobody, int preparer, int approver, int administrator) {}
 
   private static final List<Row> TABLE = rows();
 
@@ -64,11 +71,11 @@ class RoleMatrixIT extends DatabaseTestBase {
             "/v3/api-docs/swagger-config",
             "/swagger-ui.html",
             "/swagger-ui/index.html")) {
-      rows.add(new Row(HttpMethod.GET, path, YES, YES, YES));
+      rows.add(new Row(HttpMethod.GET, path, YES, YES, YES, YES));
     }
-    rows.add(new Row(HttpMethod.POST, "/api/login", YES, YES, YES));
-    // Both roles
-    rows.add(new Row(HttpMethod.POST, "/api/logout", 401, YES, YES));
+    rows.add(new Row(HttpMethod.POST, "/api/login", YES, YES, YES, YES));
+    // Every signed-in person
+    rows.add(new Row(HttpMethod.POST, "/api/logout", 401, YES, YES, YES));
     for (String path :
         List.of(
             "/api/me",
@@ -88,27 +95,30 @@ class RoleMatrixIT extends DatabaseTestBase {
             "/api/approvals/changed-later",
             "/api/demo/samples",
             "/api/demo/samples/some-file")) {
-      rows.add(new Row(HttpMethod.GET, path, 401, YES, YES));
+      rows.add(new Row(HttpMethod.GET, path, 401, YES, YES, YES));
     }
-    rows.add(new Row(HttpMethod.POST, "/api/demo/reset", 401, YES, YES));
+    // The two roles of the work, not the administrator
+    rows.add(new Row(HttpMethod.POST, "/api/demo/reset", 401, YES, YES, 403));
     // Approver only
-    rows.add(new Row(HttpMethod.GET, "/api/months/2026-10/record-ids", 401, 403, YES));
-    rows.add(new Row(HttpMethod.POST, "/api/approvals", 401, 403, YES));
+    rows.add(new Row(HttpMethod.GET, "/api/months/2026-10/record-ids", 401, 403, YES, 403));
+    rows.add(new Row(HttpMethod.POST, "/api/approvals", 401, 403, YES, 403));
     // Preparer only
-    rows.add(new Row(HttpMethod.POST, "/api/months/2026-10/purchases", 401, YES, 403));
-    rows.add(new Row(HttpMethod.POST, "/api/supplier-documents", 401, YES, 403));
-    rows.add(new Row(HttpMethod.POST, "/api/records/1/notes", 401, YES, 403));
+    rows.add(new Row(HttpMethod.POST, "/api/months/2026-10/purchases", 401, YES, 403, 403));
+    rows.add(new Row(HttpMethod.POST, "/api/supplier-documents", 401, YES, 403, 403));
+    rows.add(new Row(HttpMethod.POST, "/api/records/1/notes", 401, YES, 403, 403));
     // Anything else below /api or /actuator
-    rows.add(new Row(HttpMethod.GET, "/api/anything-else", 401, 403, 403));
-    rows.add(new Row(HttpMethod.POST, "/api/anything-else", 401, 403, 403));
-    rows.add(new Row(HttpMethod.DELETE, "/api/me", 401, 403, 403));
-    rows.add(new Row(HttpMethod.PUT, "/api/approvals", 401, 403, 403));
-    rows.add(new Row(HttpMethod.GET, "/actuator/env", 401, 403, 403));
-    rows.add(new Row(HttpMethod.GET, "/actuator", 401, 403, 403));
+    rows.add(new Row(HttpMethod.GET, "/api/anything-else", 401, 403, 403, 403));
+    rows.add(new Row(HttpMethod.POST, "/api/anything-else", 401, 403, 403, 403));
+    rows.add(new Row(HttpMethod.DELETE, "/api/me", 401, 403, 403, 403));
+    rows.add(new Row(HttpMethod.PUT, "/api/approvals", 401, 403, 403, 403));
+    rows.add(new Row(HttpMethod.GET, "/actuator/env", 401, 403, 403, 403));
+    rows.add(new Row(HttpMethod.GET, "/actuator", 401, 403, 403, 403));
     return rows;
   }
 
   @Autowired MockMvc mvc;
+  @Autowired JdbcTemplate jdbc;
+  @Autowired JdbcIndexedSessionRepository sessions;
 
   @Autowired
   @Qualifier("requestMappingHandlerMapping")
@@ -154,8 +164,9 @@ class RoleMatrixIT extends DatabaseTestBase {
     return text.substring(start, end < 0 ? text.length() : end);
   }
 
-  /** One line of the document's table: the endpoints it names and the three answers. */
-  private record DocRow(String endpoints, int nobody, int preparer, int approver) {}
+  /** One line of the document's table: the endpoints it names and the four answers. */
+  private record DocRow(
+      String endpoints, int nobody, int preparer, int approver, int administrator) {}
 
   private static final String CATCH_ALL = "Anything else below";
 
@@ -167,10 +178,16 @@ class RoleMatrixIT extends DatabaseTestBase {
         continue;
       }
       String[] cells = line.substring(1, line.length() - 1).split("\\|");
-      if (cells.length != 4 || cells[0].trim().equals("Endpoint") || cells[0].startsWith("---")) {
+      if (cells.length != 5 || cells[0].trim().equals("Endpoint") || cells[0].startsWith("---")) {
         continue;
       }
-      rows.add(new DocRow(cells[0].trim(), answer(cells[1]), answer(cells[2]), answer(cells[3])));
+      rows.add(
+          new DocRow(
+              cells[0].trim(),
+              answer(cells[1]),
+              answer(cells[2]),
+              answer(cells[3]),
+              answer(cells[4])));
     }
     return rows;
   }
@@ -241,13 +258,15 @@ class RoleMatrixIT extends DatabaseTestBase {
         differences.add(what + " has no line in the document");
       } else if (ruling.nobody() != row.nobody()
           || ruling.preparer() != row.preparer()
-          || ruling.approver() != row.approver()) {
+          || ruling.approver() != row.approver()
+          || ruling.administrator() != row.administrator()) {
         differences.add(
             what
                 + " is "
-                + List.of(row.nobody(), row.preparer(), row.approver())
+                + List.of(row.nobody(), row.preparer(), row.approver(), row.administrator())
                 + " in this test and "
-                + List.of(ruling.nobody(), ruling.preparer(), ruling.approver())
+                + List.of(
+                    ruling.nobody(), ruling.preparer(), ruling.approver(), ruling.administrator())
                 + " in the document");
       }
     }
@@ -261,7 +280,11 @@ class RoleMatrixIT extends DatabaseTestBase {
     List<DocRow> doc = parse(document);
     List<String> missing = new ArrayList<>();
     for (Row row : rows) {
-      boolean catchAll = row.nobody() == 401 && row.preparer() == 403 && row.approver() == 403;
+      boolean catchAll =
+          row.nobody() == 401
+              && row.preparer() == 403
+              && row.approver() == 403
+              && row.administrator() == 403;
       if (catchAll || row.path().equals("/api/login")) {
         continue;
       }
@@ -294,25 +317,25 @@ class RoleMatrixIT extends DatabaseTestBase {
       """
       ## Who may do what
 
-      | Endpoint | Nobody signed in | Preparer | Approver |
-      |---|---|---|---|
-      | `GET /api/info`, the screens | Yes | Yes | Yes |
-      | `GET /api/months`, and below `/api/months/{month}`: `GET overview`, `suppliers` | 401 | Yes | Yes |
-      | `POST /api/approvals` | 401 | 403 | Yes |
-      | `GET /api/demo/samples` | 401 | Yes, or 404 without demo mode | Yes, or 404 without demo mode |
-      | Anything else below `/api` or `/actuator` | 401 | 403 | 403 |
+      | Endpoint | Nobody signed in | Preparer | Approver | Administrator |
+      |---|---|---|---|---|
+      | `GET /api/info`, the screens | Yes | Yes | Yes | Yes |
+      | `GET /api/months`, and below `/api/months/{month}`: `GET overview`, `suppliers` | 401 | Yes | Yes | Yes |
+      | `POST /api/approvals` | 401 | 403 | Yes | 403 |
+      | `GET /api/demo/samples` | 401 | Yes, or 404 without demo mode | Yes, or 404 without demo mode | Yes, or 404 without demo mode |
+      | Anything else below `/api` or `/actuator` | 401 | 403 | 403 | 403 |
       """;
 
   private static final List<Row> SAMPLE_ROWS =
       List.of(
-          new Row(HttpMethod.GET, "/api/info", YES, YES, YES),
-          new Row(HttpMethod.GET, "/sign-in", YES, YES, YES),
-          new Row(HttpMethod.GET, "/api/months", 401, YES, YES),
-          new Row(HttpMethod.GET, "/api/months/2026-10/suppliers", 401, YES, YES),
-          new Row(HttpMethod.POST, "/api/approvals", 401, 403, YES),
-          new Row(HttpMethod.GET, "/api/demo/samples", 401, YES, YES),
-          new Row(HttpMethod.GET, "/api/anything-else", 401, 403, 403),
-          new Row(HttpMethod.DELETE, "/api/me", 401, 403, 403));
+          new Row(HttpMethod.GET, "/api/info", YES, YES, YES, YES),
+          new Row(HttpMethod.GET, "/sign-in", YES, YES, YES, YES),
+          new Row(HttpMethod.GET, "/api/months", 401, YES, YES, YES),
+          new Row(HttpMethod.GET, "/api/months/2026-10/suppliers", 401, YES, YES, YES),
+          new Row(HttpMethod.POST, "/api/approvals", 401, 403, YES, 403),
+          new Row(HttpMethod.GET, "/api/demo/samples", 401, YES, YES, YES),
+          new Row(HttpMethod.GET, "/api/anything-else", 401, 403, 403, 403),
+          new Row(HttpMethod.DELETE, "/api/me", 401, 403, 403, 403));
 
   @Test
   @Tag("T13")
@@ -328,17 +351,17 @@ class RoleMatrixIT extends DatabaseTestBase {
     String changed =
         SAMPLE
             .replace(
-                "| `POST /api/approvals` | 401 | 403 | Yes |",
-                "| `POST /api/approvals` | 401 | Yes | 403 |")
+                "| `POST /api/approvals` | 401 | 403 | Yes | 403 |",
+                "| `POST /api/approvals` | 401 | Yes | 403 | 403 |")
             .replace(
                 "| `GET /api/months`, and below `/api/months/{month}`: `GET overview`, `suppliers` | 401 |",
                 "| `GET /api/months`, and below `/api/months/{month}`: `GET overview`, `suppliers` | 403 |");
 
     assertThat(differencesFrom(changed, SAMPLE_ROWS))
         .hasSize(3)
-        .anyMatch(d -> d.startsWith("POST /api/approvals is [401, 403, 0]"))
-        .anyMatch(d -> d.startsWith("GET /api/months is [401, 0, 0]"))
-        .anyMatch(d -> d.startsWith("GET /api/months/2026-10/suppliers is [401, 0, 0]"));
+        .anyMatch(d -> d.startsWith("POST /api/approvals is [401, 403, 0, 403]"))
+        .anyMatch(d -> d.startsWith("GET /api/months is [401, 0, 0, 0]"))
+        .anyMatch(d -> d.startsWith("GET /api/months/2026-10/suppliers is [401, 0, 0, 0]"));
   }
 
   @Test
@@ -346,8 +369,8 @@ class RoleMatrixIT extends DatabaseTestBase {
   void theCheckOfTheAnswersFindsTheCatchAllLineChangedAndARowWithoutALine() {
     String changed =
         SAMPLE.replace(
-            "| Anything else below `/api` or `/actuator` | 401 | 403 | 403 |",
-            "| Anything else below `/api` or `/actuator` | 401 | 403 | Yes |");
+            "| Anything else below `/api` or `/actuator` | 401 | 403 | 403 | 403 |",
+            "| Anything else below `/api` or `/actuator` | 401 | 403 | Yes | 403 |");
     assertThat(differencesFrom(changed, SAMPLE_ROWS)).hasSize(2);
 
     String noCatchAll = SAMPLE.replace("Anything else below", "Something");
@@ -375,7 +398,10 @@ class RoleMatrixIT extends DatabaseTestBase {
         .filter(row ->
             row.method().name().equals(method)
                 && !row.path().contains("anything-else")
-                && !(row.nobody() == 401 && row.preparer() == 403 && row.approver() == 403))
+                && !(row.nobody() == 401
+                    && row.preparer() == 403
+                    && row.approver() == 403
+                    && row.administrator() == 403))
         .anyMatch(row -> regex.matcher(row.path()).matches());
   }
 
@@ -384,19 +410,63 @@ class RoleMatrixIT extends DatabaseTestBase {
   List<DynamicTest> everyRowOfTheTableHoldsForEveryKindOfUser() {
     List<DynamicTest> tests = new ArrayList<>();
     for (Row row : TABLE) {
-      tests.add(check(row, "nobody", null, null, row.nobody()));
-      tests.add(check(row, "preparer", "demo-preparer", "demo-preparer-pass", row.preparer()));
-      tests.add(check(row, "approver", "demo-approver", "demo-approver-pass", row.approver()));
+      tests.add(check(row, "nobody", () -> null, row.nobody()));
+      tests.add(
+          check(
+              row,
+              "preparer",
+              () -> SignIn.as(mvc, "demo-preparer", "demo-preparer-pass"),
+              row.preparer()));
+      tests.add(
+          check(
+              row,
+              "approver",
+              () -> SignIn.as(mvc, "demo-approver", "demo-approver-pass"),
+              row.approver()));
+      tests.add(check(row, "administrator", this::signInAsAdministrator, row.administrator()));
     }
     return tests;
   }
 
-  private DynamicTest check(Row row, String who, String user, String password, int expected) {
+  /** No password opens an administrator's account yet, so the session is made as VM-78 will. */
+  private Cookie signInAsAdministrator() {
+    return SignIn.sessionOf(
+        sessions,
+        jdbc.queryForObject("SELECT id FROM app_user WHERE username = 'matrix-admin'", Long.class));
+  }
+
+  @BeforeEach
+  void addAnAdministrator() {
+    jdbc.update(
+        "INSERT INTO app_user (username, password_hash, display_name, role, email) VALUES"
+            + " ('matrix-admin', 'no password opens this', 'Matrix Admin', 'ADMIN',"
+            + " 'matrix-admin@vatmatch.example') ON CONFLICT (username) DO NOTHING");
+  }
+
+  @AfterEach
+  void removeTheAdministrator() {
+    // Signing out as the administrator is a row of the table, and its event points at the account.
+    jdbc.update("DELETE FROM access_event");
+    jdbc.update("DELETE FROM app_user WHERE username = 'matrix-admin'");
+  }
+
+  @Test
+  @Tag("R25")
+  void anAdministratorIsSignedInAsOne() throws Exception {
+    assertThat(
+            mvc.perform(MockMvcRequestBuilders.get("/api/me").cookie(signInAsAdministrator()))
+                .andReturn()
+                .getResponse()
+                .getContentAsString())
+        .contains("\"role\":\"ADMIN\"");
+  }
+
+  private DynamicTest check(Row row, String who, Callable<Cookie> signIn, int expected) {
     String name = who + " " + row.method() + " " + row.path();
     return DynamicTest.dynamicTest(
         name,
         () -> {
-          Cookie session = user == null ? null : SignIn.as(mvc, user, password);
+          Cookie session = signIn.call();
           // A change request carries the token like the screens do, so a refusal is the role's.
           Cookie token =
               mvc.perform(MockMvcRequestBuilders.get("/api/info"))

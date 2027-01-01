@@ -3,7 +3,10 @@ package lk.vatmatch.security;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.ObjectInputStream;
+import java.io.ObjectOutputStream;
+import java.io.Serializable;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.sql.DriverManager;
@@ -12,6 +15,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Stream;
 import lk.vatmatch.DatabaseTestBase;
 import lk.vatmatch.VatMatchApplication;
 import org.junit.jupiter.api.AfterAll;
@@ -19,6 +23,9 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.WebApplicationType;
 import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.context.ConfigurableApplicationContext;
@@ -93,6 +100,43 @@ class SessionIT extends DatabaseTestBase {
     assertThat(held).isEqualTo(Map.of("accountId", id, "authVersion", 0));
   }
 
+  /** Runs code of its own while Java builds it from bytes, as a harmful class would. */
+  static final class Intruder implements Serializable {
+    private static final long serialVersionUID = 1;
+    static boolean built;
+
+    private void readObject(ObjectInputStream in) {
+      built = true;
+    }
+  }
+
+  static Stream<Serializable> otherValues() {
+    return Stream.of(new Intruder(), "1", new HashMap<>(), new long[] {1}, Double.valueOf(1));
+  }
+
+  @ParameterizedTest
+  @MethodSource("otherValues")
+  void anythingElseThanTheTwoSimpleTypesIsRefusedAndEndsTheSession(Serializable value)
+      throws Exception {
+    Http.Who preparer = signInAsPreparer();
+    var bytes = new ByteArrayOutputStream();
+    try (var out = new ObjectOutputStream(bytes)) {
+      out.writeObject(value);
+    }
+    // What somebody who can write to the session tables could put there.
+    assertThat(
+            jdbc.update(
+                "UPDATE spring_session_attributes SET attribute_bytes = ?"
+                    + " WHERE attribute_name = 'accountId'",
+                bytes.toByteArray()))
+        .isEqualTo(1);
+    Intruder.built = false;
+
+    assertThat(me(http, preparer).statusCode()).isEqualTo(401);
+    assertThat(Intruder.built).as("no code of the object ran").isFalse();
+    assertThat(sessions()).isZero();
+  }
+
   @Test
   void everyRequestAnswersWithWhatTheAccountSaysNow() throws Exception {
     Http.Who preparer = signInAsPreparer();
@@ -103,6 +147,26 @@ class SessionIT extends DatabaseTestBase {
       assertThat(me(http, preparer).body()).contains("\"displayName\":\"Renamed\"");
     } finally {
       jdbc.update("UPDATE app_user SET display_name = 'Preparer' WHERE username = 'preparer'");
+    }
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"DISABLED", "INVITED"})
+  @Tag("R25")
+  void anAccountThatIsNotActiveCannotSignInAndItsOpenSessionEnds(String state) throws Exception {
+    Http.Who preparer = signInAsPreparer();
+
+    jdbc.update("UPDATE app_user SET state = ? WHERE username = 'preparer'", state);
+    try {
+      assertThat(me(http, preparer).statusCode()).isEqualTo(401);
+      assertThat(sessions()).isZero();
+      String xsrf = http.anonymousToken();
+      HttpResponse<String> refused =
+          signIn(new Http.Who("XSRF-TOKEN=" + xsrf, xsrf), PREPARER_PASSWORD);
+      assertThat(refused.statusCode()).isEqualTo(401);
+      assertThat(refused.body()).contains("The username or the password is wrong.");
+    } finally {
+      jdbc.update("UPDATE app_user SET state = 'ACTIVE' WHERE username = 'preparer'");
     }
   }
 

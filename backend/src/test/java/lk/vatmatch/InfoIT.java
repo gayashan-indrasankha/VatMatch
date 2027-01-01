@@ -25,6 +25,8 @@ class InfoIT extends DatabaseTestBase {
         .andExpect(jsonPath("$.version").isNotEmpty())
         .andExpect(jsonPath("$.commit").isNotEmpty())
         .andExpect(jsonPath("$.demo").value(false))
+        // No mail server is set, and the settings of mail are optional until VM-83.
+        .andExpect(jsonPath("$.mail").value(false))
         .andExpect(jsonPath("$.demoAccounts").isEmpty());
   }
 

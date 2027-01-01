@@ -9,7 +9,7 @@ export const demoAccounts: DemoAccount[] = [
   { username: 'kamala', password: 'demo-pass-2', displayName: 'Kamala', role: 'APPROVER' },
 ];
 
-export const info = (demo: boolean): Info => ({ version: '1.0.0', commit: 'abc1234', demo, demoAccounts: demo ? demoAccounts : [] });
+export const info = (demo: boolean): Info => ({ version: '1.0.0', commit: 'abc1234', demo, mail: false, demoAccounts: demo ? demoAccounts : [] });
 export const nimal: User = { username: 'nimal', displayName: 'Nimal', role: 'PREPARER' };
 export const months: MonthSummary[] = [{ month: '2026-10', records: 4411 }, { month: '2026-09', records: 3900 }];
 

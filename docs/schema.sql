@@ -5,12 +5,20 @@
 CREATE TABLE app_user (
     id            bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     username      text NOT NULL UNIQUE,
-    password_hash text NOT NULL,
+    password_hash text,                       -- empty only while the state is not ACTIVE
     display_name  text NOT NULL,
-    role          text NOT NULL CHECK (role IN ('PREPARER', 'APPROVER')),
+    role          text NOT NULL,
     auth_version  integer NOT NULL DEFAULT 0,   -- raised to end every session of the account
+    email         text,                         -- empty for the accounts that the hash settings make
+    state         text NOT NULL DEFAULT 'ACTIVE'
+        CONSTRAINT app_user_state_check CHECK (state IN ('INVITED', 'ACTIVE', 'DISABLED')),
+    demo          boolean NOT NULL DEFAULT false,  -- usable only in demo mode
+    CONSTRAINT app_user_role_check CHECK (role IN ('PREPARER', 'APPROVER', 'ADMIN')),
+    CONSTRAINT app_user_password_check CHECK (state <> 'ACTIVE' OR password_hash IS NOT NULL),
     UNIQUE (id, role)                       -- lets other tables insist on a role
 );
+-- One account for one address, whatever the case of its letters.
+CREATE UNIQUE INDEX app_user_email_lower ON app_user (lower(email));
 
 -- Always one row. Every import, approval and reset locks it first, so they take turns.
 CREATE TABLE company (
@@ -283,3 +291,21 @@ CREATE TABLE spring_session_attributes (
     CONSTRAINT spring_session_attributes_fk FOREIGN KEY (session_primary_id)
         REFERENCES spring_session (primary_id) ON DELETE CASCADE
 );
+
+-- Who signed in, or tried to, and when (R27). It is not part of the history: a reset of the demo
+-- keeps it. The application deletes the rows that are too old or too many, and nothing else does.
+CREATE TABLE access_event (
+    id              bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    occurred_at     timestamptz NOT NULL,
+    kind            text NOT NULL
+        CONSTRAINT access_event_kind_check CHECK (kind IN ('SIGNED_IN', 'SIGN_IN_FAILED', 'SIGNED_OUT')),
+    user_id         bigint REFERENCES app_user,  -- empty when no account was meant
+    by_user_id      bigint REFERENCES app_user,  -- the administrator who did it to that account
+    network_address text                         -- empty (NULL) for a demo account
+);
+CREATE INDEX access_event_time ON access_event (occurred_at);
+
+CREATE TRIGGER access_event_is_unchanged BEFORE UPDATE ON access_event
+    FOR EACH ROW EXECUTE FUNCTION refuse_change();
+CREATE TRIGGER access_event_is_not_emptied BEFORE TRUNCATE ON access_event
+    FOR EACH STATEMENT EXECUTE FUNCTION refuse_change();

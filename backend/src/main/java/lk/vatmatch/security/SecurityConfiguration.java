@@ -202,7 +202,7 @@ class SecurityConfiguration {
                 .hasRole("PREPARER")
                 .requestMatchers(HttpMethod.POST, "/api/records/*/notes")
                 .hasRole("PREPARER")
-                // Both roles
+                // Everybody who is signed in, so an administrator reads every screen
                 .requestMatchers(HttpMethod.POST, "/api/logout")
                 .authenticated()
                 .requestMatchers(
@@ -225,8 +225,9 @@ class SecurityConfiguration {
                     "/api/demo/samples",
                     "/api/demo/samples/*")
                 .authenticated()
+                // The two roles of the work. An administrator changes no record (R25)
                 .requestMatchers(HttpMethod.POST, "/api/demo/reset")
-                .authenticated()
+                .hasAnyRole("PREPARER", "APPROVER")
                 // Everything else below /api and /actuator is closed
                 .requestMatchers("/api/**", "/actuator/**")
                 .denyAll()

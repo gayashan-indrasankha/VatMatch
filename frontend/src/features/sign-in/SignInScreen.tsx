@@ -10,7 +10,7 @@ import { Screen, partHeading } from '../../ui/Screen';
 import { Strip } from '../../ui/Strip';
 import { ErrorWithRetry, Loading } from '../../ui/states';
 
-const roleWord: Record<Role, string> = { PREPARER: 'Preparer', APPROVER: 'Approver' };
+const roleWord: Record<Role, string> = { PREPARER: 'Preparer', APPROVER: 'Approver', ADMIN: 'Administrator' };
 
 export function SignInScreen() {
   const client = useQueryClient();
@@ -85,6 +85,7 @@ export function SignInScreen() {
 const WHAT_A_ROLE_DOES: Record<Role, string> = {
   PREPARER: 'Uploads the files and works through the mismatches.',
   APPROVER: 'Checks the matched records and approves them.',
+  ADMIN: 'Reads every screen. Neither uploads nor approves.',
 };
 
 function DemoButtons(props: { accounts: DemoAccount[]; busy: boolean; onPick: (account: DemoAccount) => void }) {

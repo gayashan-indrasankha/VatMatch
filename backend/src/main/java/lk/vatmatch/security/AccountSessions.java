@@ -6,7 +6,11 @@ import jakarta.servlet.http.HttpSession;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Collections;
 import java.util.Optional;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.core.convert.ConversionFailedException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -23,6 +27,8 @@ final class AccountSessions implements SecurityContextRepository {
 
   static final String ACCOUNT_ID = "accountId";
   static final String AUTH_VERSION = "authVersion";
+
+  private static final Logger log = LoggerFactory.getLogger(AccountSessions.class);
 
   /** A session ends this long after the sign-in, however much it is used. */
   private static final Duration LONGEST = Duration.ofHours(12);
@@ -46,9 +52,21 @@ final class AccountSessions implements SecurityContextRepository {
   public SecurityContext loadContext(HttpRequestResponseHolder holder) {
     SecurityContext context = SecurityContextHolder.createEmptyContext();
     HttpSession session = holder.getRequest().getSession(false);
-    if (session == null
-        || !(session.getAttribute(ACCOUNT_ID) instanceof Long id)
-        || !(session.getAttribute(AUTH_VERSION) instanceof Integer version)) {
+    if (session == null) {
+      return context;
+    }
+    Object heldId;
+    Object heldVersion;
+    try {
+      // A value is read from its bytes only here, when it is asked for.
+      heldId = session.getAttribute(ACCOUNT_ID);
+      heldVersion = session.getAttribute(AUTH_VERSION);
+    } catch (ConversionFailedException refused) {
+      log.warn("A session held a value that a session may not hold. It was ended.");
+      session.invalidate();
+      return context;
+    }
+    if (!(heldId instanceof Long id) || !(heldVersion instanceof Integer version)) {
       return context;
     }
     Instant end = Instant.ofEpochMilli(session.getCreationTime()).plus(LONGEST);
@@ -81,6 +99,7 @@ final class AccountSessions implements SecurityContextRepository {
   @Override
   public boolean containsContext(HttpServletRequest request) {
     HttpSession session = request.getSession(false);
-    return session != null && session.getAttribute(ACCOUNT_ID) != null;
+    // Only the names, so that no value is read here.
+    return session != null && Collections.list(session.getAttributeNames()).contains(ACCOUNT_ID);
   }
 }
