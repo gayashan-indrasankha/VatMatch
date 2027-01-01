@@ -762,8 +762,20 @@
       "approval": "Making the repository public, and the public deployment (G5)"
     },
     {
+      "id": "VM-72", "title": "Repair the update of the Azure role", "kind": "fix", "epic": "Release", "day": 6,
+      "agent": "platform-engineer", "size": "S", "after": ["VM-34"], "covers": [],
+      "files": ["deploy/**", "docs/runbook.md"],
+      "read": ["docs/runbook.md#production-the-steps-in-order"],
+      "deliver": "A script that gives production its identity, also when the role already exists",
+      "accept": [
+        "The pretended Azure of the tests refuses a role update that the real one refuses",
+        "The script ran against Azure, and read back exactly the rights that each identity may have"
+      ],
+      "tests": [], "verify": ["scripts", "production"]
+    },
+    {
       "id": "VM-35", "title": "Compare the documents with the code", "kind": "docs", "epic": "Release", "day": 7,
-      "agent": "lead", "size": "S", "after": ["VM-33", "VM-34"], "covers": [],
+      "agent": "lead", "size": "S", "after": ["VM-33", "VM-34", "VM-72"], "covers": [],
       "files": ["docs/**", "README.md"],
       "read": ["docs/quality.md#gates"],
       "deliver": "Documents that say what the released application does",
