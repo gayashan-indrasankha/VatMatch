@@ -1,27 +1,32 @@
 package lk.vatmatch.security;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import lk.vatmatch.imports.ImportTestBase;
+import lk.vatmatch.mail.Mail;
 import lk.vatmatch.support.ApiClient;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import tools.jackson.databind.JsonNode;
 
 /**
- * T19: the log never has a password, a TIN, an amount or the content of a file. A full round of
- * requests is made over real HTTP, with values that are easy to find in the log, and then the whole
- * output of the application, from its start, is searched for each of them. The round includes the
- * requests that fail, because an error is where a program is most likely to print what it was
- * given.
+ * T19: the log never has a password, a TIN, an amount, an email address or the content of a file. A
+ * full round of requests is made over real HTTP, with values that are easy to find in the log, and
+ * then the whole output of the application, from its start, is searched for each of them. The round
+ * includes the requests that fail, because an error is where a program is most likely to print what
+ * it was given.
  *
  * <p>The extra property gives this class a Spring context of its own. With a context that an
  * earlier class had started, the capture would have seen nothing at all and the search would have
@@ -29,10 +34,25 @@ import tools.jackson.databind.JsonNode;
  */
 @SpringBootTest(
     webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-    properties = {"vatmatch.demo=false", "vatmatch.test.own-context=log-content"})
+    properties = {
+      "vatmatch.demo=false",
+      "vatmatch.test.own-context=log-content",
+      "vatmatch.admin.email=" + LogContentIT.ADMIN_ADDRESS,
+      // Nothing listens there, so every email fails.
+      "spring.mail.host=localhost",
+      "spring.mail.port=1",
+      "vatmatch.mail.from=" + LogContentIT.SENDER_ADDRESS
+    })
 @ExtendWith(OutputCaptureExtension.class)
 @Tag("T19")
 class LogContentIT extends ImportTestBase {
+
+  static final String ADMIN_ADDRESS = "admin.log.marker@vatmatch.example";
+  static final String SENDER_ADDRESS = "sender.log.marker@vatmatch.example";
+  private static final String RECIPIENT_ADDRESS = "recipient.log.marker@vatmatch.example";
+  private static final String TYPED_ADDRESS = "typed.log.marker@vatmatch.example";
+
+  @Autowired Mail mail;
 
   private static final String WRONG_PASSWORD = "wrong-password-marker-7741";
   private static final String PASSWORD_IN_BROKEN_JSON = "broken-json-password-marker-5521";
@@ -53,6 +73,10 @@ class LogContentIT extends ImportTestBase {
                 APPROVER_PASSWORD,
                 FILE_MARKER,
                 NOTE_MARKER,
+                ADMIN_ADDRESS,
+                SENDER_ADDRESS,
+                RECIPIENT_ADDRESS,
+                TYPED_ADDRESS,
                 TIN,
                 NET,
                 VAT,
@@ -79,6 +103,14 @@ class LogContentIT extends ImportTestBase {
     ApiClient.Session approver = api.signIn("approver", APPROVER_PASSWORD);
     assertThat(wrongSignIn(WRONG_PASSWORD)).isEqualTo(401);
     assertThat(brokenSignIn()).isEqualTo(400);
+    assertThat(wrongSignIn(TYPED_ADDRESS, WRONG_PASSWORD)).isEqualTo(401);
+
+    // Emails that cannot be sent: nothing listens at the port, and one address is no address.
+    mail.send(RECIPIENT_ADDRESS, "A subject", "A text");
+    mail.send("broken " + RECIPIENT_ADDRESS, "A subject", "A text");
+    await()
+        .atMost(Duration.ofSeconds(30))
+        .until(() -> lines(output, "An email could not be sent.") == 2);
 
     // One file with the sample rows and one row of our own, because a second upload of a month
     // would have to confirm the removal of the first.
@@ -204,14 +236,28 @@ class LogContentIT extends ImportTestBase {
     return text.getBytes(StandardCharsets.UTF_8);
   }
 
+  private static long lines(CapturedOutput output, String text) {
+    return output.getAll().lines().filter(line -> line.contains(text)).count();
+  }
+
+  @AfterEach
+  void removeTheInvitedAdministrator() {
+    // The database is shared with other tests.
+    jdbc.update("DELETE FROM app_user WHERE email = ?", ADMIN_ADDRESS);
+  }
+
   private int wrongSignIn(String password) throws Exception {
+    return wrongSignIn("preparer", password);
+  }
+
+  private int wrongSignIn(String username, String password) throws Exception {
     Http http = new Http(port);
     String xsrf = http.anonymousToken();
     return http.json(
             "POST",
             "/api/login",
             new Http.Who("XSRF-TOKEN=" + xsrf, xsrf),
-            "{\"username\":\"preparer\",\"password\":\"%s\"}".formatted(password))
+            "{\"username\":\"%s\",\"password\":\"%s\"}".formatted(username, password))
         .statusCode();
   }
 
