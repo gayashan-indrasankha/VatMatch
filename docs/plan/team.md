@@ -34,7 +34,7 @@ If something changes in a newer version, run `claude update` on Day 0 and then n
 
 ## The team
 
-The thirteen roles from the brief are covered by the lead and six agents. More agents would mean more handovers and the same documents read more often.
+The thirteen roles from the brief are covered by the lead and six agents. A seventh, the auditor, was added for version 1.1. More agents would mean more handovers and the same documents read more often.
 
 | Agent | Covers these roles | Model | May change |
 |---|---|---|---|
@@ -45,6 +45,7 @@ The thirteen roles from the brief are covered by the lead and six agents. More a
 | `qa-engineer` | QA and test automation, benchmarks, security tests | Sonnet | Tests, the test-data generator, benchmarks |
 | `platform-engineer` | DevOps and cloud | Sonnet | CI, image, deployment, runbook |
 | `reviewer` | Independent code and security review | Opus | Nothing |
+| `auditor` | Looks for what is missing in the whole product before a new version | Opus | Nothing |
 
 - **Tools.** Engineers may read, search, change files, run commands and look things up. The reviewer has no tools for changing files. No agent can start other agents.
 - **Files.** [ownership.json](../../.claude/ownership.json) lists the paths of each agent, and a hook refuses the rest when an agent edits a file. A shell command can still change any file, so `task.mjs verify` looks at the commits and refuses every file that the task does not name. An agent that needs a change elsewhere says so in its report.

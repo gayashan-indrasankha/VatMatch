@@ -59,7 +59,8 @@ Versions were checked on 23 December 2026 by resolving every dependency together
 | `review` | Month overview, record table and details, notes, supplier list, and approved records that changed later | `history` |
 | `approvals` | Approves records safely | `history` |
 | `history` | Saves and shows history events | Nothing |
-| `security` | Sign-in and roles | `history` |
+| `security` | Sign-in, roles, accounts, sessions and the record of access | `history`, `mail` |
+| `mail` | Sends emails over SMTP | Nothing |
 | `demo` | Sample data, sample files and the reset button. Off unless demo mode is on. Its part `generator` makes the test months, and the evaluation uses it too | `imports`, `history` |
 | `common` | The error format, and small types such as the month and the signed-in user | Nothing |
 
@@ -352,6 +353,53 @@ It cannot know whether a match is right, or whether the amounts left were worked
 
 Two numbers make safe approval possible. `company.current_run` counts the runs. `match_result.changed_in_run` is the last run that changed that result.
 
+## Accounts and sign-in, step by step (R23 to R27)
+
+Version 1.1 replaces the sign-in of version 1. Every account takes the same path, also the demo accounts, so there is no second path that could be used to get around the code.
+
+```mermaid
+sequenceDiagram
+    participant P as Person
+    participant S as Server
+    participant M as Mailbox
+    P->>S: email and password
+    S-->>M: 6-digit code
+    S->>P: "We sent a code to n***@example.com"
+    P->>S: the code
+    S->>P: signed in
+```
+
+1. **`POST /api/sign-in`** checks the limits, then the password. An unknown address, a wrong password, an invited and a disabled account get the same answer after the same work. If all is right, the server saves a pending sign-in and answers 202. The browser gets a random value in the cookie `VATMATCH_SIGN_IN` (`HttpOnly`, `Secure`, `SameSite=Strict`, path `/api/sign-in`). This is not a session, so no other address accepts it.
+2. **The code** comes from `SecureRandom`. The database keeps only hashes: SHA-256 of the cookie value, and SHA-256 of the cookie value together with the code. Somebody who reads the database can therefore not try out all codes.
+3. **`POST /api/sign-in/code`** counts the try with one `UPDATE` before it compares, so requests at the same time cannot get extra tries. The right code deletes the pending row. Only then are the session, the new session id and the new CSRF token made, as in version 1.
+4. **`POST /api/sign-in/resend`** makes a new code for the same pending sign-in, at most three times and not within 30 seconds.
+
+**Demo accounts** have addresses that end in `.example`, which nobody can own. Nothing is sent to them. The answer carries the code, and the screen shows it as the email that would have been sent. The server adds it only for accounts marked `demo`, which can sign in only in demo mode. So a visitor sees the real steps and needs no mailbox.
+
+**Invitations and new passwords** use one table of links. A link has 32 random bytes after the `#`, so the value never reaches a log or a `Referer` header. The database keeps its hash. An invitation works for 7 days and a password link for 1 hour, once. Opening the page changes nothing, because mail programs open links to check them. Only sending the form uses the link. A new link of the same kind replaces the older one. After a new password, all sessions of that person end and all their links stop working, and the person signs in with the code as always.
+
+**The first administrator** comes from the setting `VATMATCH_ADMIN_EMAIL`. The account is created without a password at the start, if it does not exist. The person then uses "Forgot your password?" to get the link. No password is ever in a setting.
+
+**Passwords** have at least 12 characters and at most 72 bytes, which is the limit of BCrypt. They may not contain the address or the username, and the most common passwords are refused from a list in the application. There are no rules about symbols, and a password never expires (NIST SP 800-63B).
+
+**Limits.** They are counted from `access_event`, so a restart does not forget them.
+
+| What | Limit in 15 minutes | Answer |
+|---|---|---|
+| Failed sign-ins for one address of an account from one network address | 5 | 429 with `Retry-After` |
+| Failed sign-ins from one network address | 30 | 429 with `Retry-After` |
+| Failed sign-ins for one account from everywhere, not for demo accounts | 50 | 429 with `Retry-After` |
+| Password links for one account | 3 | 202 as always, and nothing is sent |
+| Password links from one network address | 10 | 429 with `Retry-After` |
+
+**Sessions** are kept in PostgreSQL with Spring Session, so they survive a restart and a sleeping application. They end after 30 idle minutes and at the latest after 12 hours. Expired ones are deleted when somebody signs in, not by a timer, because a timer would keep the database awake. Disabling an account, a new password and "Sign out everywhere" delete all sessions of that person.
+
+**Email** is sent over SMTP after the transaction has been committed and outside the request, so the time of an answer does not show whether an address exists. If sending fails, the log says so without the address, and the person can ask again. Without the mail settings, an application outside demo mode does not start. In demo mode it starts, `GET /api/info` says `mail: false`, and only the demo accounts can sign in. On the development PC, Mailpit in `compose.yaml` catches every email at <http://localhost:8025>.
+
+**`access_event`** is not part of the history. The history belongs to the records, both roles read it, and a reset empties it. Access events are append-only, except that rows older than 90 days are deleted when a new one is written. A failed sign-in keeps the hash of the address that was typed and never the text, because people sometimes type a password there. An attempt that a limit refuses is not written, so a stranger cannot fill the table.
+
+Accounts are never deleted, because history, imports and approvals name them. They are disabled.
+
 ## When the application starts
 
 It answers no request before these steps are done, in this order:
@@ -466,6 +514,12 @@ The sample month is September 2026. The generator makes it with 2,000 records of
 | `GET /api/info` | Everyone | Version, and the demo accounts when demo mode is on (R19) |
 | `POST /api/login` | Everyone | Sign in (R17) |
 | `POST /api/logout`, `GET /api/me` | Both | Sign out, and see who is signed in (R17) |
+| `POST /api/sign-in`, `POST /api/sign-in/code`, `POST /api/sign-in/resend` | Everyone | Sign in with a password and a code. Replaces `POST /api/login` in version 1.1 (R23, R26) |
+| `POST /api/password-link` | Everyone | Ask for a link to choose a new password. Always 202, also for an unknown address (R24) |
+| `POST /api/password` | Everyone with a link | Choose a password with the value of an invitation or password link (R24) |
+| `PUT /api/me/password`, `POST /api/me/sign-out-everywhere` | Signed in, not a demo account | Change the own password, and end all sessions (R24) |
+| `GET /api/people`, `POST /api/people`, `POST /api/people/{id}/invitation`, `POST /api/people/{id}/disable`, `POST /api/people/{id}/enable` | Administrator | See, invite, disable and enable people (R25) |
+| `GET /api/access-events` | Administrator | Who signed in, or tried to, and when, newest first (R27) |
 | `GET /api/months` | Both | The months that have records |
 | `GET /api/months/{month}/suppliers` | Both | The month's suppliers, for the filter (R11) |
 | `GET /api/months/{month}/overview` | Both | Everything on the Month screen (R10) |
@@ -512,7 +566,12 @@ Errors use the standard problem format (RFC 9457), with a `code` that tests and 
 
 | Screen | What it is for |
 |---|---|
-| Sign in | One button for each demo role |
+| Sign in | Email and password, then the code. A link leads to "Explore the demo" and one to "Forgot your password?" |
+| Explore the demo | Only in demo mode: what each role does, one button for each, and the code that would have been sent |
+| Choose a password | Opened from an invitation or a password link |
+| Your account | Name, role, what the role may do, change the password, sign out everywhere, and the version of the application |
+| People | For the administrator: accounts, invitations and the latest access events |
+| Help | The steps of a month, the columns of the purchase file, and what each result means |
 | Month | Records and VAT for each result, waiting for approval, approved, uploads, and warnings |
 | Records | Filter, search, compare both sides, select and approve |
 | Record | Both sides next to each other, the reason, notes, and earlier versions |
