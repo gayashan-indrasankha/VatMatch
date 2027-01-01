@@ -1,5 +1,6 @@
 import type { Decision, Difference, Note, RecordChange, RecordVersion } from '../api/types';
 import { formatDate, formatDateTime, formatMoney } from './money';
+import { Icon } from './icons';
 import { ResultLabel } from './ResultLabel';
 
 export const DECISION_WORD: Record<Decision, string> = {
@@ -14,12 +15,12 @@ const DIFFERENCE_WORD: Record<Difference, string> = { NET: 'net', VAT: 'VAT', BO
 /** Notes that were written about a record, newest as the server sends them. */
 export function NotesList({ notes }: { notes: Note[] }) {
   return (
-    <ul className="space-y-2">
+    <ul className="card divide-y divide-line px-4">
       {notes.map((note) => (
-        <li key={`${note.writtenAt}|${note.writtenBy}|${note.decision}`} className="rounded border border-slate-300 p-2">
-          <p className="font-medium">{DECISION_WORD[note.decision]}{note.note ? `: ${note.note}` : ''}</p>
-          <p className="text-sm text-slate-700">Written by {note.writtenBy}, {formatDateTime(note.writtenAt)}</p>
-          {note.resultChangedSince ? <p className="text-sm font-medium text-amber-900">The result has changed since this note was written. Check whether it still holds.</p> : null}
+        <li key={`${note.writtenAt}|${note.writtenBy}|${note.decision}`} className="space-y-1 py-3">
+          <p className="font-semibold wrap-break-word">{DECISION_WORD[note.decision]}{note.note ? `: ${note.note}` : ''}</p>
+          <p className="text-xs text-ink-3">Written by {note.writtenBy}, {formatDateTime(note.writtenAt)}</p>
+          {note.resultChangedSince ? <p className="notice notice-warn">The result has changed since this note was written. Check whether it still holds.</p> : null}
         </li>
       ))}
     </ul>
@@ -61,9 +62,9 @@ function differences(before: RecordVersion, after: RecordVersion): string[] {
 }
 
 const resultLine = (version: RecordVersion) => (
-  <span className="inline-flex flex-wrap items-center gap-1">
+  <span className="inline-flex flex-wrap items-center gap-1.5">
     <ResultLabel outcome={version.result} />
-    {version.result === 'AMOUNT_DIFFERS' && version.difference ? <span className="text-sm">in {DIFFERENCE_WORD[version.difference]}</span> : null}
+    {version.result === 'AMOUNT_DIFFERS' && version.difference ? <span className="text-xs">in {DIFFERENCE_WORD[version.difference]}</span> : null}
   </span>
 );
 
@@ -73,20 +74,20 @@ function Change({ change }: { change: RecordChange }) {
   const title = removed ? 'Removed from your records' : change.kind === 'VALUES_CHANGED' ? 'Your values changed' : 'The result changed';
   const lines = after ? differences(before, after) : [];
   return (
-    <li className="rounded border border-slate-300 p-2">
-      <p className="font-medium">Run {change.run}: {title}</p>
-      <p className="flex flex-wrap items-center gap-2 text-sm">
+    <li className="relative space-y-1.5 pb-5 pl-6 before:absolute before:top-[7px] before:left-0.5 before:size-2 before:rounded-full before:bg-blue before:content-[''] after:absolute after:top-5 after:bottom-0 after:left-[5px] after:w-px after:bg-line after:content-[''] last:pb-0 last:after:hidden">
+      <p className="font-semibold">Run {change.run}: {title}</p>
+      <p className="flex flex-wrap items-center gap-2">
         {resultLine(before)}
-        {after && (after.result !== before.result || after.difference !== before.difference) ? <><span aria-hidden="true">to</span><span className="sr-only">became</span>{resultLine(after)}</> : null}
-        {removed ? <span>Last version before it was removed: net {formatMoney(before.net)}, VAT {formatMoney(before.vat)}, invoice {before.invoiceNumber}.</span> : null}
+        {after && (after.result !== before.result || after.difference !== before.difference) ? <><Icon name="right" className="size-3.5 text-ink-3" /><span className="sr-only">became</span>{resultLine(after)}</> : null}
+        {removed ? <span className="text-ink-2">Last version before it was removed: net {formatMoney(before.net)}, VAT {formatMoney(before.vat)}, invoice {before.invoiceNumber}.</span> : null}
       </p>
-      {lines.length > 0 ? <ul className="mt-1 list-disc pl-5 text-sm">{lines.map((line) => <li key={line}>{line}</li>)}</ul> : null}
-      <p className="text-sm text-slate-700">{change.fileName}, uploaded by {change.by}, {formatDateTime(change.at)}</p>
+      {lines.length > 0 ? <ul className="space-y-0.5 text-ink-2 tabular-nums">{lines.map((line) => <li key={line}>{line}</li>)}</ul> : null}
+      <p className="text-xs wrap-anywhere text-ink-3">{change.fileName}, uploaded by {change.by}, {formatDateTime(change.at)}</p>
     </li>
   );
 }
 
 /** The earlier versions of a record, one for each upload that changed it. */
 export function ChangesList({ changes }: { changes: RecordChange[] }) {
-  return <ul className="space-y-2">{changes.map((change) => <Change key={`${change.run}|${change.at}|${change.kind}`} change={change} />)}</ul>;
+  return <ul className="card p-4">{changes.map((change) => <Change key={`${change.run}|${change.at}|${change.kind}`} change={change} />)}</ul>;
 }
