@@ -97,7 +97,8 @@ Sizes are estimates of the agents' time from start to merge, with checks, review
 | [VM-88](#vm-88-make-the-lists-work-on-a-phone-and-keep-the-work) | Make the lists work on a phone and keep the work | frontend-engineer | L | 10 | VM-87, VM-86 | R11, R16 |
 | [VM-89](#vm-89-explain-the-files-and-the-words) | Explain the files and the words | frontend-engineer | M | 10 | VM-88 | R19 |
 | [VM-90](#vm-90-test-the-whole-product-again) | Test the whole product again | qa-engineer | M | 11 | VM-83, VM-89 | T23, T24, T26 |
-| [VM-91](#vm-91-present-version-11) | Present version 1.1 | lead | M | 11 | VM-90 | - |
+| [VM-91](#vm-91-present-version-11) | Present version 1.1 | lead | M | 11 | VM-90, VM-92 | - |
+| [VM-92](#vm-92-tidy-what-a-visitor-of-the-repository-sees) | Tidy what a visitor of the repository sees | lead | M | 10 | VM-75 | - |
 | [VM-38](#vm-38-simulate-a-tax-portal) | Simulate a tax portal (optional) | backend-engineer | L | 8 | VM-37 | - |
 
 ## VM-01 Add the development plan
@@ -1319,6 +1320,19 @@ A README that shows the product with pictures in the first minute, and documents
   - The README has current pictures, the main numbers, how to start it, and how sign-in works
   - Every High and Medium gap is closed or has a reason in docs/status/gaps.md
   - No document describes the old sign-in
+
+## VM-92 Tidy what a visitor of the repository sees
+
+The gaps P4, P7, P9 and P10 are closed: a short first page of the documents, no private notes, no draft lines and no old names.
+
+- **Who and where:** lead, on `docs/VM-92-tidy-what-a-visitor-of-the-repository-sees`, in `docs/README.md`, `docs/plan/**`, `docs/status/**`, `docs/requirements.md`, `docs/quality.md`, `docs/delivery.md`, `docs/design.md`, `docs/decisions.md`, `CLAUDE.md`, `.claude/skills/**`, `scripts/**`
+- **Read first:** [gaps.md](../status/gaps.md)
+- **Checked with:** `node scripts/check-docs.mjs`, `node --test "scripts/**/*.test.mjs" "deploy/**/*.test.mjs"`
+- **Accepted when:**
+  - docs/README.md starts with the five documents that matter to a reader
+  - The notes for interviews are outside the repository, and nothing links to them
+  - No document calls itself a draft or names Hibernate as a part of the application
+  - Only branches and working copies whose work is merged are removed
 
 ## VM-38 Simulate a tax portal
 

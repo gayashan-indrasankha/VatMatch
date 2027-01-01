@@ -1720,7 +1720,8 @@
       "agent": "lead",
       "size": "M",
       "after": [
-        "VM-90"
+        "VM-90",
+        "VM-92"
       ],
       "covers": [],
       "files": [
@@ -1743,6 +1744,47 @@
       "tests": [],
       "verify": [
         "docs"
+      ]
+    },
+    {
+      "id": "VM-92",
+      "title": "Tidy what a visitor of the repository sees",
+      "kind": "docs",
+      "epic": "Gaps",
+      "day": 10,
+      "agent": "lead",
+      "size": "M",
+      "after": [
+        "VM-75"
+      ],
+      "covers": [],
+      "files": [
+        "docs/README.md",
+        "docs/plan/**",
+        "docs/status/**",
+        "docs/requirements.md",
+        "docs/quality.md",
+        "docs/delivery.md",
+        "docs/design.md",
+        "docs/decisions.md",
+        "CLAUDE.md",
+        ".claude/skills/**",
+        "scripts/**"
+      ],
+      "read": [
+        "docs/status/gaps.md"
+      ],
+      "deliver": "The gaps P4, P7, P9 and P10 are closed: a short first page of the documents, no private notes, no draft lines and no old names",
+      "accept": [
+        "docs/README.md starts with the five documents that matter to a reader",
+        "The notes for interviews are outside the repository, and nothing links to them",
+        "No document calls itself a draft or names Hibernate as a part of the application",
+        "Only branches and working copies whose work is merged are removed"
+      ],
+      "tests": [],
+      "verify": [
+        "docs",
+        "scripts"
       ]
     },
     {

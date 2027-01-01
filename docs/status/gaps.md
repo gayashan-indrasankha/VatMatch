@@ -59,6 +59,21 @@ High means that it must not be shown to a user. Medium means that a careful read
 | S17 | Low | The month of an upload has to be typed | VM-89 |
 | S18 | Medium | The icon of the page is missing on the hosted copies | VM-82 |
 
+## The repository
+
+| No. | Level | Gap | Closed by |
+|---|---|---|---|
+| P1 | High | The README has no picture of the product | VM-91 |
+| P2 | High | The public demo shows the design from before VM-74 | The release of 1.1.0 |
+| P3 | High | The repository had no description, topics or link to the demo | Done on 1 January 2027 |
+| P4 | High | Notes for interview practice are public and say nothing about the product | VM-92 |
+| P5 | Medium | The README does not say how much is tested, and there is no coverage number for the server | VM-90, VM-91 |
+| P6 | Medium | The README tells how the work was organised before it says what was hard to build | VM-91 |
+| P7 | Medium | The documents open as drafts of a plan, and a visitor cannot see which five matter | VM-92 |
+| P8 | Medium | There is no licence | Open, see below |
+| P9 | Low | Some texts still name Hibernate or old numbers | VM-92 |
+| P10 | Low | Branches and working copies of finished tasks are left over | VM-92 |
+
 ## Open, with the reason
 
 | No. | Why it stays open |
@@ -67,3 +82,4 @@ High means that it must not be shown to a user. Medium means that a careful read
 | B7 | One copy that never sleeps costs about 33 US dollars a month ([the estimate](../delivery.md)). Gayashan decides about costs. The README warns about the slow first visit |
 | B10 | A copy by itself needs a stored database password outside Azure, and the restore into Neon needs Gayashan's account. The data is made up and the demo deletes it every day |
 | B11 | It changes the rule that a supplier's document is final, which approvals rely on. It needs its own design and is the first candidate after 1.1 |
+| P8 | A licence gives rights to other people, so only Gayashan chooses it. MIT is usual for a portfolio |
