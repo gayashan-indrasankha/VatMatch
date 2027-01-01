@@ -2,19 +2,26 @@ package lk.vatmatch.security;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.awaitility.Awaitility.await;
 
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.SQLException;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import lk.vatmatch.DatabaseTestBase;
 import lk.vatmatch.VatMatchApplication;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.boot.WebApplicationType;
 import org.springframework.boot.builder.SpringApplicationBuilder;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
@@ -26,6 +33,7 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
  */
 @Tag("R17")
 @Tag("R19")
+@ExtendWith(OutputCaptureExtension.class)
 class StartupIT extends DatabaseTestBase {
 
   private static final AtomicInteger NUMBER = new AtomicInteger();
@@ -391,6 +399,70 @@ class StartupIT extends DatabaseTestBase {
     try (var context = start(url, withoutDemo(ADMIN))) {
       assertThat(administrators(jdbcOf(context)))
           .containsExactly("admin Administrator " + ADMIN_ADDRESS + " DISABLED -");
+    }
+  }
+
+  @Test
+  @Tag("T19")
+  void stopsWithOneSentenceWhenAnotherAccountHasTheAddressOfADemoAccount(CapturedOutput output)
+      throws Exception {
+    String url = freshDatabase();
+    String taken = "demo-preparer@vatmatch.example";
+    start(url, withoutDemo("--vatmatch.admin.email=" + taken)).close();
+
+    assertThatThrownBy(() -> start(url, "--vatmatch.demo=true", COMPANY, COMPANY_NAME))
+        .hasStackTraceContaining("already has the address of a demo account")
+        .satisfies(e -> assertThat(stackTraceOf(e)).doesNotContainIgnoringCase(taken));
+    assertThat(output.getAll())
+        .contains("Application run failed")
+        .doesNotContainIgnoringCase(taken);
+  }
+
+  /**
+   * The start reads the invited administrator, while somebody else's transaction is just making the
+   * account active. The change of the address waits for it, and then must leave the account alone.
+   */
+  @Test
+  @Tag("R25")
+  void leavesTheAddressOfAnAdministratorWhoBecomesActiveAtThatMoment() throws Exception {
+    String url = freshDatabase();
+    String first = "first.admin@vatmatch.example";
+    start(url, withoutDemo("--vatmatch.admin.email=" + first)).close();
+
+    try (Connection other =
+            DriverManager.getConnection(url, POSTGRES.getUsername(), POSTGRES.getPassword());
+        var statement = other.createStatement()) {
+      other.setAutoCommit(false);
+      statement.executeUpdate(
+          "UPDATE app_user SET password_hash = '"
+              + PREPARER_HASH
+              + "', state = 'ACTIVE'"
+              + " WHERE username = 'admin'");
+      CompletableFuture<ConfigurableApplicationContext> starting =
+          CompletableFuture.supplyAsync(() -> start(url, withoutDemo(ADMIN)));
+      await().atMost(Duration.ofSeconds(60)).until(() -> waitsForALock(url));
+      other.commit();
+
+      try (var context = starting.get(60, TimeUnit.SECONDS)) {
+        assertThat(
+                jdbcOf(context)
+                    .queryForObject(
+                        "SELECT email FROM app_user WHERE username = 'admin'", String.class))
+            .isEqualTo(first);
+      }
+    }
+  }
+
+  private static boolean waitsForALock(String url) throws SQLException {
+    try (Connection connection =
+            DriverManager.getConnection(url, POSTGRES.getUsername(), POSTGRES.getPassword());
+        var statement = connection.createStatement();
+        var found =
+            statement.executeQuery(
+                "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database()"
+                    + " AND wait_event_type = 'Lock'")) {
+      found.next();
+      return found.getInt(1) > 0;
     }
   }
 

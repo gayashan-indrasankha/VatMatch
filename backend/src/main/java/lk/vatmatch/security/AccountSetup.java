@@ -9,6 +9,7 @@ import lk.vatmatch.common.Role;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
@@ -74,7 +75,15 @@ class AccountSetup {
       for (Info.DemoAccount demo : DemoAccounts.ALL) {
         // Nobody can own an address that ends in .example, so nothing is ever sent to it.
         String email = demo.username() + "@vatmatch.example";
-        save(demo.username(), demo.displayName(), demo.role(), demo.password(), null, email);
+        try {
+          save(demo.username(), demo.displayName(), demo.role(), demo.password(), null, email);
+        } catch (DuplicateKeyException taken) {
+          // A username is handled by the statement, so this is the address. The database error is
+          // not kept as the cause, because its message has the address.
+          throw new IllegalStateException(
+              "An account already has the address of a demo account, perhaps the one of"
+                  + " VATMATCH_ADMIN_EMAIL, so the application stops.");
+        }
       }
     } else {
       save(Mode.PREPARER, "Preparer", Role.PREPARER, null, preparerHash, null);
@@ -183,11 +192,16 @@ class AccountSetup {
           adminEmail);
     } else if (states.contains("INVITED")) {
       // Without an active administrator nobody could invite another one, so this is the first.
-      jdbc.update(
-          "UPDATE app_user SET email = ? WHERE id ="
-              + " (SELECT min(id) FROM app_user WHERE role = 'ADMIN' AND state = 'INVITED')",
-          adminEmail);
-      log.info("The invited administrator got the new address of VATMATCH_ADMIN_EMAIL.");
+      // The state is asked again by the update itself: an account that became active while this
+      // waited for it keeps its address.
+      int changed =
+          jdbc.update(
+              "UPDATE app_user SET email = ? WHERE state = 'INVITED' AND id ="
+                  + " (SELECT min(id) FROM app_user WHERE role = 'ADMIN' AND state = 'INVITED')",
+              adminEmail);
+      if (changed == 1) {
+        log.info("The invited administrator got the new address of VATMATCH_ADMIN_EMAIL.");
+      }
     } else {
       throw new IllegalStateException(
           "The setting VATMATCH_ADMIN_EMAIL is not the address of the administrator, and the"
