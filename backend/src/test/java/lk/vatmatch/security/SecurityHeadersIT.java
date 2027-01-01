@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
+import jakarta.servlet.http.Cookie;
 import java.net.http.HttpResponse;
 import java.util.ArrayList;
 import java.util.List;
@@ -15,7 +16,6 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.mock.web.MockHttpServletResponse;
-import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
@@ -51,8 +51,8 @@ class SecurityHeadersIT extends DatabaseTestBase {
 
   @Test
   void sendsTheHeadersOnPagesJsonFilesAndEveryKindOfError() throws Exception {
-    MockHttpSession preparer = SignIn.as(mvc, "preparer", PREPARER_PASSWORD);
-    MockHttpSession approver = SignIn.as(mvc, "approver", APPROVER_PASSWORD);
+    Cookie preparer = SignIn.as(mvc, "preparer", PREPARER_PASSWORD);
+    Cookie approver = SignIn.as(mvc, "approver", APPROVER_PASSWORD);
     List<String> names = new ArrayList<>();
     List<MockHttpServletResponse> answers = new ArrayList<>();
     record Call(String name, MockHttpServletRequestBuilder request) {}
@@ -63,15 +63,15 @@ class SecurityHeadersIT extends DatabaseTestBase {
             new Call("info", get("/api/info")),
             new Call("health", get("/actuator/health")),
             new Call("the api description", get("/v3/api-docs")),
-            new Call("200 as a preparer", get("/api/me").session(preparer)),
-            new Call("a csv file", get("/api/months/2026-10/supplier-list.csv").session(approver)),
+            new Call("200 as a preparer", get("/api/me").cookie(preparer)),
+            new Call("a csv file", get("/api/months/2026-10/supplier-list.csv").cookie(approver)),
             new Call("401", get("/api/me")),
-            new Call("403 wrong role", get("/api/months/2026-10/record-ids").session(preparer)),
-            new Call("403 nothing allows it", get("/api/nothing").session(preparer)),
-            new Call("403 no token", post("/api/logout").session(preparer)),
-            new Call("404", get("/api/records/987654321").session(preparer)),
-            new Call("400", get("/api/months/not-a-month/overview").session(preparer)),
-            new Call("a closed actuator address", get("/actuator/env").session(approver)));
+            new Call("403 wrong role", get("/api/months/2026-10/record-ids").cookie(preparer)),
+            new Call("403 nothing allows it", get("/api/nothing").cookie(preparer)),
+            new Call("403 no token", post("/api/logout").cookie(preparer)),
+            new Call("404", get("/api/records/987654321").cookie(preparer)),
+            new Call("400", get("/api/months/not-a-month/overview").cookie(preparer)),
+            new Call("a closed actuator address", get("/actuator/env").cookie(approver)));
     for (Call call : calls) {
       names.add(call.name());
       answers.add(mvc.perform(call.request()).andReturn().getResponse());

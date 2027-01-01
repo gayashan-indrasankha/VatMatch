@@ -1,14 +1,9 @@
 package lk.vatmatch.security;
 
 import jakarta.servlet.DispatcherType;
-import java.time.Duration;
 import lk.vatmatch.common.DemoFullException;
 import lk.vatmatch.common.Problems;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.boot.web.server.Cookie.SameSite;
-import org.springframework.boot.web.server.WebServerFactoryCustomizer;
-import org.springframework.boot.web.server.servlet.ConfigurableServletWebServerFactory;
-import org.springframework.boot.web.server.servlet.Session;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -22,7 +17,6 @@ import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
-import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.security.web.csrf.CsrfException;
@@ -83,8 +77,8 @@ class SecurityConfiguration {
   }
 
   @Bean
-  SecurityContextRepository securityContextRepository() {
-    return new HttpSessionSecurityContextRepository();
+  SecurityContextRepository securityContextRepository(AccountService accounts) {
+    return new AccountSessions(accounts);
   }
 
   @Bean
@@ -217,20 +211,5 @@ class SecurityConfiguration {
                 .anyRequest()
                 .denyAll());
     return http.build();
-  }
-
-  /**
-   * T15: the session cookie cannot be read by a script, and a session ends after 30 idle minutes.
-   */
-  @Bean
-  WebServerFactoryCustomizer<ConfigurableServletWebServerFactory> sessionCookie() {
-    return factory -> {
-      Session session = new Session();
-      session.setTimeout(Duration.ofMinutes(30));
-      session.getCookie().setHttpOnly(true);
-      session.getCookie().setSecure(true);
-      session.getCookie().setSameSite(SameSite.LAX);
-      factory.setSession(session);
-    };
   }
 }

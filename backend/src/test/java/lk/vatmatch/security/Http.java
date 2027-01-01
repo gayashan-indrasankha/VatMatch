@@ -73,7 +73,7 @@ final class Http {
       throw new AssertionError("Sign-in of " + user + " answered " + login.statusCode());
     }
     String token = cookie(login, "XSRF-TOKEN");
-    return new Who("JSESSIONID=" + cookie(login, "JSESSIONID") + "; XSRF-TOKEN=" + token, token);
+    return new Who("SESSION=" + cookie(login, "SESSION") + "; XSRF-TOKEN=" + token, token);
   }
 
   static String cookie(HttpResponse<?> response, String name) {

@@ -70,7 +70,7 @@ public abstract class ImportTestBase extends DatabaseTestBase {
     }
     // The session cookie is Secure, so a client over http does not return it by itself.
     return new Session(
-        "JSESSIONID=" + cookie(login, "JSESSIONID") + "; XSRF-TOKEN=" + cookie(login, "XSRF-TOKEN"),
+        "SESSION=" + cookie(login, "SESSION") + "; XSRF-TOKEN=" + cookie(login, "XSRF-TOKEN"),
         cookie(login, "XSRF-TOKEN"));
   }
 

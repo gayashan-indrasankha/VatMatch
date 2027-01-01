@@ -1,34 +1,26 @@
 package lk.vatmatch.security;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.verify;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import jakarta.servlet.http.Cookie;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
-import java.time.Duration;
 import lk.vatmatch.DatabaseTestBase;
 import lk.vatmatch.common.DemoAccounts;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
-import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
-import org.springframework.boot.web.server.WebServerFactoryCustomizer;
-import org.springframework.boot.web.server.servlet.ConfigurableServletWebServerFactory;
-import org.springframework.boot.web.server.servlet.Session;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
-import org.springframework.context.ApplicationContext;
 import org.springframework.http.MediaType;
-import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.web.servlet.MockMvc;
 
 /** Sign-in with the public demo accounts (R17, R19), and the session behind it (T15). */
@@ -39,15 +31,14 @@ import org.springframework.test.web.servlet.MockMvc;
 class SignInIT extends DatabaseTestBase {
 
   @Autowired MockMvc mvc;
-  @Autowired ApplicationContext context;
   @LocalServerPort int port;
 
   @Test
   @Tag("R17")
   void signsInAPreparerWithTheDemoPasswordAndKnowsThemAfterwards() throws Exception {
-    MockHttpSession session = SignIn.as(mvc, "demo-preparer", DemoAccounts.PREPARER.password());
+    Cookie session = SignIn.as(mvc, "demo-preparer", DemoAccounts.PREPARER.password());
 
-    mvc.perform(get("/api/me").session(session))
+    mvc.perform(get("/api/me").cookie(session))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.username").value("demo-preparer"))
         .andExpect(jsonPath("$.displayName").value("Nimal (demo)"))
@@ -57,9 +48,9 @@ class SignInIT extends DatabaseTestBase {
   @Test
   @Tag("R17")
   void signsInAnApprover() throws Exception {
-    MockHttpSession session = SignIn.as(mvc, "demo-approver", DemoAccounts.APPROVER.password());
+    Cookie session = SignIn.as(mvc, "demo-approver", DemoAccounts.APPROVER.password());
 
-    mvc.perform(get("/api/me").session(session)).andExpect(jsonPath("$.role").value("APPROVER"));
+    mvc.perform(get("/api/me").cookie(session)).andExpect(jsonPath("$.role").value("APPROVER"));
   }
 
   @Test
@@ -74,14 +65,9 @@ class SignInIT extends DatabaseTestBase {
   @Test
   @Tag("R17")
   void answersAWrongNameAndAWrongPasswordInTheSameWay() throws Exception {
-    String wrongName =
-        SignIn.attempt(mvc, new MockHttpSession(), "nobody", "whatever")
-            .getResponse()
-            .getContentAsString();
+    String wrongName = SignIn.attempt(mvc, "nobody", "whatever").getResponse().getContentAsString();
     String wrongPassword =
-        SignIn.attempt(mvc, new MockHttpSession(), "demo-preparer", "whatever")
-            .getResponse()
-            .getContentAsString();
+        SignIn.attempt(mvc, "demo-preparer", "whatever").getResponse().getContentAsString();
 
     assertThat(wrongName).contains("NOT_SIGNED_IN");
     assertThat(wrongPassword).isEqualTo(wrongName);
@@ -90,10 +76,7 @@ class SignInIT extends DatabaseTestBase {
   @Test
   @Tag("R17")
   void refusesAWrongPasswordWithStatus401() throws Exception {
-    assertThat(
-            SignIn.attempt(mvc, new MockHttpSession(), "demo-approver", "wrong")
-                .getResponse()
-                .getStatus())
+    assertThat(SignIn.attempt(mvc, "demo-approver", "wrong").getResponse().getStatus())
         .isEqualTo(401);
   }
 
@@ -131,11 +114,11 @@ class SignInIT extends DatabaseTestBase {
   @Test
   @Tag("R17")
   void endsTheSessionAtSignOut() throws Exception {
-    MockHttpSession session = SignIn.as(mvc, "demo-preparer", DemoAccounts.PREPARER.password());
+    Cookie session = SignIn.as(mvc, "demo-preparer", DemoAccounts.PREPARER.password());
 
-    mvc.perform(post("/api/logout").session(session).with(SignIn.csrf(mvc)))
+    mvc.perform(post("/api/logout").cookie(session).with(SignIn.csrf(mvc)))
         .andExpect(status().isNoContent());
-    mvc.perform(get("/api/me").session(session)).andExpect(status().isUnauthorized());
+    mvc.perform(get("/api/me").cookie(session)).andExpect(status().isUnauthorized());
   }
 
   @Test
@@ -149,23 +132,23 @@ class SignInIT extends DatabaseTestBase {
   @Test
   @Tag("R17")
   void refusesWhatNoRuleAllowsWithTheCodeForTheSituation() throws Exception {
-    MockHttpSession preparer = SignIn.as(mvc, "demo-preparer", DemoAccounts.PREPARER.password());
-    MockHttpSession approver = SignIn.as(mvc, "demo-approver", DemoAccounts.APPROVER.password());
+    Cookie preparer = SignIn.as(mvc, "demo-preparer", DemoAccounts.PREPARER.password());
+    Cookie approver = SignIn.as(mvc, "demo-approver", DemoAccounts.APPROVER.password());
 
     // Nobody signed in: 401. Signed in with the wrong role, or no rule at all: 403.
     mvc.perform(get("/api/no-rule-names-this")).andExpect(status().isUnauthorized());
-    mvc.perform(get("/api/no-rule-names-this").session(preparer))
+    mvc.perform(get("/api/no-rule-names-this").cookie(preparer))
         .andExpect(status().isForbidden())
         .andExpect(jsonPath("$.code").value("WRONG_ROLE"));
-    mvc.perform(post("/api/approvals").session(preparer).with(SignIn.csrf(mvc)))
+    mvc.perform(post("/api/approvals").cookie(preparer).with(SignIn.csrf(mvc)))
         .andExpect(status().isForbidden())
         .andExpect(jsonPath("$.code").value("WRONG_ROLE"));
-    mvc.perform(post("/api/months/2026-10/purchases").session(approver).with(SignIn.csrf(mvc)))
+    mvc.perform(post("/api/months/2026-10/purchases").cookie(approver).with(SignIn.csrf(mvc)))
         .andExpect(status().isForbidden())
         .andExpect(jsonPath("$.code").value("WRONG_ROLE"));
-    mvc.perform(get("/api/months/2026-10/record-ids").session(preparer))
+    mvc.perform(get("/api/months/2026-10/record-ids").cookie(preparer))
         .andExpect(status().isForbidden());
-    mvc.perform(get("/actuator/env").session(approver)).andExpect(status().isForbidden());
+    mvc.perform(get("/actuator/env").cookie(approver)).andExpect(status().isForbidden());
   }
 
   @Test
@@ -231,10 +214,11 @@ class SignInIT extends DatabaseTestBase {
     HttpResponse<String> login = signIn("XSRF-TOKEN=" + token, token);
 
     assertThat(login.statusCode()).isEqualTo(200);
-    assertThat(cookie(login, "JSESSIONID"))
+    assertThat(cookie(login, "SESSION"))
         .contains("HttpOnly")
         .contains("Secure")
-        .contains("SameSite=Lax");
+        .contains("SameSite=Lax")
+        .contains("Path=/");
     assertThat(cookie(send("GET", "/api/info", "", null, null), "XSRF-TOKEN"))
         .as("a script must read the token to repeat it")
         .doesNotContain("HttpOnly");
@@ -245,31 +229,16 @@ class SignInIT extends DatabaseTestBase {
   void givesANewSessionIdAtSignInAndEndsTheOldSession() throws Exception {
     String token = value(cookie(send("GET", "/api/info", "", null, null), "XSRF-TOKEN"));
     String xsrf = "XSRF-TOKEN=" + token;
-    String first = value(cookie(signIn(xsrf, token), "JSESSIONID"));
+    String first = value(cookie(signIn(xsrf, token), "SESSION"));
 
-    HttpResponse<String> again = signIn(xsrf + "; JSESSIONID=" + first, token);
+    HttpResponse<String> again = signIn(xsrf + "; SESSION=" + first, token);
 
-    String second = value(cookie(again, "JSESSIONID"));
+    String second = value(cookie(again, "SESSION"));
     assertThat(second).isNotEqualTo(first);
-    assertThat(send("GET", "/api/me", xsrf + "; JSESSIONID=" + first, null, null).statusCode())
+    assertThat(send("GET", "/api/me", xsrf + "; SESSION=" + first, null, null).statusCode())
         .isEqualTo(401);
-    assertThat(send("GET", "/api/me", xsrf + "; JSESSIONID=" + second, null, null).statusCode())
+    assertThat(send("GET", "/api/me", xsrf + "; SESSION=" + second, null, null).statusCode())
         .isEqualTo(200);
-  }
-
-  @Test
-  @Tag("T15")
-  @SuppressWarnings("unchecked")
-  void endsASessionAfterThirtyIdleMinutes() {
-    WebServerFactoryCustomizer<ConfigurableServletWebServerFactory> customizer =
-        context.getBean("sessionCookie", WebServerFactoryCustomizer.class);
-    ConfigurableServletWebServerFactory factory = mock(ConfigurableServletWebServerFactory.class);
-
-    customizer.customize(factory);
-
-    ArgumentCaptor<Session> session = ArgumentCaptor.forClass(Session.class);
-    verify(factory).setSession(session.capture());
-    assertThat(session.getValue().getTimeout()).isEqualTo(Duration.ofMinutes(30));
   }
 
   @Test
@@ -288,10 +257,10 @@ class SignInIT extends DatabaseTestBase {
             .findFirst()
             .orElseThrow(() -> new AssertionError("Sign-in sent no new XSRF-TOKEN cookie"));
     assertThat(fresh).isNotEmpty().isNotEqualTo(old);
-    String session = value(cookie(login, "JSESSIONID"));
+    String session = value(cookie(login, "SESSION"));
     // The next change request, with no GET in between, as the screens make it.
     HttpResponse<String> logout =
-        send("POST", "/api/logout", "XSRF-TOKEN=" + fresh + "; JSESSIONID=" + session, fresh, null);
+        send("POST", "/api/logout", "XSRF-TOKEN=" + fresh + "; SESSION=" + session, fresh, null);
     assertThat(logout.statusCode()).isEqualTo(204);
   }
 

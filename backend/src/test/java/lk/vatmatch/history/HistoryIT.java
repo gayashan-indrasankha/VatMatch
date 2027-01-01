@@ -21,7 +21,6 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.mock.web.MockHttpSession;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.web.servlet.MockMvc;
@@ -139,31 +138,29 @@ class HistoryIT extends DatabaseTestBase {
     SecurityContextHolder.clearContext();
   }
 
-  private MockHttpSession signIn(String user, String password) throws Exception {
-    MockHttpSession session = new MockHttpSession();
+  private Cookie signIn(String user, String password) throws Exception {
     Cookie token = mvc.perform(get("/api/info")).andReturn().getResponse().getCookie("XSRF-TOKEN");
     MvcResult result =
         mvc.perform(
                 post("/api/login")
-                    .session(session)
                     .cookie(token)
                     .header("X-XSRF-TOKEN", token.getValue())
                     .contentType(MediaType.APPLICATION_JSON)
                     .content("{\"username\":\"%s\",\"password\":\"%s\"}".formatted(user, password)))
             .andReturn();
     assertThat(result.getResponse().getStatus()).isEqualTo(200);
-    return session;
+    return result.getResponse().getCookie("SESSION");
   }
 
   private long events() {
     return jdbc.queryForObject("SELECT count(*) FROM audit_event", Long.class);
   }
 
-  private void postAs(MockHttpSession session, String path, boolean withToken) throws Exception {
+  private void postAs(Cookie session, String path, boolean withToken) throws Exception {
     Cookie token = mvc.perform(get("/api/info")).andReturn().getResponse().getCookie("XSRF-TOKEN");
     var request = post(path).contentType(MediaType.APPLICATION_JSON).content("{}");
     if (session != null) {
-      request.session(session);
+      request.cookie(session);
     }
     if (withToken) {
       request.cookie(token).header("X-XSRF-TOKEN", token.getValue());
@@ -173,7 +170,7 @@ class HistoryIT extends DatabaseTestBase {
 
   @Test
   void writesAnApprovalRefusedBecauseOfTheRoleWithTheUsersName() throws Exception {
-    MockHttpSession preparer = signIn("preparer", PREPARER_PASSWORD);
+    Cookie preparer = signIn("preparer", PREPARER_PASSWORD);
     long before = events();
 
     postAs(preparer, "/api/approvals", true);
@@ -189,7 +186,7 @@ class HistoryIT extends DatabaseTestBase {
 
   @Test
   void writesAnImportRefusedBecauseOfTheRoleWithMonthAndName() throws Exception {
-    MockHttpSession approver = signIn("approver", APPROVER_PASSWORD);
+    Cookie approver = signIn("approver", APPROVER_PASSWORD);
     long before = events();
 
     postAs(approver, "/api/months/2026-10/purchases", true);
@@ -209,7 +206,7 @@ class HistoryIT extends DatabaseTestBase {
 
   @Test
   void writesNothingForAMissingCsrfTokenOrAnUnknownPerson() throws Exception {
-    MockHttpSession preparer = signIn("preparer", PREPARER_PASSWORD);
+    Cookie preparer = signIn("preparer", PREPARER_PASSWORD);
     long before = events();
 
     postAs(preparer, "/api/approvals", false);
@@ -219,7 +216,7 @@ class HistoryIT extends DatabaseTestBase {
     Cookie token = mvc.perform(get("/api/info")).andReturn().getResponse().getCookie("XSRF-TOKEN");
     mvc.perform(
             post("/api/approvals")
-                .session(preparer)
+                .cookie(preparer)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{}"))
         .andExpect(status().isForbidden())
@@ -231,9 +228,9 @@ class HistoryIT extends DatabaseTestBase {
   void writesOneRecordInTheSingularInTheSummary() throws Exception {
     actAs("preparer");
     transaction.executeWithoutResult(s -> history.record(Action.APPROVED, marker("one", 1)));
-    MockHttpSession approver = signIn("approver", APPROVER_PASSWORD);
+    Cookie approver = signIn("approver", APPROVER_PASSWORD);
 
-    mvc.perform(get("/api/history?size=1").session(approver))
+    mvc.perform(get("/api/history?size=1").cookie(approver))
         .andExpect(jsonPath("$.items[0].summary").value("preparer approved 1 record."));
   }
 
@@ -244,9 +241,9 @@ class HistoryIT extends DatabaseTestBase {
       int n = i;
       transaction.executeWithoutResult(s -> history.record(Action.APPROVED, marker("page", n)));
     }
-    MockHttpSession approver = signIn("approver", APPROVER_PASSWORD);
+    Cookie approver = signIn("approver", APPROVER_PASSWORD);
 
-    mvc.perform(get("/api/history?page=0&size=2").session(approver))
+    mvc.perform(get("/api/history?page=0&size=2").cookie(approver))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.page").value(0))
         .andExpect(jsonPath("$.size").value(2))
@@ -259,18 +256,18 @@ class HistoryIT extends DatabaseTestBase {
         .andExpect(jsonPath("$.items[0].summary").value("preparer approved 3 records."))
         .andExpect(jsonPath("$.items[0].happenedAt").isString())
         .andExpect(jsonPath("$.items[0].id").isNumber());
-    mvc.perform(get("/api/history?page=1&size=2").session(approver))
+    mvc.perform(get("/api/history?page=1&size=2").cookie(approver))
         .andExpect(jsonPath("$.items[0].details.records").value(1));
   }
 
   @Test
   void refusesAPageSizeOutsideTheContract() throws Exception {
-    MockHttpSession approver = signIn("approver", APPROVER_PASSWORD);
+    Cookie approver = signIn("approver", APPROVER_PASSWORD);
 
-    mvc.perform(get("/api/history?size=201").session(approver))
+    mvc.perform(get("/api/history?size=201").cookie(approver))
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.code").value("INVALID_REQUEST"));
-    mvc.perform(get("/api/history?page=-1").session(approver)).andExpect(status().isBadRequest());
+    mvc.perform(get("/api/history?page=-1").cookie(approver)).andExpect(status().isBadRequest());
   }
 
   @Test

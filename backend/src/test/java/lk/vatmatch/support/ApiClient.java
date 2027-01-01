@@ -55,7 +55,7 @@ public final class ApiClient {
       throw new AssertionError("Sign-in of " + user + " answered " + login.statusCode());
     }
     return new Session(
-        "JSESSIONID=" + cookie(login, "JSESSIONID") + "; XSRF-TOKEN=" + cookie(login, "XSRF-TOKEN"),
+        "SESSION=" + cookie(login, "SESSION") + "; XSRF-TOKEN=" + cookie(login, "XSRF-TOKEN"),
         cookie(login, "XSRF-TOKEN"));
   }
 

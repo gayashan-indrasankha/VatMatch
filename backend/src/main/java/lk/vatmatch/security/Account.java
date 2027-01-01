@@ -10,16 +10,30 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
 
 /**
- * What is kept in the session of a signed-in person. The password hash is dropped after sign-in.
+ * The account of one request, or of a sign-in that is under way. It is read from the database and
+ * never kept in the session. The password hash is dropped after it was compared.
  */
 final class Account implements UserDetails, HasCurrentUser, CredentialsContainer {
 
+  private final long id;
+  private final int authVersion;
   private final CurrentUser user;
   private String passwordHash;
 
-  Account(CurrentUser user, String passwordHash) {
+  Account(long id, int authVersion, CurrentUser user, String passwordHash) {
+    this.id = id;
+    this.authVersion = authVersion;
     this.user = user;
     this.passwordHash = passwordHash;
+  }
+
+  long id() {
+    return id;
+  }
+
+  /** A session counts only with the version that the account had when it was made. */
+  int authVersion() {
+    return authVersion;
   }
 
   @Override

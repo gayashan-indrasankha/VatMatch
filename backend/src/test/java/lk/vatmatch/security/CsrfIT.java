@@ -151,7 +151,7 @@ class CsrfIT extends DatabaseTestBase {
         .isNotEmpty()
         .noneMatch(c -> c.contains("HttpOnly"));
     assertThat(headers)
-        .filteredOn(c -> c.startsWith("JSESSIONID="))
+        .filteredOn(c -> c.startsWith("SESSION="))
         .singleElement()
         .satisfies(c -> {
           assertThat(c).contains("HttpOnly");

@@ -19,7 +19,6 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.HttpMethod;
-import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
@@ -397,7 +396,7 @@ class RoleMatrixIT extends DatabaseTestBase {
     return DynamicTest.dynamicTest(
         name,
         () -> {
-          MockHttpSession session = user == null ? null : SignIn.as(mvc, user, password);
+          Cookie session = user == null ? null : SignIn.as(mvc, user, password);
           // A change request carries the token like the screens do, so a refusal is the role's.
           Cookie token =
               mvc.perform(MockMvcRequestBuilders.get("/api/info"))
@@ -411,7 +410,7 @@ class RoleMatrixIT extends DatabaseTestBase {
                   .contentType("application/json")
                   .content("{}");
           if (session != null) {
-            request.session(session);
+            request.cookie(session);
           }
           int status = mvc.perform(request).andReturn().getResponse().getStatus();
           if (expected == YES) {

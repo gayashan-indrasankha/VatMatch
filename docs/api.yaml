@@ -6,7 +6,8 @@ info:
     The contract between the screens and the server. Requirement numbers such as R14 are in requirements.md.
     Everything is made-up data. No tax system is connected.
 
-    Sign-in uses a session cookie. Every request that changes something must repeat the value of the
+    Sign-in uses a session cookie, `SESSION`. A session ends after 30 idle minutes, and at the latest 12 hours
+    after the sign-in. The answer is then 401 with the code NOT_SIGNED_IN. Every request that changes something must repeat the value of the
     `XSRF-TOKEN` cookie in the `X-XSRF-TOKEN` header, or the answer is 403 with the code CSRF_TOKEN_MISSING.
 
     A path, query or body value that does not fit its schema is answered with 400 and the code INVALID_REQUEST,
@@ -557,7 +558,7 @@ components:
     session:
       type: apiKey
       in: cookie
-      name: JSESSIONID
+      name: SESSION
 
   parameters:
     Month:

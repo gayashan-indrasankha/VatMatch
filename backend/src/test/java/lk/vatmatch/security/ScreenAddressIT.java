@@ -8,6 +8,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import jakarta.servlet.http.Cookie;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -19,7 +20,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
-import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
@@ -89,8 +89,8 @@ class ScreenAddressIT extends DatabaseTestBase {
         .andExpect(status().isUnauthorized())
         .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
         .andExpect(jsonPath("$.code").value("NOT_SIGNED_IN"));
-    MockHttpSession preparer = SignIn.as(mvc, "preparer", PREPARER_PASSWORD);
-    mvc.perform(get("/api/unknown").session(preparer))
+    Cookie preparer = SignIn.as(mvc, "preparer", PREPARER_PASSWORD);
+    mvc.perform(get("/api/unknown").cookie(preparer))
         .andExpect(status().isForbidden())
         .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
         .andExpect(jsonPath("$.code").value("WRONG_ROLE"))
@@ -102,9 +102,9 @@ class ScreenAddressIT extends DatabaseTestBase {
   void answersNotFoundInTheErrorFormatWhereARuleAllowsButNothingIsThere() throws Exception {
     // A rule allows this path for everybody who is signed in, and demo mode is off, so there is
     // no handler. It must not fall through to the page.
-    MockHttpSession preparer = SignIn.as(mvc, "preparer", PREPARER_PASSWORD);
+    Cookie preparer = SignIn.as(mvc, "preparer", PREPARER_PASSWORD);
 
-    mvc.perform(get("/api/demo/samples/anything").session(preparer))
+    mvc.perform(get("/api/demo/samples/anything").cookie(preparer))
         .andExpect(status().isNotFound())
         .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
         .andExpect(jsonPath("$.code").value("NOT_FOUND"))
@@ -125,15 +125,15 @@ class ScreenAddressIT extends DatabaseTestBase {
   @Test
   @Tag("R17")
   void sendsTheSecurityHeadersWithThePageAndWithEveryKindOfAnswer() throws Exception {
-    MockHttpSession preparer = SignIn.as(mvc, "preparer", PREPARER_PASSWORD);
+    Cookie preparer = SignIn.as(mvc, "preparer", PREPARER_PASSWORD);
     var answers =
         java.util.List.of(
             mvc.perform(get("/months/2026-10")),
             mvc.perform(get("/assets/app.js")),
             mvc.perform(get("/api/info")),
             mvc.perform(get("/api/me")),
-            mvc.perform(get("/api/unknown").session(preparer)),
-            mvc.perform(get("/api/demo/samples/x").session(preparer)),
+            mvc.perform(get("/api/unknown").cookie(preparer)),
+            mvc.perform(get("/api/demo/samples/x").cookie(preparer)),
             mvc.perform(post("/api/login").content("{}")));
     for (var answer : answers) {
       answer

@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
+import jakarta.servlet.http.Cookie;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -17,7 +18,6 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpServletResponse;
-import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.web.servlet.MockMvc;
 import org.yaml.snakeyaml.Yaml;
 import tools.jackson.databind.json.JsonMapper;
@@ -68,12 +68,12 @@ class ContractIT extends DatabaseTestBase {
             ((Map<String, Object>) ((Map<String, Object>) problem.get("properties")).get("code"))
                 .get("enum");
     List<String> required = (List<String>) problem.get("required");
-    MockHttpSession preparer = SignIn.as(mvc, "demo-preparer", "demo-preparer-pass");
+    Cookie preparer = SignIn.as(mvc, "demo-preparer", "demo-preparer-pass");
 
     List<MockHttpServletResponse> answers =
         List.of(
             mvc.perform(get("/api/me")).andReturn().getResponse(),
-            mvc.perform(get("/api/nothing").session(preparer)).andReturn().getResponse(),
+            mvc.perform(get("/api/nothing").cookie(preparer)).andReturn().getResponse(),
             mvc.perform(
                     post("/api/login")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -94,7 +94,7 @@ class ContractIT extends DatabaseTestBase {
                         .content("{"))
                 .andReturn()
                 .getResponse(),
-            mvc.perform(get("/api/demo/samples/x").session(preparer)).andReturn().getResponse());
+            mvc.perform(get("/api/demo/samples/x").cookie(preparer)).andReturn().getResponse());
 
     assertThat(answers)
         .extracting(MockHttpServletResponse::getStatus)
