@@ -105,7 +105,7 @@ VM-79 builds these names exactly, because it may not change the tests.
 | `/sign-in` | The level 1 heading "Sign in", and in demo mode a link named exactly "Explore the demo" that leads to `/demo`. It keeps `next`, if the address has one |
 | `/demo` | One button for each role, both there at once. Their names start with "Continue as Preparer" and "Continue as Approver" |
 | After that button | A button named exactly "Use this code" |
-| After that button | The page that `next` named, or else the start page |
+| After "Use this code" | The page that `next` named, or else the start page |
 | The application | The button "Sign out" leads back to `/sign-in` |
 
 All three pages show the honesty line once (R20), pass the accessibility check, and can be used with Tab and Enter alone (Q5).

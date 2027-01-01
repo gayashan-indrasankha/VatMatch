@@ -18,9 +18,14 @@ const idle: Record<Role, Session[]> = { Preparer: [], Approver: [] };
 export async function visitor(browser: Browser, baseURL: string | undefined, role: Role): Promise<{ page: Page; context: BrowserContext }> {
   let session = idle[role].pop();
   const context = await browser.newContext(session ? { baseURL, storageState: session } : { baseURL });
-  if (session && !(await context.request.get('/api/me')).ok()) {
-    await context.clearCookies();
-    session = undefined;
+  if (session) {
+    // Only 401 means that the session is over. Any other answer is a fault, which a new sign-in would hide.
+    const me = (await context.request.get('/api/me')).status();
+    expect([200, 401], 'GET /api/me with a saved session').toContain(me);
+    if (me === 401) {
+      await context.clearCookies();
+      session = undefined;
+    }
   }
   if (!session) {
     await signInOverApi(context, role);
@@ -87,6 +92,7 @@ export async function signInOnScreen(page: Page, role: Role, { press = (control)
     return;
   }
 
+  await expect(page.getByRole('button', { name: /^Sign in as / }), 'no old button beside the link').toHaveCount(0);
   await look('sign-in');
   await press(demo, 'the link Explore the demo');
   await expect(page).toHaveURL(/\/demo(\?|$)/);
