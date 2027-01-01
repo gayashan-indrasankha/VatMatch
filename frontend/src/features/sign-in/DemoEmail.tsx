@@ -10,7 +10,7 @@ type Props = {
   primary: boolean;
   busy: boolean;
   onUse: () => void;
-  /** Moves the focus to this part when it appears. */
+  /** Moves the focus to this part when it appears, and brings all of it into sight. */
   takeFocus?: boolean;
 };
 
@@ -19,12 +19,17 @@ type Props = {
  * The words are those of the email that the server sends.
  */
 export function DemoEmail({ to, code, explanation, primary, busy, onUse, takeFocus = false }: Props) {
+  const part = useRef<HTMLElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
-    if (takeFocus) heading.current?.focus();
+    if (!takeFocus) return;
+    heading.current?.focus({ preventScroll: true });
+    // The button below the email is what the person came for, and focus alone would show the heading only.
+    // The test environment has no scrolling, hence the question mark.
+    part.current?.scrollIntoView?.({ block: 'nearest' });
   }, [takeFocus, code]);
   return (
-    <section aria-labelledby="mail-title" className="mt-8">
+    <section ref={part} aria-labelledby="mail-title" className="mt-8 scroll-mb-4">
       <h2 id="mail-title" ref={heading} tabIndex={-1} className={`${partHeading} focus-visible:outline-none`}>The email that would have been sent</h2>
       <div className="mt-3 rounded-lg border border-line">
         <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-0.5 border-b border-line px-4 py-2.5 text-xs">
