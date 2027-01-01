@@ -281,8 +281,10 @@ class CodeSignIn {
 
           It works once, within %d minutes.
 
+          Do not give the code to anyone.
+
           If you did not try to sign in, somebody else may know your password. Nobody can sign in
-          with it without this code. Do not give the code to anyone, and tell your administrator.
+          with it without this code. Tell your administrator.
           """
               .formatted(code, PendingSignIns.LIFE.toMinutes()));
     }

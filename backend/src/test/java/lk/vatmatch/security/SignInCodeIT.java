@@ -132,7 +132,8 @@ class SignInCodeIT extends SignInTestBase {
     assertThat(Mailbox.recipients()).containsExactly(EMAIL);
     assertThat(Mailbox.newestText())
         .contains("10 minutes")
-        .contains("If you did not try to sign in");
+        // For everybody, and so before the words for somebody who did not ask for the code.
+        .containsSubsequence("Do not give the code to anyone.", "If you did not try to sign in");
 
     // Only hashes are saved: of the cookie value, and of the cookie value with the code.
     String value = cookieOf(answer).getValue();
