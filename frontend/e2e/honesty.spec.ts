@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { HONESTY_LINE, UPLOAD_HONESTY_LINE, openRecords, resetDemo, visitor } from './helpers';
+import { HONESTY_LINE, UPLOAD_HONESTY_LINE, openRecords, resetDemo, signInOnScreen, visitor } from './helpers';
 
 test.beforeEach(async ({ browser, baseURL }) => {
   const { page, context } = await visitor(browser, baseURL, 'Preparer');
@@ -16,8 +16,7 @@ async function expectHonest(page: Page, where: string) {
 test.describe('Every page says what it is [R20]', () => {
   test('[R20] the sign-in screen says that the data is made up and that no tax system is connected', async ({ page }) => {
     await page.goto('/sign-in');
-    await expect(page.getByRole('heading', { level: 1, name: 'Sign in' })).toBeVisible();
-    await expectHonest(page, 'sign-in');
+    await signInOnScreen(page, 'Preparer', { look: (where) => expectHonest(page, where) });
   });
 
   for (const role of ['Preparer', 'Approver'] as const) {
