@@ -36,8 +36,13 @@ class StatementLog implements BeanPostProcessor {
         };
   }
 
+  /** The whole statement, so that no other read of app_user is ever left out. */
+  private static final String ACCOUNT_OF_THE_SESSION =
+      "SELECT id, auth_version, username, display_name, role, password_hash FROM app_user"
+          + " WHERE id = ?";
+
   private static boolean signIn(String sql) {
-    return sql.contains("SPRING_SESSION") || sql.endsWith("FROM app_user WHERE id = ?");
+    return sql.contains("SPRING_SESSION") || sql.equals(ACCOUNT_OF_THE_SESSION);
   }
 
   private void seen(String sql) {
