@@ -642,7 +642,7 @@ Fixes for every High and Medium finding in the backend outside the matching code
 
 - **Who and where:** backend-engineer, on `fix/VM-32-fix-what-the-review-found`, in `backend/**`
 - **Read first:** [quality.md, gates](../quality.md#gates), [security.md, when something is found](../security.md#when-something-is-found)
-- **Tests that must exist and pass:** `BodyLimitIT`
+- **Tests that must exist and pass:** `BodyLimitIT`, `DemoFullIT`
 - **Checked with:** `mvnw -B -ntp verify`, `npm ci --no-audit --no-fund && npm run e2e`
 - **Accepted when:**
   - No High finding is open in the backend
@@ -706,7 +706,7 @@ Fixes for the Medium findings 1.3 and 1.4 of docs/status/findings.md, each with 
 
 A README that a recruiter understands in two minutes, and a runbook for running, restoring and rolling back.
 
-- **Who and where:** lead, on `docs/VM-33-write-the-readme-and-the-runbook`, in `README.md`, `docs/runbook.md`, `docs/images/**`, `docs/security.md`
+- **Who and where:** lead, on `docs/VM-33-write-the-readme-and-the-runbook`, in `README.md`, `docs/runbook.md`, `docs/images/**`, `docs/security.md`, `docs/design.md`
 - **Read first:** [interview.md, what to say and what not to say](interview.md#what-to-say-and-what-not-to-say), [delivery.md, when something breaks](../delivery.md#when-something-breaks)
 - **Checked with:** `node scripts/check-docs.mjs`
 - **Accepted when:**
