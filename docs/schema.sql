@@ -8,6 +8,7 @@ CREATE TABLE app_user (
     password_hash text NOT NULL,
     display_name  text NOT NULL,
     role          text NOT NULL CHECK (role IN ('PREPARER', 'APPROVER')),
+    auth_version  integer NOT NULL DEFAULT 0,   -- raised to end every session of the account
     UNIQUE (id, role)                       -- lets other tables insist on a role
 );
 
@@ -257,3 +258,28 @@ BEGIN
 END $$;
 CREATE TRIGGER approved_purchase_is_final BEFORE UPDATE ON purchase
     FOR EACH ROW EXECUTE FUNCTION refuse_change_after_approval();
+
+-- Sessions, as Spring Session delivers them for PostgreSQL. A session holds only the id of the
+-- account and its auth_version. The demo reset does not empty these two tables.
+CREATE TABLE spring_session (
+    primary_id            char(36) NOT NULL,
+    session_id            char(36) NOT NULL,
+    creation_time         bigint NOT NULL,
+    last_access_time      bigint NOT NULL,
+    max_inactive_interval integer NOT NULL,
+    expiry_time           bigint NOT NULL,
+    principal_name        varchar(100),
+    CONSTRAINT spring_session_pk PRIMARY KEY (primary_id)
+);
+CREATE UNIQUE INDEX spring_session_ix1 ON spring_session (session_id);
+CREATE INDEX spring_session_ix2 ON spring_session (expiry_time);
+CREATE INDEX spring_session_ix3 ON spring_session (principal_name);
+
+CREATE TABLE spring_session_attributes (
+    session_primary_id char(36) NOT NULL,
+    attribute_name     varchar(200) NOT NULL,
+    attribute_bytes    bytea NOT NULL,
+    CONSTRAINT spring_session_attributes_pk PRIMARY KEY (session_primary_id, attribute_name),
+    CONSTRAINT spring_session_attributes_fk FOREIGN KEY (session_primary_id)
+        REFERENCES spring_session (primary_id) ON DELETE CASCADE
+);

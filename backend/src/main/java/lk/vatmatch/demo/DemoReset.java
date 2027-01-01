@@ -33,9 +33,9 @@ class DemoReset {
   static final Duration MAX_AGE = Duration.ofHours(20);
 
   /**
-   * Every table of docs/schema.sql except app_user, company and Flyway's own. Named one by one, so
-   * that a table that a later migration adds is not emptied by accident. DemoIT checks the list
-   * against the schema.
+   * Every table of docs/schema.sql except app_user, company, the tables of the sign-in and Flyway's
+   * own. Named one by one, so that a table that a later migration adds is not emptied by accident.
+   * DemoIT checks the list against the schema.
    */
   static final String TABLES =
       "approval_item, approval, review_note, record_change, unrecorded_invoice, match_candidate,"
