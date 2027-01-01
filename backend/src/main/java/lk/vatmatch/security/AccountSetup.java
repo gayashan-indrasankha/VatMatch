@@ -3,6 +3,7 @@ package lk.vatmatch.security;
 import java.util.List;
 import java.util.regex.Pattern;
 import lk.vatmatch.common.DemoAccounts;
+import lk.vatmatch.common.EmailAddresses;
 import lk.vatmatch.common.Info;
 import lk.vatmatch.common.Role;
 import org.slf4j.Logger;
@@ -20,8 +21,6 @@ import org.springframework.stereotype.Component;
 class AccountSetup {
 
   private static final Pattern BCRYPT = Pattern.compile("\\$2[aby]\\$\\d\\d\\$[./A-Za-z0-9]{53}");
-
-  private static final Pattern ADDRESS = Pattern.compile("[^@\\s,;<>]+@[^@\\s,;<>]+");
 
   private static final Logger log = LoggerFactory.getLogger(AccountSetup.class);
 
@@ -50,8 +49,7 @@ class AccountSetup {
   /** Stops the application with a sentence that names the setting, and never shows its value. */
   void checkSettings() {
     // Optional until VM-83. A value that is there must be an address.
-    if (!adminEmail.isEmpty()
-        && (adminEmail.length() > 254 || !ADDRESS.matcher(adminEmail).matches())) {
+    if (!adminEmail.isEmpty() && !EmailAddresses.isOne(adminEmail)) {
       throw new IllegalStateException("The setting VATMATCH_ADMIN_EMAIL is not an email address.");
     }
     if (mode.demo()) {
