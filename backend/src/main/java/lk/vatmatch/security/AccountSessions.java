@@ -37,7 +37,8 @@ final class AccountSessions implements SecurityContextRepository {
 
   /**
    * Marked as deprecated in the interface, but it must still be there. Spring Security calls it
-   * through loadDeferredContext, so the database is read only when a request asks who is signed in.
+   * through loadDeferredContext, so the session and the account are read only when a request asks
+   * who is signed in. Nothing else may read the session on a public address (DatabaseAwayIT).
    */
   @Override
   @SuppressWarnings("deprecation")

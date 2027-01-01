@@ -1,6 +1,8 @@
 package lk.vatmatch.security;
 
 import jakarta.servlet.DispatcherType;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import java.time.Clock;
 import lk.vatmatch.common.DemoFullException;
 import lk.vatmatch.common.Problems;
@@ -24,6 +26,9 @@ import org.springframework.security.web.csrf.CsrfException;
 import org.springframework.security.web.csrf.CsrfFilter;
 import org.springframework.security.web.firewall.RequestRejectedHandler;
 import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter.ReferrerPolicy;
+import org.springframework.web.servlet.DispatcherServlet;
+import org.springframework.web.servlet.FlashMap;
+import org.springframework.web.servlet.FlashMapManager;
 
 /**
  * The rules of docs/security.md "Who may do what". The first rule that fits a request decides, and
@@ -74,6 +79,25 @@ class SecurityConfiguration {
           HttpStatus.BAD_REQUEST,
           "INVALID_REQUEST",
           Problems.sentenceFor(HttpStatus.BAD_REQUEST));
+    };
+  }
+
+  /**
+   * Spring MVC looks into the session at the start of every request, for values that a redirect
+   * left there. The screens use none. The look would read the database for the page, its files and
+   * /api/info, which must answer without it, and would read it again on the way to the error page.
+   */
+  @Bean(name = DispatcherServlet.FLASH_MAP_MANAGER_BEAN_NAME)
+  FlashMapManager flashMapManager() {
+    return new FlashMapManager() {
+      @Override
+      public FlashMap retrieveAndUpdate(HttpServletRequest request, HttpServletResponse response) {
+        return null;
+      }
+
+      @Override
+      public void saveOutputFlashMap(
+          FlashMap flashMap, HttpServletRequest request, HttpServletResponse response) {}
     };
   }
 
