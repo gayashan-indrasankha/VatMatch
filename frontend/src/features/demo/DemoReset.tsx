@@ -1,13 +1,20 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
-import { useNavigate } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import { ApiError, listMonths, resetDemo } from '../../api/client';
 import { Modal } from '../../ui/Modal';
 import { useMonthChoice } from '../../app/monthChoice';
 import { keys } from '../../app/session';
 
-function failure(error: unknown): string {
+type Failure = { text: string; signIn?: boolean };
+
+function failure(error: unknown): Failure {
+  return { signIn: error instanceof ApiError && error.status === 401, text: words(error) };
+}
+
+function words(error: unknown): string {
   if (error instanceof ApiError) {
+    if (error.status === 401) return 'Your session ended. Nothing was reset.';
     if (error.status === 503) return `Another upload, approval or reset is still running. Nothing was reset. Wait ${error.retryAfter ? `${error.retryAfter} seconds` : 'a moment'} and try again.`;
     if (error.status === 404) return 'This site is not in demo mode, so there is nothing to reset. Nothing was changed.';
     if (error.status === 403) {
@@ -22,7 +29,7 @@ function failure(error: unknown): string {
 export function DemoReset() {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<Failure | null>(null);
   const message = useRef<HTMLParagraphElement>(null);
   // Disabling the button that has the focus would send the focus to the page, and Escape would stop working. The message takes it.
   useEffect(() => {
@@ -66,7 +73,7 @@ export function DemoReset() {
         <Modal title="Reset the demo?" busy={busy} onClose={() => setOpen(false)}>
           <p>Everything is emptied and the sample data is loaded again. This removes the uploads, approvals and notes of everybody who uses this demo, not only yours. You cannot undo it.</p>
           <p ref={message} tabIndex={-1} role={error ? 'alert' : 'status'} className={error ? 'font-medium text-red-900' : 'text-slate-700'}>
-            {error ?? (busy ? 'Resetting the demo...' : '')}
+            {error ? <>{error.text} {error.signIn ? <Link to="/sign-in" className="text-blue-900 underline hover:bg-blue-50">Sign in again</Link> : null}</> : busy ? 'Resetting the demo...' : ''}
           </p>
           <div className="flex flex-wrap gap-2">
             <button type="button" onClick={() => void confirm()} disabled={busy} className="rounded bg-red-800 px-3 py-1 font-medium text-white hover:bg-red-900 disabled:bg-slate-500">

@@ -384,7 +384,7 @@ function RecordsLoaded({ month }: { month: string }) {
           {filtered ? (
             <p>No record fits these filters. Clear the filters to see all records of this month.</p>
           ) : (
-            <p>There are no records in this month yet. Upload purchase records on the <Link to="/imports" className={link}>Imports</Link> screen to start.</p>
+            <p>{approver ? <>There are no records in this month yet. A preparer uploads them on the <Link to="/imports" className={link}>Imports</Link> screen.</> : <>There are no records in this month yet. Upload purchase records on the <Link to="/imports" className={link}>Imports</Link> screen to start.</>}</p>
           )}
         </div>
       ) : null}
@@ -472,7 +472,9 @@ function RecordsLoaded({ month }: { month: string }) {
             setSelection(null);
             setNotice(null);
             setRefusal(problem);
-            void client.invalidateQueries({ queryKey: ['records', month] });
+            // Like a saved approval, a refusal marks all server data old: it wrote a history event, and the chips, the
+            // supplier counts, an open record and the uploads came from the same old list.
+            void client.invalidateQueries();
           }}
         />
       ) : null}

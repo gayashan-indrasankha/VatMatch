@@ -250,6 +250,14 @@ describe('RecordsScreen', () => {
     expect(await screen.findByText('Loading the records...')).toBeVisible();
   });
 
+  it('does not tell an approver to upload into an empty month', async () => {
+    serve(() => HttpResponse.json(page([])));
+    server.use(http.get('/api/me', () => HttpResponse.json({ username: 'kamala', displayName: 'Kamala', role: 'APPROVER' })));
+    renderApp('/months/2026-10/records');
+    expect(await screen.findByText(/no records in this month yet. A preparer uploads them/)).toBeVisible();
+    expect(screen.queryByText(/Upload purchase records/)).toBeNull();
+  });
+
   it('shows an empty month with the next step', async () => {
     serve(() => HttpResponse.json(page([])));
     renderApp('/months/2026-10/records');

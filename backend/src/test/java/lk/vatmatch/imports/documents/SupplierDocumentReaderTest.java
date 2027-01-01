@@ -312,4 +312,66 @@ class SupplierDocumentReaderTest {
 
     assertThat(document.fileName()).startsWith("a?b?c").hasSize(200);
   }
+
+  @Test
+  void readsAZipWhoseEntryNameIsNotUtf8WithoutRefusingTheWholeUpload() throws Exception {
+    // An older Windows tool writes "Fáctura.xml" in code page 437 and does not set the UTF-8 flag.
+    var bytes = new java.io.ByteArrayOutputStream();
+    try (var zip =
+        new java.util.zip.ZipOutputStream(bytes, java.nio.charset.Charset.forName("IBM437"))) {
+      zip.putNextEntry(new java.util.zip.ZipEntry("F\u00e1ctura.xml"));
+      zip.write(utf8(good()));
+      zip.closeEntry();
+    }
+
+    DocumentUpload upload =
+        reader.read(new ByteArrayInputStream(bytes.toByteArray()), "all.zip", COMPANY_TIN);
+
+    assertThat(upload.problems()).isEmpty();
+    assertThat(upload.documents())
+        .singleElement()
+        .satisfies(d -> assertThat(d.number()).isEqualTo("INV-1"));
+  }
+
+  @Test
+  void showsAUtf8NameWithoutTheUtf8FlagAsItWasWritten() throws Exception {
+    // Some tools write the UTF-8 bytes of a name and do not set the flag. Java reads the bytes of
+    // a name as Latin-1 here, so the writer is given the bytes as Latin-1 characters.
+    String name =
+        new String(
+            "F\u00e1ctura.xml".getBytes(java.nio.charset.StandardCharsets.UTF_8),
+            java.nio.charset.StandardCharsets.ISO_8859_1);
+    var bytes = new java.io.ByteArrayOutputStream();
+    try (var zip =
+        new java.util.zip.ZipOutputStream(bytes, java.nio.charset.StandardCharsets.ISO_8859_1)) {
+      zip.putNextEntry(new java.util.zip.ZipEntry(name));
+      zip.write(utf8(good()));
+      zip.closeEntry();
+    }
+
+    DocumentUpload upload =
+        reader.read(new ByteArrayInputStream(bytes.toByteArray()), "all.zip", COMPANY_TIN);
+
+    assertThat(upload.documents())
+        .singleElement()
+        .satisfies(d -> assertThat(d.fileName()).isEqualTo("F\u00e1ctura.xml"));
+  }
+
+  @Test
+  void showsAFlaggedUtf8NameAsItWasWritten() throws Exception {
+    var bytes = new java.io.ByteArrayOutputStream();
+    try (var zip =
+        new java.util.zip.ZipOutputStream(bytes, java.nio.charset.StandardCharsets.UTF_8)) {
+      zip.putNextEntry(new java.util.zip.ZipEntry("F\u00e1ctura-\u0dc1.xml"));
+      zip.write(utf8(good()));
+      zip.closeEntry();
+    }
+
+    DocumentUpload upload =
+        reader.read(new ByteArrayInputStream(bytes.toByteArray()), "all.zip", COMPANY_TIN);
+
+    assertThat(upload.documents())
+        .singleElement()
+        .satisfies(d -> assertThat(d.fileName()).isEqualTo("F\u00e1ctura-\u0dc1.xml"));
+  }
 }

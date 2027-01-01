@@ -144,4 +144,17 @@ describe('Reset the demo', () => {
     await user.keyboard('{Escape}');
     expect(screen.queryByRole('dialog')).toBeNull();
   });
+
+  it('[R19] an ended session says so and offers to sign in again', async () => {
+    serve(true, () => problemJson({ title: 'Not signed in', status: 401, code: 'NOT_SIGNED_IN' }, 401));
+    const user = userEvent.setup();
+    const router = renderApp('/imports');
+    await user.click(await screen.findByRole('button', { name: 'Reset the demo' }));
+    const dialog = await screen.findByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: 'Reset the demo for everybody' }));
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('Your session ended. Nothing was reset.');
+    expect(within(dialog).getByRole('alert')).not.toHaveTextContent(/Try again/);
+    await user.click(within(dialog).getByRole('link', { name: 'Sign in again' }));
+    expect(router.state.location.pathname).toBe('/sign-in');
+  });
 });

@@ -8,6 +8,7 @@ import org.springframework.http.HttpStatusCode;
 import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.web.ErrorResponse;
@@ -45,6 +46,49 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     return super.handleExceptionInternal(exception, problem, headers, status, request);
   }
 
+  /** Nothing was carried out, so there is nothing to keep: no event, no refusal row. */
+  @ExceptionHandler(DemoFullException.class)
+  ResponseEntity<ProblemDetail> demoFull(DemoFullException full) {
+    HttpStatus status = HttpStatus.INSUFFICIENT_STORAGE;
+    return ResponseEntity.status(status)
+        .contentType(MediaType.APPLICATION_PROBLEM_JSON)
+        .body(Problems.of(status, "DEMO_FULL", full.getMessage()));
+  }
+
+  @ExceptionHandler(LockWaitEnded.class)
+  ResponseEntity<ProblemDetail> busy() {
+    HttpStatus status = HttpStatus.SERVICE_UNAVAILABLE;
+    return ResponseEntity.status(status)
+        .header(HttpHeaders.RETRY_AFTER, "10")
+        .contentType(MediaType.APPLICATION_PROBLEM_JSON)
+        .body(
+            Problems.of(
+                status,
+                "BUSY",
+                "Another import, approval or reset is still running. Wait a moment and try again."));
+  }
+
+  /** A body that the filter stopped reading is too large, not just badly written. */
+  @Override
+  protected ResponseEntity<Object> handleHttpMessageNotReadable(
+      HttpMessageNotReadableException exception,
+      HttpHeaders headers,
+      HttpStatusCode status,
+      WebRequest request) {
+    for (Throwable cause = exception; cause != null; cause = cause.getCause()) {
+      if (cause instanceof BodyLimitFilter.BodyTooLarge) {
+        ProblemDetail problem =
+            Problems.of(HttpStatus.CONTENT_TOO_LARGE, "TOO_LARGE", BodyLimitFilter.SENTENCE);
+        return super.handleExceptionInternal(
+            exception, problem, headers, HttpStatus.CONTENT_TOO_LARGE, request);
+      }
+      if (cause.getCause() == cause) {
+        break;
+      }
+    }
+    return super.handleHttpMessageNotReadable(exception, headers, status, request);
+  }
+
   /** The body says nothing but that something broke. The log has the cause, without the request. */
   @ExceptionHandler(Exception.class)
   ResponseEntity<Object> unexpected(Exception exception, WebRequest request) throws Exception {
@@ -53,35 +97,11 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
         || exception instanceof AuthenticationException) {
       throw exception;
     }
-    log.error("An unexpected error ended a request", withoutMessages(exception));
+    log.error("An unexpected error ended a request", LoggedErrors.withoutMessages(exception));
     HttpStatus status = HttpStatus.INTERNAL_SERVER_ERROR;
     ProblemDetail problem = Problems.of(status, "UNEXPECTED_ERROR", Problems.sentenceFor(status));
     return ResponseEntity.status(status)
         .contentType(MediaType.APPLICATION_PROBLEM_JSON)
         .body(problem);
-  }
-
-  /**
-   * A database error carries the value that broke a rule in its message, such as the "Detail: Key
-   * (tin)=(...)" line. The log gets a copy of the chain that keeps only the class names and the
-   * stack frames.
-   */
-  private static Throwable withoutMessages(Throwable original) {
-    Throwable cause = original.getCause() == null ? null : withoutMessages(original.getCause());
-    Throwable copy = new LoggedError(original.getClass().getName(), cause);
-    copy.setStackTrace(original.getStackTrace());
-    return copy;
-  }
-
-  /** Its only text is the class name of the exception that it stands for. */
-  private static final class LoggedError extends RuntimeException {
-    LoggedError(String kind, Throwable cause) {
-      super(kind, cause, false, true);
-    }
-
-    @Override
-    public String toString() {
-      return getMessage();
-    }
   }
 }

@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link, useParams, useSearchParams } from 'react-router';
+import { useMe } from '../../app/session';
 import { getSupplierList, listSuppliers, supplierCsvAddress } from '../../api/client';
 import type { SupplierToAsk } from '../../api/types';
 import { formatDate, formatMonth, isMonth, plural } from '../../ui/money';
@@ -68,6 +69,7 @@ export function SuppliersScreen() {
 }
 
 function SuppliersLoaded({ month }: { month: string }) {
+  const approver = useMe().data?.role === 'APPROVER';
   const [params, setParams] = useSearchParams();
   const asked = params.get('supplier') ?? '';
   const supplier = /^\d{9}$/.test(asked) ? asked : '';
@@ -110,7 +112,7 @@ function SuppliersLoaded({ month }: { month: string }) {
           {supplier ? (
             <p>This supplier has nothing to check in {formatMonth(month)}. Choose all suppliers to see the others.</p>
           ) : (
-            <p>No supplier has anything to check in {formatMonth(month)}. Upload purchase records and supplier invoices on the <Link to="/imports" className={link}>Imports</Link> screen, or look at the <Link to={`/months/${month}/records`} className={link}>records</Link>.</p>
+            <p>No supplier has anything to check in {formatMonth(month)}. {approver ? 'A preparer uploads purchase records and supplier invoices' : 'Upload purchase records and supplier invoices'} on the <Link to="/imports" className={link}>Imports</Link> screen, or look at the <Link to={`/months/${month}/records`} className={link}>records</Link>.</p>
           )}
         </Empty>
       ) : null}
