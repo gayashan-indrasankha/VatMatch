@@ -85,7 +85,8 @@ Sizes are estimates of the agents' time from start to merge, with checks, review
 | [VM-76](#vm-76-keep-sessions-in-the-database) | Keep sessions in the database | backend-engineer | M | 9 | VM-75 | - |
 | [VM-95](#vm-95-prepare-the-screens-and-the-design-for-an-administrator) | Prepare the screens and the design for an administrator | lead | S | 9 | VM-76 | - |
 | [VM-77](#vm-77-add-email-addresses-mail-sending-and-access-events) | Add email addresses, mail sending and access events | backend-engineer | L | 9 | VM-76, VM-95 | R27 |
-| [VM-78](#vm-78-sign-in-with-a-code-by-email) | Sign in with a code by email | backend-engineer | L | 9 | VM-77 | R23, R26, T23, T24 |
+| [VM-96](#vm-96-close-the-weak-points-of-the-sign-in-design) | Close the weak points of the sign-in design | lead | S | 9 | VM-77 | - |
+| [VM-78](#vm-78-sign-in-with-a-code-by-email) | Sign in with a code by email | backend-engineer | L | 9 | VM-77, VM-96 | R23, R26, T23, T24 |
 | [VM-93](#vm-93-let-the-browser-tests-use-both-ways-to-sign-in) | Let the browser tests use both ways to sign in | qa-engineer | S | 9 | VM-78 | - |
 | [VM-79](#vm-79-build-the-new-sign-in-screens) | Build the new sign-in screens | frontend-engineer | L | 9 | VM-78, VM-93 | R23, R19 |
 | [VM-80](#vm-80-invite-people-choose-passwords-and-end-sessions) | Invite people, choose passwords and end sessions | backend-engineer | L | 9 | VM-78 | R24, R25, T26, R27, T25, T27 |
@@ -1140,6 +1141,17 @@ Accounts have an email address, a state and the role ADMIN, the package mail sen
   - If VATMATCH_ADMIN_EMAIL is changed later, an administrator who was only invited gets the new address, so a mistyped address can be corrected. While an active administrator exists, the setting is not looked at
   - An access event of a demo account has no network address
 
+## VM-96 Close the weak points of the sign-in design
+
+The design answers the questions from the plan of VM-78 about limits, access events and the demo accounts.
+
+- **Who and where:** lead, on `docs/VM-96-close-the-weak-points-of-the-sign-in-design`, in `docs/design.md`
+- **Read first:** [design.md, accounts and sign in step by step r23 to r27](../design.md#accounts-and-sign-in-step-by-step-r23-to-r27)
+- **Checked with:** `node scripts/check-docs.mjs`
+- **Accepted when:**
+  - A stranger cannot push out the sign-ins of real people, and the time of an answer does not show whether an address exists
+  - Right sign-ins at the same moment do not lock their owner out
+
 ## VM-78 Sign in with a code by email
 
 POST /api/sign-in, /api/sign-in/code and /api/sign-in/resend as designed, with the limits. POST /api/login stays until the screens have moved.
@@ -1156,7 +1168,7 @@ POST /api/sign-in, /api/sign-in/code and /api/sign-in/resend as designed, with t
   - A demo account gets its code in the answer, and no other account ever does
   - No log line has a code, an address or a cookie value
   - The migration follows the three rules for going back to 1.0.0 in docs/design.md
-  - Access events without an account have their own number of rows, so a stranger with wrong names cannot push out the events of real people
+  - Failed sign-ins have their own number of access events, so a stranger who tries names or passwords cannot push out the sign-ins of real people
   - POST /api/login never accepts an account that a person made, also if it is called preparer or approver
 
 ## VM-93 Let the browser tests use both ways to sign in
