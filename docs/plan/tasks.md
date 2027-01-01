@@ -85,20 +85,22 @@ Sizes are estimates of the agents' time from start to merge, with checks, review
 | [VM-76](#vm-76-keep-sessions-in-the-database) | Keep sessions in the database | backend-engineer | M | 9 | VM-75 | - |
 | [VM-77](#vm-77-add-email-addresses-mail-sending-and-access-events) | Add email addresses, mail sending and access events | backend-engineer | L | 9 | VM-76 | R27 |
 | [VM-78](#vm-78-sign-in-with-a-code-by-email) | Sign in with a code by email | backend-engineer | L | 9 | VM-77 | R23, R26, T23, T24 |
-| [VM-79](#vm-79-build-the-new-sign-in-screens) | Build the new sign-in screens | frontend-engineer | L | 9 | VM-78 | R23, R19 |
+| [VM-93](#vm-93-let-the-browser-tests-use-both-ways-to-sign-in) | Let the browser tests use both ways to sign in | qa-engineer | S | 9 | VM-78 | - |
+| [VM-79](#vm-79-build-the-new-sign-in-screens) | Build the new sign-in screens | frontend-engineer | L | 9 | VM-78, VM-93 | R23, R19 |
 | [VM-80](#vm-80-invite-people-choose-passwords-and-end-sessions) | Invite people, choose passwords and end sessions | backend-engineer | L | 9 | VM-78 | R24, R25, T26, R27, T25, T27 |
 | [VM-81](#vm-81-build-the-screens-for-accounts-and-people) | Build the screens for accounts and people | frontend-engineer | L | 9 | VM-79, VM-80 | R24, R25 |
+| [VM-94](#vm-94-test-accounts-and-sign-in-in-a-browser) | Test accounts and sign-in in a browser | qa-engineer | M | 9 | VM-81 | R23, R24, R25 |
 | [VM-82](#vm-82-move-the-hosted-checks-to-the-new-sign-in) | Move the hosted checks to the new sign-in | platform-engineer | M | 9 | VM-78 | - |
-| [VM-83](#vm-83-remove-the-old-sign-in) | Remove the old sign-in | backend-engineer | M | 10 | VM-81, VM-82 | R17 |
+| [VM-83](#vm-83-remove-the-old-sign-in) | Remove the old sign-in | backend-engineer | M | 10 | VM-81, VM-82, VM-94 | R17 |
 | [VM-84](#vm-84-refuse-impossible-dates-and-name-things-exactly) | Refuse impossible dates and name things exactly | backend-engineer | M | 10 | VM-80 | R1, R4, R6, R12 |
 | [VM-85](#vm-85-make-errors-traceable-and-waiting-safe) | Make errors traceable and waiting safe | backend-engineer | L | 10 | VM-84 | T8 |
 | [VM-86](#vm-86-show-decisions-names-and-finished-adjustments) | Show decisions, names and finished adjustments | backend-engineer | M | 10 | VM-85 | R11, R16, R18 |
 | [VM-87](#vm-87-give-every-screen-a-way-on-and-a-way-back) | Give every screen a way on and a way back | frontend-engineer | L | 10 | VM-81 | Q5 |
 | [VM-88](#vm-88-make-the-lists-work-on-a-phone-and-keep-the-work) | Make the lists work on a phone and keep the work | frontend-engineer | L | 10 | VM-87, VM-86 | R11, R16 |
 | [VM-89](#vm-89-explain-the-files-and-the-words) | Explain the files and the words | frontend-engineer | M | 10 | VM-88 | R19 |
+| [VM-92](#vm-92-tidy-what-a-visitor-of-the-repository-sees) | Tidy what a visitor of the repository sees | lead | M | 10 | VM-75 | - |
 | [VM-90](#vm-90-test-the-whole-product-again) | Test the whole product again | qa-engineer | M | 11 | VM-83, VM-89 | T23, T24, T26 |
 | [VM-91](#vm-91-present-version-11) | Present version 1.1 | lead | M | 11 | VM-90, VM-92 | - |
-| [VM-92](#vm-92-tidy-what-a-visitor-of-the-repository-sees) | Tidy what a visitor of the repository sees | lead | M | 10 | VM-75 | - |
 | [VM-38](#vm-38-simulate-a-tax-portal) | Simulate a tax portal (optional) | backend-engineer | L | 8 | VM-37 | - |
 
 ## VM-01 Add the development plan
@@ -1138,13 +1140,26 @@ POST /api/sign-in, /api/sign-in/code and /api/sign-in/resend as designed, with t
   - No log line has a code, an address or a cookie value
   - The migration follows the three rules for going back to 1.0.0 in docs/design.md
 
+## VM-93 Let the browser tests use both ways to sign in
+
+The browser tests pass with the sign-in page of version 1 and with the one of version 1.1, so that the screens can change without touching them.
+
+- **Who and where:** qa-engineer, on `test/VM-93-let-the-browser-tests-use-both-ways-to-sign-in`, in `frontend/e2e/**`, `frontend/playwright.config.ts`, `docs/quality.md`
+- **Read first:** [design.md, accounts and sign in step by step r23 to r27](../design.md#accounts-and-sign-in-step-by-step-r23-to-r27), [quality.md](../quality.md)
+- **Tests that must exist and pass:** `demo.spec.ts`, `accessibility.spec.ts`
+- **Checked with:** `npm ci --no-audit --no-fund && npm run e2e`
+- **Accepted when:**
+  - Tests that only need a signed-in person sign in over the API with the code
+  - Tests about the demo use the link Explore the demo, the button of a role and the button Use this code when they are there, and the two old buttons when not
+  - No check of a result is weakened, and VM-83 removes the old way
+
 ## VM-79 Build the new sign-in screens
 
 The sign-in page is a form for email and password, then a page for the code. The demo roles have their own page, Explore the demo.
 
-- **Who and where:** frontend-engineer, on `feature/VM-79-build-the-new-sign-in-screens`, in `frontend/**`
+- **Who and where:** frontend-engineer, on `feature/VM-79-build-the-new-sign-in-screens`, in `frontend/src/**`, `frontend/public/**`, `frontend/index.html`, `frontend/vite.config.ts`
 - **Read first:** [design.md, accounts and sign in step by step r23 to r27](../design.md#accounts-and-sign-in-step-by-step-r23-to-r27), [security.md, who may do what](../security.md#who-may-do-what), [gaps.md](../status/gaps.md), [design.md, screens](../design.md#screens)
-- **Tests that must exist and pass:** `SignInScreen.test.tsx`, `CodeScreen.test.tsx`, `DemoScreen.test.tsx`, `signin.spec.ts`, `demo.spec.ts`, `accessibility.spec.ts`
+- **Tests that must exist and pass:** `SignInScreen.test.tsx`, `CodeScreen.test.tsx`, `DemoScreen.test.tsx`
 - **Checked with:** `npm ci --no-audit --no-fund && npm run check`, `npm ci --no-audit --no-fund && npm run e2e`
 - **Accepted when:**
   - The sign-in page has no ready-made users, only a quiet link to the demo in demo mode
@@ -1152,8 +1167,8 @@ The sign-in page is a form for email and password, then a page for the code. The
   - The code can be sent again after the waiting time, which the page shows
   - The demo page shows the code as the email that would have been sent, and a visitor is inside after two clicks
   - A password can be shown, an ended session is explained, and a signed-in person who opens the page is sent on
-  - All browser tests sign in through the new steps
   - Without demo mode, the accounts of the two hash settings can still sign in on this page until VM-83
+  - The browser tests pass without a change to them
 
 ## VM-80 Invite people, choose passwords and end sessions
 
@@ -1176,15 +1191,28 @@ The addresses for links, passwords, people and access events as designed.
 
 Forgot your password, Choose a password, Your account with an account menu, and People for the administrator.
 
-- **Who and where:** frontend-engineer, on `feature/VM-81-build-the-screens-for-accounts-and-people`, in `frontend/**`
+- **Who and where:** frontend-engineer, on `feature/VM-81-build-the-screens-for-accounts-and-people`, in `frontend/src/**`, `frontend/public/**`, `frontend/index.html`, `frontend/vite.config.ts`
 - **Read first:** [design.md, accounts and sign in step by step r23 to r27](../design.md#accounts-and-sign-in-step-by-step-r23-to-r27), [security.md, who may do what](../security.md#who-may-do-what), [gaps.md](../status/gaps.md), [design.md, screens](../design.md#screens)
-- **Tests that must exist and pass:** `AccountScreen.test.tsx`, `PeopleScreen.test.tsx`, `PasswordScreen.test.tsx`, `account.spec.ts`, `accessibility.spec.ts`
+- **Tests that must exist and pass:** `AccountScreen.test.tsx`, `PeopleScreen.test.tsx`, `PasswordScreen.test.tsx`
 - **Checked with:** `npm ci --no-audit --no-fund && npm run check`, `npm ci --no-audit --no-fund && npm run e2e`
 - **Accepted when:**
-  - The whole path from an invitation to the first sign-in works in a browser test with a real mail catcher
+  - The whole path from an invitation to the first sign-in was tried by hand with Mailpit, and VM-94 tests it in a browser
   - The account menu shows the name and role, and leads to Your account and Sign out
   - An administrator sees no button that the server would refuse
   - Disabling asks for confirmation and says what happens
+
+## VM-94 Test accounts and sign-in in a browser
+
+Browser tests with a real mail catcher for the sign-in with a code, an invitation, a new password and a disabled person.
+
+- **Who and where:** qa-engineer, on `test/VM-94-test-accounts-and-sign-in-in-a-browser`, in `frontend/e2e/**`, `frontend/playwright.config.ts`, `docs/quality.md`
+- **Read first:** [design.md, accounts and sign in step by step r23 to r27](../design.md#accounts-and-sign-in-step-by-step-r23-to-r27), [quality.md](../quality.md)
+- **Tests that must exist and pass:** `signin.spec.ts`, `account.spec.ts`, `accessibility.spec.ts`
+- **Checked with:** `npm ci --no-audit --no-fund && npm run e2e`
+- **Accepted when:**
+  - An invited person reads the email, chooses a password, signs in with the code, and is signed out when the administrator disables the account
+  - A wrong, an old and a used code are refused with the right sentence
+  - axe finds nothing on the new screens, and all of it works with the keyboard
 
 ## VM-82 Move the hosted checks to the new sign-in
 
@@ -1264,9 +1292,9 @@ The server side of the gaps B2, S7 and S12.
 
 The gaps S1, S6, S8, S10, S11 and S13 are closed: errors, unknown addresses, scroll, focus, times and next steps.
 
-- **Who and where:** frontend-engineer, on `fix/VM-87-give-every-screen-a-way-on-and-a-way-back`, in `frontend/**`
+- **Who and where:** frontend-engineer, on `fix/VM-87-give-every-screen-a-way-on-and-a-way-back`, in `frontend/src/**`, `frontend/public/**`, `frontend/index.html`, `frontend/vite.config.ts`
 - **Read first:** [gaps.md](../status/gaps.md), [design.md, screens](../design.md#screens)
-- **Tests that must exist and pass:** `ErrorScreen.test.tsx`, `NotFoundScreen.test.tsx`, `navigation.spec.ts`, `accessibility.spec.ts`
+- **Tests that must exist and pass:** `ErrorScreen.test.tsx`, `NotFoundScreen.test.tsx`
 - **Checked with:** `npm ci --no-audit --no-fund && npm run check`, `npm ci --no-audit --no-fund && npm run e2e`
 - **Accepted when:**
   - A screen that fails shows a page with a way back and never a stack trace
@@ -1279,9 +1307,9 @@ The gaps S1, S6, S8, S10, S11 and S13 are closed: errors, unknown addresses, scr
 
 The gaps S4, S5, S7, S12 and S15 are closed: cards on a phone, the selection and the filters survive a look at a record, decisions are visible, adjustments can be finished.
 
-- **Who and where:** frontend-engineer, on `feature/VM-88-make-the-lists-work-on-a-phone-and-keep-the-work`, in `frontend/**`
+- **Who and where:** frontend-engineer, on `feature/VM-88-make-the-lists-work-on-a-phone-and-keep-the-work`, in `frontend/src/**`, `frontend/public/**`, `frontend/index.html`, `frontend/vite.config.ts`
 - **Read first:** [gaps.md](../status/gaps.md), [design.md, screens](../design.md#screens)
-- **Tests that must exist and pass:** `RecordsScreen.test.tsx`, `SuppliersScreen.test.tsx`, `phone.spec.ts`, `accessibility.spec.ts`
+- **Tests that must exist and pass:** `RecordsScreen.test.tsx`, `SuppliersScreen.test.tsx`
 - **Checked with:** `npm ci --no-audit --no-fund && npm run check`, `npm ci --no-audit --no-fund && npm run e2e`
 - **Accepted when:**
   - At 375 pixels every list shows the reference, the result, the amount and the reason without sideways scrolling
@@ -1294,7 +1322,7 @@ The gaps S4, S5, S7, S12 and S15 are closed: cards on a phone, the selection and
 
 The gaps S14, S16 and S17 are closed: a Help page, help in the upload dialog, a month picker, and plain sentences for earlier versions.
 
-- **Who and where:** frontend-engineer, on `feature/VM-89-explain-the-files-and-the-words`, in `frontend/**`
+- **Who and where:** frontend-engineer, on `feature/VM-89-explain-the-files-and-the-words`, in `frontend/src/**`, `frontend/public/**`, `frontend/index.html`, `frontend/vite.config.ts`
 - **Read first:** [gaps.md](../status/gaps.md), [design.md, files it reads](../design.md#files-it-reads)
 - **Tests that must exist and pass:** `HelpScreen.test.tsx`, `UploadDialog.test.tsx`, `Versions.test.tsx`
 - **Checked with:** `npm ci --no-audit --no-fund && npm run check`, `npm ci --no-audit --no-fund && npm run e2e`
@@ -1303,32 +1331,6 @@ The gaps S14, S16 and S17 are closed: a Help page, help in the upload dialog, a 
   - The month is chosen and not typed
   - Help explains the steps of a month, the results, the run and the VAT to claim
   - No screen shows the words none became
-
-## VM-90 Test the whole product again
-
-Attacks on the new sign-in by somebody who did not write it, an upgrade of a filled database of 1.0.0, and the speed measured again.
-
-- **Who and where:** qa-engineer, on `test/VM-90-test-the-whole-product-again`, in `backend/src/test/**`, `frontend/e2e/**`, `docs/quality.md`, `docs/benchmarks/**`, `.github/workflows/checks.yml`, `backend/pom.xml`
-- **Read first:** [gaps.md](../status/gaps.md), [quality.md](../quality.md)
-- **Tests that must exist and pass:** `UpgradeIT`, `SignInAttackIT`
-- **Checked with:** `mvnw -B -ntp verify`, `npm ci --no-audit --no-fund && npm run e2e`
-- **Accepted when:**
-  - A filled database of version 1 is upgraded, and every record, approval and history event is still there. The application of 1.0.0 then starts on it, signs in and resets
-  - Each new High threat has a test that was seen failing without its protection
-  - The coverage of the server is measured in CI and written down as a number, not as a target
-  - The speed of Q3 is measured again and still meets its targets
-
-## VM-91 Present version 1.1
-
-A README that shows the product with pictures in the first minute, and documents that match the code of 1.1.0.
-
-- **Who and where:** lead, on `docs/VM-91-present-version-1-1`, in `README.md`, `CHANGELOG.md`, `docs/**`, `backend/pom.xml`, `frontend/package.json`, `frontend/package-lock.json`
-- **Read first:** [delivery.md](../delivery.md)
-- **Checked with:** `node scripts/check-docs.mjs`
-- **Accepted when:**
-  - The README has current pictures, the main numbers, how to start it, and how sign-in works
-  - Every High and Medium gap is closed or has a reason in docs/status/gaps.md
-  - No document describes the old sign-in
 
 ## VM-92 Tidy what a visitor of the repository sees
 
@@ -1342,6 +1344,33 @@ The gaps P4, P7, P9 and P10 are closed: a short first page of the documents, no 
   - The notes for interviews are outside the repository, and nothing links to them
   - No document calls itself a draft or names Hibernate as a part of the application
   - Only branches and working copies whose work is merged are removed
+
+## VM-90 Test the whole product again
+
+Attacks on the new sign-in by somebody who did not write it, an upgrade of a filled database of 1.0.0, and the speed measured again.
+
+- **Who and where:** qa-engineer, on `test/VM-90-test-the-whole-product-again`, in `backend/src/test/**`, `frontend/e2e/**`, `docs/quality.md`, `docs/benchmarks/**`, `.github/workflows/checks.yml`, `backend/pom.xml`
+- **Read first:** [gaps.md](../status/gaps.md), [quality.md](../quality.md)
+- **Tests that must exist and pass:** `UpgradeIT`, `SignInAttackIT`, `phone.spec.ts`, `navigation.spec.ts`
+- **Checked with:** `mvnw -B -ntp verify`, `npm ci --no-audit --no-fund && npm run e2e`
+- **Accepted when:**
+  - A filled database of version 1 is upgraded, and every record, approval and history event is still there. The application of 1.0.0 then starts on it, signs in and resets
+  - Each new High threat has a test that was seen failing without its protection
+  - The coverage of the server is measured in CI and written down as a number, not as a target
+  - The speed of Q3 is measured again and still meets its targets
+  - Browser tests show the lists at 375 pixels, the focus and scroll after a change of the screen, and the way back from a record with filters and selection
+
+## VM-91 Present version 1.1
+
+A README that shows the product with pictures in the first minute, and documents that match the code of 1.1.0.
+
+- **Who and where:** lead, on `docs/VM-91-present-version-1-1`, in `README.md`, `CHANGELOG.md`, `docs/**`, `backend/pom.xml`, `frontend/package.json`, `frontend/package-lock.json`
+- **Read first:** [delivery.md](../delivery.md)
+- **Checked with:** `node scripts/check-docs.mjs`
+- **Accepted when:**
+  - The README has current pictures, the main numbers, how to start it, and how sign-in works
+  - Every High and Medium gap is closed or has a reason in docs/status/gaps.md
+  - No document describes the old sign-in
 
 ## VM-38 Simulate a tax portal
 

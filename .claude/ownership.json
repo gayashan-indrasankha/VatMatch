@@ -6,7 +6,7 @@
     "frontend/src/features/sign-in/SignInScreen.tsx", "frontend/src/features/history/HistoryScreen.tsx", "frontend/src/test/server.ts"
   ],
   "matching-engineer": ["backend/src/*/java/lk/vatmatch/matching/**", "docs/learn/matching.md"],
-  "frontend-engineer": ["frontend/**", "docs/learn/**"],
+  "frontend-engineer": ["frontend/**", "!frontend/e2e/**"],
   "qa-engineer": [
     "backend/src/test/**", "!backend/src/test/java/lk/vatmatch/matching/**", "backend/src/main/java/lk/vatmatch/demo/generator/**",
     "backend/pom.xml", "frontend/e2e/**", "frontend/playwright.config.ts", "frontend/package.json", "frontend/package-lock.json",

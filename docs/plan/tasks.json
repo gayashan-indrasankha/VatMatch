@@ -1199,6 +1199,41 @@
       ]
     },
     {
+      "id": "VM-93",
+      "title": "Let the browser tests use both ways to sign in",
+      "kind": "test",
+      "epic": "Accounts",
+      "day": 9,
+      "agent": "qa-engineer",
+      "size": "S",
+      "after": [
+        "VM-78"
+      ],
+      "covers": [],
+      "files": [
+        "frontend/e2e/**",
+        "frontend/playwright.config.ts",
+        "docs/quality.md"
+      ],
+      "read": [
+        "docs/design.md#accounts-and-sign-in-step-by-step-r23-to-r27",
+        "docs/quality.md"
+      ],
+      "deliver": "The browser tests pass with the sign-in page of version 1 and with the one of version 1.1, so that the screens can change without touching them",
+      "accept": [
+        "Tests that only need a signed-in person sign in over the API with the code",
+        "Tests about the demo use the link Explore the demo, the button of a role and the button Use this code when they are there, and the two old buttons when not",
+        "No check of a result is weakened, and VM-83 removes the old way"
+      ],
+      "tests": [
+        "demo.spec.ts",
+        "accessibility.spec.ts"
+      ],
+      "verify": [
+        "browser"
+      ]
+    },
+    {
       "id": "VM-79",
       "title": "Build the new sign-in screens",
       "kind": "feature",
@@ -1207,14 +1242,18 @@
       "agent": "frontend-engineer",
       "size": "L",
       "after": [
-        "VM-78"
+        "VM-78",
+        "VM-93"
       ],
       "covers": [
         "R23",
         "R19"
       ],
       "files": [
-        "frontend/**"
+        "frontend/src/**",
+        "frontend/public/**",
+        "frontend/index.html",
+        "frontend/vite.config.ts"
       ],
       "read": [
         "docs/design.md#accounts-and-sign-in-step-by-step-r23-to-r27",
@@ -1229,16 +1268,13 @@
         "The code can be sent again after the waiting time, which the page shows",
         "The demo page shows the code as the email that would have been sent, and a visitor is inside after two clicks",
         "A password can be shown, an ended session is explained, and a signed-in person who opens the page is sent on",
-        "All browser tests sign in through the new steps",
-        "Without demo mode, the accounts of the two hash settings can still sign in on this page until VM-83"
+        "Without demo mode, the accounts of the two hash settings can still sign in on this page until VM-83",
+        "The browser tests pass without a change to them"
       ],
       "tests": [
         "SignInScreen.test.tsx",
         "CodeScreen.test.tsx",
-        "DemoScreen.test.tsx",
-        "signin.spec.ts",
-        "demo.spec.ts",
-        "accessibility.spec.ts"
+        "DemoScreen.test.tsx"
       ],
       "verify": [
         "frontend",
@@ -1318,7 +1354,10 @@
         "R25"
       ],
       "files": [
-        "frontend/**"
+        "frontend/src/**",
+        "frontend/public/**",
+        "frontend/index.html",
+        "frontend/vite.config.ts"
       ],
       "read": [
         "docs/design.md#accounts-and-sign-in-step-by-step-r23-to-r27",
@@ -1328,7 +1367,7 @@
       ],
       "deliver": "Forgot your password, Choose a password, Your account with an account menu, and People for the administrator",
       "accept": [
-        "The whole path from an invitation to the first sign-in works in a browser test with a real mail catcher",
+        "The whole path from an invitation to the first sign-in was tried by hand with Mailpit, and VM-94 tests it in a browser",
         "The account menu shows the name and role, and leads to Your account and Sign out",
         "An administrator sees no button that the server would refuse",
         "Disabling asks for confirmation and says what happens"
@@ -1336,12 +1375,50 @@
       "tests": [
         "AccountScreen.test.tsx",
         "PeopleScreen.test.tsx",
-        "PasswordScreen.test.tsx",
+        "PasswordScreen.test.tsx"
+      ],
+      "verify": [
+        "frontend",
+        "browser"
+      ]
+    },
+    {
+      "id": "VM-94",
+      "title": "Test accounts and sign-in in a browser",
+      "kind": "test",
+      "epic": "Accounts",
+      "day": 9,
+      "agent": "qa-engineer",
+      "size": "M",
+      "after": [
+        "VM-81"
+      ],
+      "covers": [
+        "R23",
+        "R24",
+        "R25"
+      ],
+      "files": [
+        "frontend/e2e/**",
+        "frontend/playwright.config.ts",
+        "docs/quality.md"
+      ],
+      "read": [
+        "docs/design.md#accounts-and-sign-in-step-by-step-r23-to-r27",
+        "docs/quality.md"
+      ],
+      "deliver": "Browser tests with a real mail catcher for the sign-in with a code, an invitation, a new password and a disabled person",
+      "accept": [
+        "An invited person reads the email, chooses a password, signs in with the code, and is signed out when the administrator disables the account",
+        "A wrong, an old and a used code are refused with the right sentence",
+        "axe finds nothing on the new screens, and all of it works with the keyboard"
+      ],
+      "tests": [
+        "signin.spec.ts",
         "account.spec.ts",
         "accessibility.spec.ts"
       ],
       "verify": [
-        "frontend",
         "browser"
       ]
     },
@@ -1400,7 +1477,8 @@
       "size": "M",
       "after": [
         "VM-81",
-        "VM-82"
+        "VM-82",
+        "VM-94"
       ],
       "covers": [
         "R17"
@@ -1586,7 +1664,10 @@
         "Q5"
       ],
       "files": [
-        "frontend/**"
+        "frontend/src/**",
+        "frontend/public/**",
+        "frontend/index.html",
+        "frontend/vite.config.ts"
       ],
       "read": [
         "docs/status/gaps.md",
@@ -1602,9 +1683,7 @@
       ],
       "tests": [
         "ErrorScreen.test.tsx",
-        "NotFoundScreen.test.tsx",
-        "navigation.spec.ts",
-        "accessibility.spec.ts"
+        "NotFoundScreen.test.tsx"
       ],
       "verify": [
         "frontend",
@@ -1628,7 +1707,10 @@
         "R16"
       ],
       "files": [
-        "frontend/**"
+        "frontend/src/**",
+        "frontend/public/**",
+        "frontend/index.html",
+        "frontend/vite.config.ts"
       ],
       "read": [
         "docs/status/gaps.md",
@@ -1644,9 +1726,7 @@
       ],
       "tests": [
         "RecordsScreen.test.tsx",
-        "SuppliersScreen.test.tsx",
-        "phone.spec.ts",
-        "accessibility.spec.ts"
+        "SuppliersScreen.test.tsx"
       ],
       "verify": [
         "frontend",
@@ -1668,7 +1748,10 @@
         "R19"
       ],
       "files": [
-        "frontend/**"
+        "frontend/src/**",
+        "frontend/public/**",
+        "frontend/index.html",
+        "frontend/vite.config.ts"
       ],
       "read": [
         "docs/status/gaps.md",
@@ -1689,86 +1772,6 @@
       "verify": [
         "frontend",
         "browser"
-      ]
-    },
-    {
-      "id": "VM-90",
-      "title": "Test the whole product again",
-      "kind": "test",
-      "epic": "Gaps",
-      "day": 11,
-      "agent": "qa-engineer",
-      "size": "M",
-      "after": [
-        "VM-83",
-        "VM-89"
-      ],
-      "covers": [
-        "T23",
-        "T24",
-        "T26"
-      ],
-      "files": [
-        "backend/src/test/**",
-        "frontend/e2e/**",
-        "docs/quality.md",
-        "docs/benchmarks/**",
-        ".github/workflows/checks.yml",
-        "backend/pom.xml"
-      ],
-      "read": [
-        "docs/status/gaps.md",
-        "docs/quality.md"
-      ],
-      "deliver": "Attacks on the new sign-in by somebody who did not write it, an upgrade of a filled database of 1.0.0, and the speed measured again",
-      "accept": [
-        "A filled database of version 1 is upgraded, and every record, approval and history event is still there. The application of 1.0.0 then starts on it, signs in and resets",
-        "Each new High threat has a test that was seen failing without its protection",
-        "The coverage of the server is measured in CI and written down as a number, not as a target",
-        "The speed of Q3 is measured again and still meets its targets"
-      ],
-      "tests": [
-        "UpgradeIT",
-        "SignInAttackIT"
-      ],
-      "verify": [
-        "backend",
-        "browser"
-      ]
-    },
-    {
-      "id": "VM-91",
-      "title": "Present version 1.1",
-      "kind": "docs",
-      "epic": "Gaps",
-      "day": 11,
-      "agent": "lead",
-      "size": "M",
-      "after": [
-        "VM-90",
-        "VM-92"
-      ],
-      "covers": [],
-      "files": [
-        "README.md",
-        "CHANGELOG.md",
-        "docs/**",
-        "backend/pom.xml",
-        "frontend/package.json",
-        "frontend/package-lock.json"
-      ],
-      "read": [
-        "docs/delivery.md"
-      ],
-      "deliver": "A README that shows the product with pictures in the first minute, and documents that match the code of 1.1.0",
-      "accept": [
-        "The README has current pictures, the main numbers, how to start it, and how sign-in works",
-        "Every High and Medium gap is closed or has a reason in docs/status/gaps.md",
-        "No document describes the old sign-in"
-      ],
-      "tests": [],
-      "verify": [
-        "docs"
       ]
     },
     {
@@ -1810,6 +1813,89 @@
       "verify": [
         "docs",
         "scripts"
+      ]
+    },
+    {
+      "id": "VM-90",
+      "title": "Test the whole product again",
+      "kind": "test",
+      "epic": "Gaps",
+      "day": 11,
+      "agent": "qa-engineer",
+      "size": "M",
+      "after": [
+        "VM-83",
+        "VM-89"
+      ],
+      "covers": [
+        "T23",
+        "T24",
+        "T26"
+      ],
+      "files": [
+        "backend/src/test/**",
+        "frontend/e2e/**",
+        "docs/quality.md",
+        "docs/benchmarks/**",
+        ".github/workflows/checks.yml",
+        "backend/pom.xml"
+      ],
+      "read": [
+        "docs/status/gaps.md",
+        "docs/quality.md"
+      ],
+      "deliver": "Attacks on the new sign-in by somebody who did not write it, an upgrade of a filled database of 1.0.0, and the speed measured again",
+      "accept": [
+        "A filled database of version 1 is upgraded, and every record, approval and history event is still there. The application of 1.0.0 then starts on it, signs in and resets",
+        "Each new High threat has a test that was seen failing without its protection",
+        "The coverage of the server is measured in CI and written down as a number, not as a target",
+        "The speed of Q3 is measured again and still meets its targets",
+        "Browser tests show the lists at 375 pixels, the focus and scroll after a change of the screen, and the way back from a record with filters and selection"
+      ],
+      "tests": [
+        "UpgradeIT",
+        "SignInAttackIT",
+        "phone.spec.ts",
+        "navigation.spec.ts"
+      ],
+      "verify": [
+        "backend",
+        "browser"
+      ]
+    },
+    {
+      "id": "VM-91",
+      "title": "Present version 1.1",
+      "kind": "docs",
+      "epic": "Gaps",
+      "day": 11,
+      "agent": "lead",
+      "size": "M",
+      "after": [
+        "VM-90",
+        "VM-92"
+      ],
+      "covers": [],
+      "files": [
+        "README.md",
+        "CHANGELOG.md",
+        "docs/**",
+        "backend/pom.xml",
+        "frontend/package.json",
+        "frontend/package-lock.json"
+      ],
+      "read": [
+        "docs/delivery.md"
+      ],
+      "deliver": "A README that shows the product with pictures in the first minute, and documents that match the code of 1.1.0",
+      "accept": [
+        "The README has current pictures, the main numbers, how to start it, and how sign-in works",
+        "Every High and Medium gap is closed or has a reason in docs/status/gaps.md",
+        "No document describes the old sign-in"
+      ],
+      "tests": [],
+      "verify": [
+        "docs"
       ]
     },
     {
