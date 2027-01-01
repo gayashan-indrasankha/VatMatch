@@ -733,8 +733,20 @@
       "tests": [], "verify": ["docs"]
     },
     {
+      "id": "VM-71", "title": "Remove the unused Hibernate", "kind": "fix", "epic": "Release", "day": 6,
+      "agent": "lead", "size": "S", "after": ["VM-70"], "covers": [],
+      "files": ["backend/pom.xml", "backend/src/main/resources/application.properties", "docs/**"],
+      "read": ["docs/decisions.md#what-became-of-decisions-7-and-16"],
+      "deliver": "A build that holds only the libraries that the code uses",
+      "accept": [
+        "The build has no Hibernate and no JPA, and every backend test passes",
+        "The decisions name what Gayashan decided on 1 January 2027, and no document says that the library is still there"
+      ],
+      "tests": [], "verify": ["backend", "docs"]
+    },
+    {
       "id": "VM-34", "title": "Go live", "kind": "build", "epic": "Release", "day": 6,
-      "agent": "platform-engineer", "size": "M", "after": ["VM-29", "VM-32", "VM-33", "VM-61", "VM-62", "VM-63", "VM-70"], "covers": ["R19"],
+      "agent": "platform-engineer", "size": "M", "after": ["VM-29", "VM-32", "VM-33", "VM-61", "VM-62", "VM-63", "VM-70", "VM-71"], "covers": ["R19"],
       "files": [".github/workflows/**", "deploy/**", "docs/runbook.md"],
       "read": ["docs/delivery.md#releasing", "docs/delivery.md#watching-it-run"],
       "deliver": "The public address, running the image that staging tested",
