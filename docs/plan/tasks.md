@@ -1095,7 +1095,7 @@ Sessions live in PostgreSQL through Spring Session JDBC, survive a restart, end 
 
 - **Who and where:** backend-engineer, on `feature/VM-76-keep-sessions-in-the-database`, in `backend/**`, `frontend/src/api/schema.d.ts`, `docs/api.yaml`, `docs/schema.sql`, `docs/security.md`
 - **Read first:** [design.md, accounts and sign in step by step r23 to r27](../design.md#accounts-and-sign-in-step-by-step-r23-to-r27), [security.md, who may do what](../security.md#who-may-do-what), [gaps.md](../status/gaps.md)
-- **Tests that must exist and pass:** `SessionIT`, `SignInIT`, `SchemaDocumentIT`
+- **Tests that must exist and pass:** `SessionIT`, `SignInIT`, `SchemaDocumentIT`, `DatabaseAwayIT`
 - **Checked with:** `mvnw -B -ntp verify`
 - **Accepted when:**
   - A session made by one application context works in a second one on the same database
@@ -1111,7 +1111,7 @@ Accounts have an email address, a state and the role ADMIN, the package mail sen
 
 - **Who and where:** backend-engineer, on `feature/VM-77-add-email-addresses-mail-sending-and-access-events`, in `backend/**`, `frontend/src/api/schema.d.ts`, `docs/api.yaml`, `docs/schema.sql`, `docs/security.md`, `compose.yaml`, `frontend/src/features/sign-in/SignInScreen.tsx`, `frontend/src/features/history/HistoryScreen.tsx`, `frontend/src/test/server.ts`
 - **Read first:** [design.md, accounts and sign in step by step r23 to r27](../design.md#accounts-and-sign-in-step-by-step-r23-to-r27), [security.md, who may do what](../security.md#who-may-do-what), [gaps.md](../status/gaps.md)
-- **Tests that must exist and pass:** `AccessEventIT`, `MailIT`, `StartupIT`, `RoleMatrixIT`, `DatabaseRulesIT`, `SchemaDocumentIT`
+- **Tests that must exist and pass:** `AccessEventIT`, `MailIT`, `StartupIT`, `RoleMatrixIT`, `DatabaseRulesIT`, `SchemaDocumentIT`, `SessionIT`
 - **Checked with:** `mvnw -B -ntp verify`, `npm ci --no-audit --no-fund && npm run check`
 - **Accepted when:**
   - Addresses are unique whatever their case, and a disabled or invited account cannot sign in
@@ -1122,6 +1122,9 @@ Accounts have an email address, a state and the role ADMIN, the package mail sen
   - A mail that cannot be sent leaves a log line without the address
   - Mailpit runs with docker compose up, and the tests use a mail server of their own
   - The migration follows the three rules for going back to 1.0.0 in docs/design.md
+  - Only the two simple types of a session value can be read from the database, and a test shows that another Java object is refused. The line about Java serialisation leaves the accepted risks
+  - docs/security.md says that somebody who can read the session tables could also approve with an open session of an approver, and names DatabaseAwayIT for T18
+  - If VATMATCH_ADMIN_EMAIL is changed later, the start creates no second administrator while an active one exists. If there is none, it stops with one sentence
 
 ## VM-78 Sign in with a code by email
 
@@ -1274,6 +1277,7 @@ The gaps B3, B4, B5, B8 and B14 are closed.
   - A lost database gives 503 with a code, and no query can wait for ever
   - An upload without a session or a CSRF header is refused before its body is stored
   - Scripts and styles are compressed, and files with a hash in their name are cached for a year. Pages and answers of the API are not
+  - What Tomcat writes to the log about a failed request goes through the same filter as our own lines, and has no value from the database (T19)
 
 ## VM-86 Show decisions, names and finished adjustments
 
