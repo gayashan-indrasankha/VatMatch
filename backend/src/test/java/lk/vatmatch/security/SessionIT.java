@@ -3,7 +3,10 @@ package lk.vatmatch.security;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.ObjectInputStream;
+import java.io.ObjectOutputStream;
+import java.io.Serializable;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.sql.DriverManager;
@@ -12,6 +15,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Stream;
 import lk.vatmatch.DatabaseTestBase;
 import lk.vatmatch.VatMatchApplication;
 import org.junit.jupiter.api.AfterAll;
@@ -20,6 +24,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.WebApplicationType;
 import org.springframework.boot.builder.SpringApplicationBuilder;
@@ -93,6 +98,43 @@ class SessionIT extends DatabaseTestBase {
     Long id =
         jdbc.queryForObject("SELECT id FROM app_user WHERE username = 'preparer'", Long.class);
     assertThat(held).isEqualTo(Map.of("accountId", id, "authVersion", 0));
+  }
+
+  /** Runs code of its own while Java builds it from bytes, as a harmful class would. */
+  static final class Intruder implements Serializable {
+    private static final long serialVersionUID = 1;
+    static boolean built;
+
+    private void readObject(ObjectInputStream in) {
+      built = true;
+    }
+  }
+
+  static Stream<Serializable> otherValues() {
+    return Stream.of(new Intruder(), "1", new HashMap<>(), new long[] {1}, Double.valueOf(1));
+  }
+
+  @ParameterizedTest
+  @MethodSource("otherValues")
+  void anythingElseThanTheTwoSimpleTypesIsRefusedAndEndsTheSession(Serializable value)
+      throws Exception {
+    Http.Who preparer = signInAsPreparer();
+    var bytes = new ByteArrayOutputStream();
+    try (var out = new ObjectOutputStream(bytes)) {
+      out.writeObject(value);
+    }
+    // What somebody who can write to the session tables could put there.
+    assertThat(
+            jdbc.update(
+                "UPDATE spring_session_attributes SET attribute_bytes = ?"
+                    + " WHERE attribute_name = 'accountId'",
+                bytes.toByteArray()))
+        .isEqualTo(1);
+    Intruder.built = false;
+
+    assertThat(me(http, preparer).statusCode()).isEqualTo(401);
+    assertThat(Intruder.built).as("no code of the object ran").isFalse();
+    assertThat(sessions()).isZero();
   }
 
   @Test
