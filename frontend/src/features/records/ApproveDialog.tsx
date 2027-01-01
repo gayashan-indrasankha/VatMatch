@@ -27,7 +27,7 @@ function failure(error: unknown): { text: string; signIn?: boolean } {
       const wait = error.retryAfter ? ` Try again in ${error.retryAfter} seconds.` : ' Try again in a moment.';
       return { text: `The server is busy with an upload, an approval or a reset. Nothing was approved.${wait}` };
     }
-    if (error.status === 507) return { text: `${error.problem?.detail ?? 'The demo is full.'} Nothing was approved. A reset of the demo empties it.` };
+    if (error.status === 507) return { text: `Nothing was approved. ${error.problem?.detail ?? 'The demo is full. Reset the demo to go on.'}` };
     if (error.status === 400) return { text: `${error.problem?.detail ?? 'The server refused the selection.'} Nothing was approved.` };
   }
   return { text: 'The approval got no answer from the server, so it is not known if it was saved. You can press the button again: the same decision is sent, so it cannot be approved twice.' };
