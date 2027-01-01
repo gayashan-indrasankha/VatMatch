@@ -132,6 +132,14 @@ describe('SuppliersScreen', () => {
     expect(screen.getByRole('link', { name: 'records' })).toHaveAttribute('href', '/months/2026-10/records');
   });
 
+  it('[R12] does not tell an approver to upload when no supplier has anything to check', async () => {
+    serve([]);
+    server.use(http.get('/api/me', () => HttpResponse.json({ username: 'kamala', displayName: 'Kamala', role: 'APPROVER' })));
+    renderApp('/months/2026-10/suppliers');
+    expect(await screen.findByText(/No supplier has anything to check in October 2026. A preparer uploads/)).toBeVisible();
+    expect(screen.queryByText(/Upload purchase records/)).toBeNull();
+  });
+
   it('[R12] says that the list could not be loaded and loads it again after Try again', async () => {
     let fail = true;
     server.use(http.get('/api/months/2026-10/supplier-list', () => (fail ? unexpected() : HttpResponse.json([ink]))), ...signedInHandlers());
