@@ -959,7 +959,7 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
-        /** @description Another import, approval or reset is still running (code BUSY) */
+        /** @description Another import, approval or reset is still running, or in demo mode a note waits for one (code BUSY) */
         Busy: {
             headers: {
                 /** @description Seconds to wait */
@@ -1404,6 +1404,7 @@ export interface operations {
                 };
             };
             413: components["responses"]["TooLarge"];
+            503: components["responses"]["Busy"];
             507: components["responses"]["DemoFull"];
         };
     };

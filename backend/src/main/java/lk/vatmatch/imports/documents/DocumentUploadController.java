@@ -2,8 +2,11 @@ package lk.vatmatch.imports.documents;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import lk.vatmatch.common.DemoFullException;
+import lk.vatmatch.common.LoggedErrors;
 import lk.vatmatch.common.Problems;
 import lk.vatmatch.history.Action;
+import lk.vatmatch.history.EventLimit;
 import lk.vatmatch.history.History;
 import lk.vatmatch.history.HistoryDetails;
 import lk.vatmatch.imports.UploadGate;
@@ -35,6 +38,7 @@ class DocumentUploadController {
   private final SupplierDocumentReader reader = new SupplierDocumentReader();
   private final DocumentImporter importer;
   private final History history;
+  private final EventLimit capacity;
   // The saved company row was checked against this setting when the application started.
   private final String companyTin;
 
@@ -42,10 +46,12 @@ class DocumentUploadController {
       UploadGate gate,
       DocumentImporter importer,
       History history,
+      EventLimit capacity,
       @Value("${vatmatch.company.tin:}") String companyTin) {
     this.gate = gate;
     this.importer = importer;
     this.history = history;
+    this.capacity = capacity;
     this.companyTin = companyTin;
   }
 
@@ -56,6 +62,8 @@ class DocumentUploadController {
   @ResponseStatus(HttpStatus.CREATED)
   ImportSummary upload(@RequestParam("file") MultipartFile file) {
     try (UploadGate.Place place = gate.enter()) {
+      // Before the file is read or judged, so a refused request leaves no event (T21).
+      capacity.requireRoom();
       String name = displayName(file.getOriginalFilename());
       DocumentUpload read;
       try {
@@ -81,6 +89,8 @@ class DocumentUploadController {
       } catch (BusyException busy) {
         // Waiting for the lock is not a refused file, so it is not history.
         throw busy;
+      } catch (DemoFullException full) {
+        throw full;
       } catch (RuntimeException failed) {
         refuse(name, "UNEXPECTED_ERROR");
         throw failed;
@@ -97,7 +107,9 @@ class DocumentUploadController {
               null, null, fileName, null, null, null, null, null, null, null, null, code, null,
               null, null, null, null, null, null, null, null));
     } catch (RuntimeException e) {
-      log.error("The history event of a refused import could not be saved", e);
+      log.error(
+          "The history event of a refused import could not be saved",
+          LoggedErrors.withoutMessages(e));
     }
   }
 

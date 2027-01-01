@@ -9,12 +9,12 @@ import { spawnSync } from 'node:child_process';
 
 const lib = new URL('./lib.sh', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1');
 
-function ask(fakeBody) {
+function ask(fakeBody, environment = '') {
   const dir = mkdtempSync(join(tmpdir(), 'fake-az-'));
   writeFileSync(join(dir, 'az'), `#!/usr/bin/env bash\n${fakeBody}\n`);
   chmodSync(join(dir, 'az'), 0o755);
   const path = dir.replace(/\\/g, '/');
-  return spawnSync('bash', ['-c', `d="${path}"; if command -v cygpath >/dev/null; then d="$(cygpath -u "$d")"; fi; export PATH="$d:$PATH"; source "${lib.replace(/\\/g, '/')}"; require_no_app g vatmatch-staging`], { encoding: 'utf8' });
+  return spawnSync('bash', ['-c', `d="${path}"; if command -v cygpath >/dev/null; then d="$(cygpath -u "$d")"; fi; export PATH="$d:$PATH"; source "${lib.replace(/\\/g, '/')}"; require_no_app g vatmatch-staging ${environment}`], { encoding: 'utf8' });
 }
 
 test('no application: the phase may go on', () => {
@@ -41,4 +41,10 @@ test('an answer that is not a number stops the phase', () => {
 
 test('an empty answer stops the phase', () => {
   assert.equal(ask('true').status, 1);
+});
+
+test('the command that is printed names the environment it was run for, as text and not as a variable', () => {
+  const r = ask('echo 1', 'production');
+  assert.match(r.stdout, /release\.sh production /);
+  assert.doesNotMatch(r.stdout, /\$\{/);
 });

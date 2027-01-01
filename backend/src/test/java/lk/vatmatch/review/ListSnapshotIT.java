@@ -101,6 +101,8 @@ class ListSnapshotIT extends ReviewTestBase {
                 "INSERT INTO review_note (record_ref, decision, on_run, written_by)"
                     + " VALUES ('PV-3', 'NO_ACTION', 3,"
                     + " (SELECT id FROM app_user WHERE username = 'preparer'));"
+                    + " "
+                    + ReviewApiIT.RESULT_CHANGED_IN_RUN_4
                     + " UPDATE match_result SET changed_in_run = 4 WHERE purchase_id = 3"));
 
     JsonNode history = read(asPreparer("/api/record-history", "recordRef", "PV-3"));

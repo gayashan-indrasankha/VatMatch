@@ -330,6 +330,7 @@ paths:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
         '413': { $ref: '#/components/responses/TooLarge' }
+        '503': { $ref: '#/components/responses/Busy' }
         '507': { $ref: '#/components/responses/DemoFull' }
 
   /api/record-history:
@@ -637,7 +638,7 @@ components:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
     Busy:
-      description: Another import, approval or reset is still running (code BUSY)
+      description: Another import, approval or reset is still running, or in demo mode a note waits for one (code BUSY)
       headers:
         Retry-After:
           description: Seconds to wait

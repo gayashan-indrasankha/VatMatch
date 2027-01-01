@@ -574,8 +574,21 @@
       "tests": [], "verify": ["docs", "frontend"]
     },
     {
+      "id": "VM-65", "title": "List the busy answer of notes", "kind": "docs", "epic": "Release", "day": 6,
+      "agent": "lead", "size": "S", "after": ["VM-64"], "covers": [],
+      "files": ["docs/api.yaml", "docs/design.md", "frontend/src/api/schema.d.ts"],
+      "read": ["docs/status/findings.md"],
+      "deliver": "docs/api.yaml lists 503 BUSY for POST /api/records/{id}/notes, which waits for the company lock in demo mode since VM-32",
+      "accept": [
+        "docs/api.yaml lists 503 BUSY for POST /api/records/{id}/notes",
+        "docs/design.md says that a note in demo mode takes the company lock too",
+        "frontend/src/api/schema.d.ts was made again from docs/api.yaml by the frontend engineer, so the frontend check passes"
+      ],
+      "tests": [], "verify": ["docs", "frontend"]
+    },
+    {
       "id": "VM-32", "title": "Fix what the review found", "kind": "fix", "epic": "Release", "day": 6,
-      "agent": "backend-engineer", "size": "M", "after": ["VM-31", "VM-64"], "covers": [],
+      "agent": "backend-engineer", "size": "M", "after": ["VM-31", "VM-64", "VM-65"], "covers": [],
       "files": ["backend/**"],
       "read": ["docs/quality.md#gates", "docs/security.md#when-something-is-found"],
       "deliver": "Fixes for every High and Medium finding in the backend outside the matching code, each with a test that failed first",
@@ -601,6 +614,7 @@
         "Sign out says so when it fails (3.4), the demo reset offers to sign in again after a 401 (3.5), and an approver is not told to upload (3.6)",
         "The upload dialog has a link to download each sample file from GET /api/demo/samples/{name}, as docs/design.md says (3.7, R19)",
         "A 507 DEMO_FULL answer shows the message of the server in the approval dialog, the upload dialog and the note form, and says that a reset empties the demo, with a test for each",
+        "A note that gets 503 BUSY, which the server gives in demo mode while another change holds the company lock, says that another change is running and to try again in a moment",
         "Each new test was seen failing without its fix"
       ],
       "tests": [], "verify": ["frontend"]
@@ -655,14 +669,78 @@
       "tests": [], "verify": ["docs"]
     },
     {
+      "id": "VM-66", "title": "Plan the last fixes before going live", "kind": "docs", "epic": "Release", "day": 6,
+      "agent": "lead", "size": "S", "after": ["VM-62"], "covers": [],
+      "files": ["docs/decisions.md", "docs/delivery.md"],
+      "read": ["docs/delivery.md#releasing"],
+      "deliver": "The tasks VM-67 to VM-70, and Gayashan's decision that production has its own identity",
+      "accept": [
+        "docs/decisions.md has the decision of 1 January 2027 that staging and production have separate identities for GitHub",
+        "docs/delivery.md says which identity may change what, and that demo mode empties an old restored copy",
+        "VM-34 waits for the new tasks and asks for the separate identity"
+      ],
+      "tests": [], "verify": ["docs"]
+    },
+    {
+      "id": "VM-67", "title": "Give the advice to reset only once", "kind": "fix", "epic": "Release", "day": 6,
+      "agent": "frontend-engineer", "size": "S", "after": ["VM-61", "VM-66"], "covers": [],
+      "files": ["frontend/src/**"],
+      "read": ["docs/api.yaml"],
+      "deliver": "One clear message on each screen when the demo is full",
+      "accept": [
+        "When the server answers 507 DEMO_FULL, the note form, the approval dialog and the upload dialog each give the advice to reset the demo once and not twice",
+        "The tests of the three use the texts that the server really sends, taken from the backend code"
+      ],
+      "tests": [], "verify": ["frontend"]
+    },
+    {
+      "id": "VM-68", "title": "Tell a full demo from a broken release", "kind": "fix", "epic": "Release", "day": 6,
+      "agent": "platform-engineer", "size": "S", "after": ["VM-33", "VM-62", "VM-66"], "covers": [],
+      "files": ["deploy/**", "docs/runbook.md"],
+      "read": ["docs/delivery.md#releasing"],
+      "deliver": "A smoke check that says what to do when the demo is full",
+      "accept": [
+        "When the preparer's approval is answered with 507 DEMO_FULL, deploy/smoke.mjs says that the demo is full and has to be reset, and does not count this as proof of the role check",
+        "deploy/release.sh still ends as failed in that case, because the role check is not proven. It says to reset the demo and to check again, and does not say that the release is broken or that going back helps",
+        "A test for each of the two failed before the fix"
+      ],
+      "tests": [], "verify": ["scripts"]
+    },
+    {
+      "id": "VM-69", "title": "Measure matching and speed again", "kind": "test", "epic": "Proof", "day": 6, "alone": true,
+      "agent": "qa-engineer", "size": "S", "after": ["VM-32", "VM-63", "VM-66"], "covers": ["Q1", "Q2", "Q3"],
+      "files": ["docs/benchmarks/**"],
+      "read": ["docs/quality.md#matching-evaluation-q1-q2-q6", "docs/quality.md#speed-q3"],
+      "deliver": "Both tables of the README measured on the finished matching code",
+      "accept": [
+        "The final evaluation ran again on the seeds 9001 to 9064, and its counts are compared with those of 661af7a. If a count differs, the matching changed: the task stops, nothing is published, and Gayashan decides, as docs/quality.md says",
+        "The speed was measured with nothing else running, as the median of five runs after two to warm up. A missed target is reported as missed",
+        "Both files name the commit, and no rule or test was changed for the numbers"
+      ],
+      "tests": [], "verify": ["docs"]
+    },
+    {
+      "id": "VM-70", "title": "Check the README before it is public", "kind": "docs", "epic": "Release", "day": 6,
+      "agent": "lead", "size": "S", "after": ["VM-33", "VM-67", "VM-68", "VM-69"], "covers": [],
+      "files": ["README.md", "docs/**"],
+      "read": ["docs/plan/roadmap.md#gates"],
+      "deliver": "A README and documents that fit the finished code, before strangers can read them",
+      "accept": [
+        "The README has the numbers of VM-69 and their commits, and no longer says that they have to be measured again",
+        "README and screens promise nothing that is not there",
+        "What README.md, docs/requirements.md, docs/design.md and docs/security.md say about behaviour was compared with the code. Each difference is corrected here or listed for VM-35 in docs/status/findings.md. A wrong promise on a screen becomes a new task"
+      ],
+      "tests": [], "verify": ["docs"]
+    },
+    {
       "id": "VM-34", "title": "Go live", "kind": "build", "epic": "Release", "day": 6,
-      "agent": "platform-engineer", "size": "M", "after": ["VM-29", "VM-32", "VM-33", "VM-61", "VM-62", "VM-63"], "covers": ["R19"],
+      "agent": "platform-engineer", "size": "M", "after": ["VM-29", "VM-32", "VM-33", "VM-61", "VM-62", "VM-63", "VM-70"], "covers": ["R19"],
       "files": [".github/workflows/**", "deploy/**", "docs/runbook.md"],
       "read": ["docs/delivery.md#releasing", "docs/delivery.md#watching-it-run"],
       "deliver": "The public address, running the image that staging tested",
       "accept": [
         "Production runs the image that staging runs, started by the workflow that is already on main, and /api/info shows its commit",
-        "The identity for GitHub can now also change the production application, but only from the environment production, which waits for Gayashan",
+        "Production has its own identity for GitHub. It works only from the environment production, which waits for Gayashan, and neither identity may change the application of the other",
         "Going back to the version before was tried and timed, and the time is in the runbook",
         "A backup was restored into an empty database and checked",
         "The main story works on the public address, and a workflow checks the address once a day",

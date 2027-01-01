@@ -137,18 +137,22 @@ class LogContentIT extends ImportTestBase {
       }
       api.get(preparer, "/api/records/" + record.path("id").asLong());
     }
-    if (recordToNote > 0) {
-      api.postJson(
-          preparer,
-          "/api/records/" + recordToNote + "/notes",
-          null,
-          "{\"decision\":\"ACCEPTED\",\"note\":\"" + NOTE_MARKER + "\"}");
-    }
+    // A decision that the server knows, so the note is really saved and its text passes the code
+    // that writes the note and its history event.
+    assertThat(recordToNote).as("the sample month has a record to write a note on").isPositive();
+    assertThat(
+            api.postJson(
+                    preparer,
+                    "/api/records/" + recordToNote + "/notes",
+                    null,
+                    "{\"decision\":\"ASKED_SUPPLIER\",\"note\":\"" + NOTE_MARKER + "\"}")
+                .status())
+        .isEqualTo(201);
     api.postJson(
         preparer,
         "/api/records/987654321/notes",
         null,
-        "{\"decision\":\"ACCEPTED\",\"note\":\"" + NOTE_MARKER + "\"}");
+        "{\"decision\":\"ASKED_SUPPLIER\",\"note\":\"" + NOTE_MARKER + "\"}");
     api.postJson(preparer, "/api/records/1/notes", null, "{\"note\":\"" + NOTE_MARKER);
 
     // Approving: refused for a preparer, refused for a wrong run, and done

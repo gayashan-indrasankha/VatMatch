@@ -136,6 +136,14 @@ describe('MonthScreen', () => {
     expect(await screen.findByText('Loading the month...')).toBeVisible();
   });
 
+  it('does not tell an approver to upload into an empty month', async () => {
+    serve(() => HttpResponse.json({ ...overview, waitingForApproval: { records: 0, vat: '0.00' }, mismatches: { records: 0, vat: '0.00' } }));
+    server.use(http.get('/api/me', () => HttpResponse.json({ username: 'kamala', displayName: 'Kamala', role: 'APPROVER' })));
+    renderApp('/months/2026-10');
+    expect(await screen.findByText(/no records in this month yet. A preparer uploads them/)).toBeVisible();
+    expect(screen.queryByText(/Upload purchase records/)).toBeNull();
+  });
+
   it('shows an empty month with the next step', async () => {
     serve(() => HttpResponse.json({ ...overview, waitingForApproval: { records: 0, vat: '0.00' }, mismatches: { records: 0, vat: '0.00' } }));
     renderApp('/months/2026-10');

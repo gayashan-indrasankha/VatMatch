@@ -20,18 +20,21 @@ public class UploadLimits {
   private final JdbcTemplate jdbc;
   private final long records;
   private final long documents;
+  private final long problems;
 
   UploadLimits(
       JdbcTemplate jdbc,
       @Value("${vatmatch.demo:false}") String demo,
       @Value("${vatmatch.limit.records:50000}") long records,
-      @Value("${vatmatch.limit.documents:50000}") long documents) {
+      @Value("${vatmatch.limit.documents:50000}") long documents,
+      @Value("${vatmatch.limit.problems:50000}") long problems) {
     this.jdbc = jdbc;
     // Read as ConditionalOnDemo reads it (ConditionalOnProperty ignores case): only "true" is demo
     // mode, not "on", "yes" or "1".
     boolean limited = "true".equalsIgnoreCase(demo);
     this.records = limited ? records : Long.MAX_VALUE;
     this.documents = limited ? documents : Long.MAX_VALUE;
+    this.problems = limited ? problems : Long.MAX_VALUE;
   }
 
   /** Refuses the whole upload when the saved purchase records would go above the limit. */
@@ -69,6 +72,28 @@ public class UploadLimits {
               + " supplier documents, and this upload would make it "
               + number(after)
               + ". Reset the demo, or upload fewer files.");
+    }
+  }
+
+  /**
+   * Refuses the whole upload when the rows and files that imports refused, which are saved as
+   * problems, would go above the limit. A file of broken rows adds nothing that the other limits
+   * count.
+   */
+  @Transactional(propagation = Propagation.MANDATORY)
+  public void checkRefused(int rejected) {
+    if (problems == Long.MAX_VALUE) {
+      return;
+    }
+    long after = count("SELECT count(*) FROM import_problem") + rejected;
+    if (after > problems) {
+      throw new FileRefusedException(
+          0,
+          "The demo keeps at most "
+              + number(problems)
+              + " rows and files that an import refused, and this upload would make it "
+              + number(after)
+              + ". Reset the demo, or fix the file first.");
     }
   }
 
