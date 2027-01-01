@@ -1,6 +1,6 @@
 # VatMatch: design
 
-Draft 2, 24 December 2026. **Approved by Gayashan on 24 December 2026.** This covers everything in [requirements.md](requirements.md). Numbers such as R14 and Q1 refer to it. What changed since draft 1 is listed [at the end](#what-changed-in-draft-2).
+First written on 24 December 2026. **Approved by Gayashan on 24 December 2026.** This covers everything in [requirements.md](requirements.md). Numbers such as R14 and Q1 refer to it.
 
 | For | Read |
 |---|---|
@@ -78,8 +78,6 @@ These patterns are here because each solves a problem VatMatch has. They are als
 | Plan, then write | `ImportPlan` in `imports` | What an upload would do is worked out in memory first, so it can be tested without a database and shown for confirmation (R2) |
 | Writer classes | `PurchaseWriter`, `DocumentWriter` in `imports` | The SQL that saves an upload is in one place |
 | Idempotent receiver | `approvals` | A repeated request returns the first answer (R15) |
-
-The `matching` package was reserved for the author to write by hand in draft 1. That rule is lifted. An agent may write it, but its pull requests need an explanation, an independent review and tests before they count as done (see [the learning plan](plan/interview.md)).
 
 ## Files it reads
 
@@ -294,11 +292,11 @@ One credit note takes 5,000.00 and 900.00 VAT off 26OCT_COL_00140.
 
 26OCT_COL_00190 is Not in your records.
 
-Two more examples cover the rules added in draft 2:
+Two more examples:
 
 | Situation | Answer |
 |---|---|
-| A credit note takes the whole Rs 0.90 off an invoice, and a record for Rs 0.90 has its number | `CREDIT_NOTE_NOT_DEDUCTED`, both. Draft 1 would have matched it |
+| A credit note takes the whole Rs 0.90 off an invoice, and a record for Rs 0.90 has its number | `CREDIT_NOTE_NOT_DEDUCTED`, both. |
 | Two used invoices, `A-1` and `A-01`, tidy to the same number, and a record has that number with other amounts | `INVOICE_ALREADY_USED`, naming `A-01`, whichever arrived first |
 
 ### What the trials showed
@@ -707,27 +705,3 @@ How it must behave:
 - **Width:** designed for a laptop. Sign in, Month and Record are made to fit a phone, and the long lists scroll sideways in their own box, because a visitor may open the link from a phone. No automatic test uses the size of a phone.
 - **Demo mode (R19)** adds three things: a button for each role on the sign-in screen, the sample files next to the file field in both upload dialogs, and **Reset the demo** on every page after signing in. The reset asks once and says that everybody's uploads go. Then it opens the Month screen of the newest month.
 - **Honesty line:** every screen shows the sentence from R20. The upload screen adds: "Upload made-up data only. Other visitors can see what you upload."
-
-## What changed in draft 2
-
-| Change | Why |
-|---|---|
-| The rule that the author writes `matching` by hand is gone | The brief lifts it, and asks for explanations, reviews and tests instead |
-| An invoice with nothing left never matches. Ties are settled by invoice number. A group of zeros becomes `0` | 542,672 random cases found 18,451 where draft 1 matched a fully credited invoice, and 7 where the answer depended on order. The corrected rules had neither in 543,327 cases |
-| `Difference` says net, VAT or both | R6 and R10 |
-| A list of possible invoices has at most 20 entries, and the matcher says which invoices are not in the records | A test with one supplier and one amount for 1,000 records and 1,000 invoices wrote a million rows |
-| The approver sees and confirms the supplier's amounts, the VAT to claim | Draft 1 showed one total and saved another. They could differ by a rupee for each record |
-| An upload that changes nothing starts no run | It would have cleared the approver's selection for no reason |
-| How the demo is reset, step by step | Draft 1 only named the button |
-| New package `runs`, and a table of which package may use which | Imports and matching can be built by two agents at once |
-| CSV: BOM, encoding, open quotes, row limit, repeated and foreign references, amount size | Draft 1 did not say what happens |
-| XML: namespace, currency on amounts, total check, contradicting files, direct children only | Draft 1 did not say what happens. `ID` appears several times in a UBL file |
-| Database: roles, matched pairs, supplier documents and approved records are now protected by constraints | Tests on PostgreSQL 18 showed that draft 1 let a preparer be saved as the approver, and let supplier invoices be overwritten |
-| New tables `record_change` and `review_note` | R21 and R22 |
-| New screen for what is not in the records, and places for the reset button and the sample files | R5, R7 and R19 |
-| What happens when the application starts | Draft 1 did not say where the company and the first accounts come from |
-| Approving: isolation level, lock timeout, repeated ids, key tied to the user | Tests with two sessions at once, which draft 1 had not run |
-| API: `info`, `notes`, `record-history`, `suppliers`, `waiting-credit-notes`, `imports/{id}/problems`, `samples`, search and filters. Money as text | R5, R10, R11, R19, R21, R22 |
-| ESLint replaced by Oxlint, springdoc 3.3.0 by 3.3.1 | typescript-eslint and TypeScript 7 cannot be installed together |
-| Trial numbers moved out | The scripts behind them are not in the repository |
-| Security, tests, delivery and decisions have their own documents | They grew, and different agents need them |

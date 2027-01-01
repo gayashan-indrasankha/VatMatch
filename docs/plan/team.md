@@ -1,6 +1,6 @@
 # VatMatch: the agent team
 
-Draft 2, 24 December 2026. This says who builds VatMatch, how the work runs in parallel, and how it continues after an interruption. The instructions of each agent are in [.claude/agents](../../.claude/agents), and the way the lead works is in the skill [orchestrate](../../.claude/skills/orchestrate/SKILL.md). This document explains them and does not repeat them.
+Written on 24 December 2026, before the build started. This says who builds VatMatch, how the work runs in parallel, and how it continues after an interruption. The instructions of each agent are in [.claude/agents](../../.claude/agents), and the way the lead works is in the skill [orchestrate](../../.claude/skills/orchestrate/SKILL.md). This document explains them and does not repeat them.
 
 ```mermaid
 flowchart TB
@@ -34,7 +34,7 @@ If something changes in a newer version, run `claude update` on Day 0 and then n
 
 ## The team
 
-The thirteen roles from the brief are covered by the lead and six agents. A seventh, the auditor, was added for version 1.1. More agents would mean more handovers and the same documents read more often.
+Thirteen roles are covered by the lead and six agents. A seventh, the auditor, was added for version 1.1. More agents would mean more handovers and the same documents read more often.
 
 | Agent | Covers these roles | Model | May change |
 |---|---|---|---|

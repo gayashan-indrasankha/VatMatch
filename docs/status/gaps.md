@@ -66,7 +66,7 @@ High means that it must not be shown to a user. Medium means that a careful read
 | P1 | High | The README has no picture of the product | VM-91 |
 | P2 | High | The public demo shows the design from before VM-74 | The release of 1.1.0 |
 | P3 | High | The repository had no description, topics or link to the demo | Done on 1 January 2027 |
-| P4 | High | Notes for interview practice are public and say nothing about the product | VM-92 |
+| P4 | High | Notes for interview practice are public and say nothing about the product | VM-92. They stay visible in the Git history, which is never rewritten |
 | P5 | Medium | The README does not say how much is tested, and there is no coverage number for the server | VM-90, VM-91 |
 | P6 | Medium | The README tells how the work was organised before it says what was hard to build | VM-91 |
 | P7 | Medium | The documents open as drafts of a plan, and a visitor cannot see which five matter | VM-92 |

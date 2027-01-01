@@ -1,6 +1,6 @@
 # VatMatch: the development lifecycle
 
-Draft 2, 24 December 2026. An Agentic Development Lifecycle (ADLC) has the same phases as any software project. Three things are different here:
+Written on 24 December 2026, before the build started. An Agentic Development Lifecycle (ADLC) has the same phases as any software project. Three things are different here:
 
 - **Agents do most of the work, so every phase ends with something a command or a person can check.** "The agent says it is finished" is never an exit.
 - **Phases overlap.** Design is fixed before code, but each task goes through building, testing, review and security by itself. Nothing waits for a big test phase at the end.
@@ -23,7 +23,7 @@ There are no sign-off forms, status meetings or separate documents for each phas
 | Phase | Good enough when | How it is checked | Gate | Finished when |
 |---|---|---|---|---|
 | 1 | Every claim is checked, or marked as open | Dependencies resolved together, SQL and XML tried, documentation read | G0 | Open points have an owner and a day |
-| 2 | Every requirement says when it is done, and nothing from the brief is missing | `check-docs.mjs`: each one has a task and a test | G0 | Gayashan approves |
+| 2 | Every requirement says when it is done, and nothing that Gayashan asked for is missing | `check-docs.mjs`: each one has a task and a test | G0 | Gayashan approves |
 | 3 | No task depends on a later one, and the first things to cut are named | `check-docs.mjs`, and a simulated schedule | G0 | Gayashan approves |
 | 4 | Each hard decision has an alternative and a price | The lock was tried with two sessions, the rules with 543,327 random cases | G0 | Gayashan approves |
 | 5 | The database refuses what must never happen, and the contract is valid | 21 attempts to break it on PostgreSQL 18, a contract linter, generated types that compile | G0 | Changed only by the lead from now on |
@@ -40,7 +40,7 @@ There are no sign-off forms, status meetings or separate documents for each phas
 | 11. Security | Show that each High threat is stopped | [security.md](../security.md) | `qa-engineer` attacks, `reviewer` reads | VM-10, VM-22, VM-27 and VM-28 |
 | 12. CI and delivery | Repeat everything on a clean computer, and build one image | VM-02 and VM-03 | `platform-engineer`, `qa-engineer` for the browser tests | VM-04, VM-19, VM-28 and VM-29 |
 | 13. Going live | Put the tested image on a public address, and be able to go back | G4, a yes from Gayashan | `platform-engineer` | VM-34, the runbook |
-| 14. After the release | Keep it running, honest and understandable | G6 | Lead, Gayashan | [Watching](../delivery.md#watching-it-run), [maintenance](../delivery.md#after-the-release), [the learning plan](interview.md) |
+| 14. After the release | Keep it running, honest and understandable | G6 | Lead, Gayashan | [Watching](../delivery.md#watching-it-run), [maintenance](../delivery.md#after-the-release) |
 
 | Phase | Good enough when | How it is checked | Gate | Finished when |
 |---|---|---|---|---|

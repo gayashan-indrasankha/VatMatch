@@ -1,6 +1,6 @@
 # VatMatch: Git, checks and hosting
 
-Draft 2, 24 December 2026. The first half says how work reaches GitHub. The second half says how it reaches the internet.
+First written on 24 December 2026. The first half says how work reaches GitHub. The second half says how it reaches the internet.
 
 ## Who appears on GitHub
 
@@ -245,5 +245,5 @@ The expected cost is zero. These numbers were read on 23 December 2026, some fro
 ## After the release
 
 - Once a month: read the Dependabot alerts, update what is needed in one pull request, and look at the cost. GitHub switches the daily check off after 60 days without activity in a public repository, so switch it on again if that happened.
-- Before an interview: open the public address, reset the demo, and read [the interview plan](plan/interview.md).
+- Before an interview: open the public address, and reset the demo.
 - A new feature starts the way the others did: a requirement, a decision if the design changes, a task, a pull request.

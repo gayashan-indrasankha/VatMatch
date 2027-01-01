@@ -66,4 +66,4 @@ When every task before a gate is merged:
 
 ## Talking to Gayashan
 
-Ask only when the answer changes scope, architecture, cost, a deadline or the release. Give a recommendation, and keep working on what does not depend on it. Say each day which learning note is ready to read (`docs/plan/interview.md`).
+Ask only when the answer changes scope, architecture, cost, a deadline or the release. Give a recommendation, and keep working on what does not depend on it.

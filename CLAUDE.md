@@ -26,7 +26,7 @@ Read the parts that a task names, not whole files.
 4. **A failing test is information.** Do not delete, skip or weaken it. If the test is wrong, say why, and let its owner change it.
 5. **Made-up data only.** No real invoices, names, TINs or copied formats.
 6. **No secrets** in files, commands, logs or messages. Do not open `.env`.
-7. **Look things up.** Before using a library feature, check its current documentation. This project uses versions that are newer than many examples: Spring Boot 4, Spring Security 7, Jackson 3, Hibernate 7, JUnit 6, React 19, TypeScript 7.
+7. **Look things up.** Before using a library feature, check its current documentation. This project uses versions that are newer than many examples: Spring Boot 4, Spring Security 7, Jackson 3, JUnit 6, React 19, TypeScript 7.
 8. **Stay in your own files** (`.claude/ownership.json`). If something else has to change, report it.
 9. **Simple first.** No feature, layer, library or setting that no requirement needs.
 
