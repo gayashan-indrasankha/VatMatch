@@ -106,7 +106,7 @@ The page of the API description (`/swagger-ui/**`) has the same policy. Opened o
 
 | Secret | Where it lives | Who can see it |
 |---|---|---|
-| Database password for staging, and for production from VM-34 on | Container Apps secret, set once by Gayashan | Gayashan |
+| Database passwords for staging and production, which differ | Container Apps secret, set once by Gayashan | Gayashan |
 | Hash of each account's password | Container Apps secret or environment setting | Gayashan. The demo passwords are public on purpose |
 | Azure sign-in for GitHub Actions | None. GitHub proves who it is with a short-lived token (OIDC) | Nobody |
 | Local database password | None. `compose.yaml` has a made-up one, and that database only answers on the PC it runs on | Everybody, on purpose |

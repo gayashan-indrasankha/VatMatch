@@ -446,7 +446,7 @@ Approving does not start a new run, because it does not change any other record'
 
 ## Resetting the demo, step by step (R19)
 
-Only in demo mode. Any signed-in visitor can press the button. The application also resets by itself when it starts and the last reset is more than 20 hours old, or when there has been none. It is 20 hours and not 24, so that the [daily check](delivery.md#watching-it-run), which comes with VM-34, wakes the application and does this, and not the first visitor of the day.
+Only in demo mode. Any signed-in visitor can press the button. The application also resets by itself when it starts and the last reset is more than 20 hours old, or when there has been none. It is 20 hours and not 24, so that the [daily check](delivery.md#watching-it-run) wakes the application and does this, and not the first visitor of the day.
 
 In one transaction:
 

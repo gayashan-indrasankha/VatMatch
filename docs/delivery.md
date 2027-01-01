@@ -40,7 +40,7 @@ No supplier document needs one, so the whole file is rejected with a
 clear reason instead of being cleaned up.
 ```
 
-**How many commits?** As many as there are real steps. A task usually has two to six, so version 1 will have roughly 100 to 150 on `main`. This is an estimate and never a target. For example, the pull request for reading supplier files could have these:
+**How many commits?** As many as there are real steps. A task usually has two to six, and the plan expected roughly 100 to 150 on `main`. On 1 January 2027 there were 420 without the merges, because there were more tasks than planned. The number was never a target. For example, the pull request for reading supplier files could have these:
 
 1. Read a supplier invoice from UBL XML
 2. Refuse XML files that contain a DOCTYPE
@@ -164,7 +164,7 @@ Staging runs since 26 December 2026, and production since 1 January 2027: https:
 | `SERVER_FORWARD_HEADERS_STRATEGY` | `native` on Azure, so that the application knows that the visitor uses HTTPS | No |
 | `VATMATCH_COMMIT` | The commit, set when the image is built | No |
 
-On the PC none of them has to be set, because the profile `local` has values for all of them. What the application does with them, and that it stops when one is missing, is in [design.md](design.md#when-the-application-starts).
+On the PC none of them has to be set, because the profile `local` has values for the database, the demo and the company. The others are only needed without demo mode, on Azure or in the image. What the application does with them, and that it stops when one is missing, is in [design.md](design.md#when-the-application-starts).
 
 On the PC, Docker needs care: only 2.5 GB of memory and 14.6 GB on `C:` were free when it was checked. Docker's data goes to `D:` (Settings, Resources, Advanced), and `.wslconfig` limits it to 4 GB of memory.
 

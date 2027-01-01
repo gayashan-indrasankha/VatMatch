@@ -786,7 +786,7 @@ A build that holds only the libraries that the code uses.
 - **Read first:** [decisions.md, what became of decisions 7 and 16](../decisions.md#what-became-of-decisions-7-and-16)
 - **Checked with:** `mvnw -B -ntp verify`, `node scripts/check-docs.mjs`
 - **Accepted when:**
-  - The build has no Hibernate ORM and no JPA, and every backend test passes
+  - The build has no Hibernate and no JPA, and every backend test passes
   - The decisions name what Gayashan decided on 1 January 2027, and no document says that the library is still there
 
 ## VM-34 Go live
@@ -853,13 +853,13 @@ A three-minute script that Gayashan can record in one take.
 
 The release notes and the final status in the log, ready to be tagged.
 
-- **Who and where:** lead, on `docs/VM-37-release-version-1-0-0`, in `CHANGELOG.md`, `backend/pom.xml`, `docs/status/**`, `README.md`
+- **Who and where:** lead, on `docs/VM-37-release-version-1-0-0`, in `CHANGELOG.md`, `backend/pom.xml`, `docs/api.yaml`, `docs/status/**`, `README.md`, `.github/workflows/release.yml`
 - **Read first:** [quality.md, gates](../quality.md#gates), [delivery.md, releasing](../delivery.md#releasing)
 - **Needs Gayashan's yes:** The final release (G6)
 - **Checked with:** `mvnw -B -ntp verify`, `node scripts/check-docs.mjs`, `node deploy/smoke.mjs production`
 - **Accepted when:**
   - The notes say what version 1.0.0 can do, what it cannot do, and where the measured numbers are
-  - The version in pom.xml is 1.0.0, so /api/info of the released image says it, and the README no longer says that the release is still to come
+  - The version in pom.xml and api.yaml is 1.0.0, so /api/info of the released image says it, and the README no longer says that the release is still to come
   - Every line of the last gate has its proof, except the ones about the release itself. Those are shown after the merge
 
 ## VM-41 Use the Azure regions the subscription allows

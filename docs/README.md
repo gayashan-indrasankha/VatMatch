@@ -97,7 +97,7 @@ What draft 1 said, what was tested, and what could not be checked is in [review.
     hooks/                  refuse forbidden commands and foreign files, show the state at the start
   .githooks/                check every commit and push on the PC
   .github/                  pull request template
-    workflows/              checks, the image and staging after a merge, release to production
+    workflows/              checks, the image and staging after a merge, release to production, the daily check
   scripts/                  task status and proof, checks for Git and documents, preflight, their tests
   docs/                     this folder
     learn/                  notes for the five core parts
