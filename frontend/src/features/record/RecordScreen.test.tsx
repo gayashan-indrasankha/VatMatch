@@ -67,6 +67,17 @@ describe('RecordScreen', () => {
     expect(await screen.findByText(/VAT to claim: Rs 1,799.00. This is the supplier's VAT, not yours./)).toBeVisible();
   });
 
+  it('[R11] marks the figures that are not the same when a number has one slip, and leaves both numbers whole', async () => {
+    const slipped: RecordRow = { ...row, invoiceNumber: '26OCT_COL_00113', result: 'MATCHED', reason: 'MISTYPED_NUMBER', difference: null, message: 'Your number is one slip away from 26OCT_COL_00131.' };
+    serve(() => HttpResponse.json(detail({ record: slipped, invoice: { ...invoice, number: '26OCT_COL_00131', netLeft: '40000.00', vatLeft: '7200.00', creditNotes: [] } })));
+    renderApp('/months/2026-10/records/2');
+    const table = await screen.findByRole('table', { name: "Your record and the supplier's invoice" });
+    const number = within(table).getByRole('row', { name: /^Invoice number/ });
+    expect(within(number).getAllByRole('cell').map((cell) => cell.textContent)).toEqual(['26OCT_COL_00113', '26OCT_COL_00131']);
+    expect(within(number).getAllByRole('mark').map((mark) => mark.textContent)).toEqual(['13', '31']);
+    expect(within(table).getAllByRole('mark')).toHaveLength(2);
+  });
+
   it('[R8] says how many invoices an unclear record could be, and that nothing is chosen', async () => {
     const unclear: RecordRow = { ...row, result: 'UNCLEAR', reason: 'SEVERAL_INVOICES_FIT', difference: null, message: 'Several invoices fit.' };
     const others = [1, 2].map((n): Invoice => ({ ...invoice, id: 20 + n, number: `INV-${n}`, creditNotes: [] }));
