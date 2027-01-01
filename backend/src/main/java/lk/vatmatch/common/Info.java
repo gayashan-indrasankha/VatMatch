@@ -9,5 +9,6 @@ public record Info(
   /**
    * A demo account. Its password is public on purpose, and the account exists only in demo mode.
    */
-  public record DemoAccount(String username, String password, String displayName, Role role) {}
+  public record DemoAccount(
+      String username, String email, String password, String displayName, Role role) {}
 }

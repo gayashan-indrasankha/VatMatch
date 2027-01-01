@@ -10,6 +10,11 @@ info:
     after the sign-in. The answer is then 401 with the code NOT_SIGNED_IN. Every request that changes something must repeat the value of the
     `XSRF-TOKEN` cookie in the `X-XSRF-TOKEN` header, or the answer is 403 with the code CSRF_TOKEN_MISSING.
 
+    A person signs in in two steps: POST /api/sign-in with the email address and the password, and then
+    POST /api/sign-in/code with the code that was sent. Between the two the browser holds the cookie
+    `VATMATCH_SIGN_IN`. It is not a session, and only the two addresses below /api/sign-in read it.
+    An answer 429 with the code TOO_MANY_ATTEMPTS has a `Retry-After` header with the seconds to wait.
+
     A path, query or body value that does not fit its schema is answered with 400 and the code INVALID_REQUEST,
     also where an endpoint does not list that answer. Any request can also be answered with 500 and the code
     UNEXPECTED_ERROR. The body never says more than that.
@@ -50,11 +55,142 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Info' }
 
+  /api/sign-in:
+    post:
+      tags: [Access]
+      operationId: signIn
+      summary: The first step, with the email address and the password (R23, R26)
+      description: |
+        If both are right, a code is sent to the address, and the answer sets the cookie VATMATCH_SIGN_IN
+        (HttpOnly, Secure, SameSite=Strict, path /api/sign-in). A demo account gets no email, and the code is
+        in the answer. A sign-in does not end an older one that still waits for its code.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Credentials' }
+      responses:
+        '202':
+          description: The code was sent. Nobody is signed in yet
+          headers:
+            Set-Cookie:
+              description: The cookie VATMATCH_SIGN_IN for the next step
+              schema: { type: string }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CodeSent' }
+        '400':
+          description: A field is missing or too long, has the character zero, or the password is longer than 72 bytes (code INVALID_REQUEST)
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '401':
+          description: |
+            The email address or the password is wrong (code NOT_SIGNED_IN). The same answer for an unknown
+            address, a wrong password, an invited or disabled account, a demo account outside demo mode, and a
+            person's account on a copy that cannot send emails.
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '413': { $ref: '#/components/responses/TooLarge' }
+        '429':
+          description: |
+            A limit was reached (code TOO_MANY_ATTEMPTS): wrong passwords for this address from this network
+            address, wrong passwords from this network address, or sign-ins started from it. After the right
+            password also: too many wrong codes or too many codes sent for the account.
+          headers:
+            Retry-After: { $ref: '#/components/headers/RetryAfter' }
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+
+  /api/sign-in/code:
+    post:
+      tags: [Access]
+      operationId: signInWithCode
+      summary: The second step, with the code (R23, R26)
+      description: |
+        A code works once, for 10 minutes and five tries. The right one starts a session and sets new SESSION
+        and XSRF-TOKEN cookies. A body that does not fit the schema does not use up a try.
+      security:
+        - pendingSignIn: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Code' }
+      responses:
+        '200':
+          description: Signed in
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401':
+          description: |
+            WRONG_CODE: the code is wrong, and another try is left.
+            NO_TRIES_LEFT: the fifth try was wrong, or all five were used before. Start again with the password.
+            SIGN_IN_OVER: there is no pending sign-in. The cookie is missing, the 10 minutes are over, the code
+            was already used, or the account changed. Start again with the password.
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '413': { $ref: '#/components/responses/TooLarge' }
+        '429':
+          description: The account had too many wrong codes (code TOO_MANY_ATTEMPTS)
+          headers:
+            Retry-After: { $ref: '#/components/headers/RetryAfter' }
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+
+  /api/sign-in/resend:
+    post:
+      tags: [Access]
+      operationId: resendCode
+      summary: Send a new code for the same sign-in (R23, R26)
+      description: |
+        The new code replaces the old one and works for 10 minutes. The five tries are not given back. It works
+        at most three times, and not within 30 seconds of the last code. It takes no body.
+      security:
+        - pendingSignIn: []
+      responses:
+        '202':
+          description: A new code was sent
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CodeSent' }
+        '401':
+          description: |
+            SIGN_IN_OVER: there is no pending sign-in, or the account changed.
+            NO_TRIES_LEFT: all five tries were used.
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '413': { $ref: '#/components/responses/TooLarge' }
+        '429':
+          description: |
+            A limit was reached (code TOO_MANY_ATTEMPTS). The last code was sent less than 30 seconds ago, all
+            three new codes were used (Retry-After is then the time until this sign-in ends), or the account had
+            too many wrong codes or codes sent.
+          headers:
+            Retry-After: { $ref: '#/components/headers/RetryAfter' }
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+
   /api/login:
     post:
       tags: [Access]
       operationId: login
-      summary: Sign in (R17)
+      summary: Sign in with a username and a password alone. Only until the screens have moved to /api/sign-in (R17)
+      description: |
+        Only the demo accounts in demo mode, and outside demo mode the two accounts of the settings. Every
+        other account is refused, also if it has the same username.
       security: []
       requestBody:
         required: true
@@ -67,9 +203,17 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/User' }
+        '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/NotSignedIn' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '413': { $ref: '#/components/responses/TooLarge' }
+        '429':
+          description: Too many wrong passwords for this username or from this network address (code TOO_MANY_ATTEMPTS)
+          headers:
+            Retry-After: { $ref: '#/components/headers/RetryAfter' }
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
 
   /api/logout:
     post:
@@ -559,6 +703,15 @@ components:
       type: apiKey
       in: cookie
       name: SESSION
+    pendingSignIn:
+      type: apiKey
+      in: cookie
+      name: VATMATCH_SIGN_IN
+
+  headers:
+    RetryAfter:
+      description: Seconds to wait
+      schema: { type: integer }
 
   parameters:
     Month:
@@ -691,9 +844,10 @@ components:
           items: { $ref: '#/components/schemas/DemoAccount' }
     DemoAccount:
       type: object
-      required: [username, password, displayName, role]
+      required: [username, email, password, displayName, role]
       properties:
         username: { type: string }
+        email: { type: string, description: The address to sign in with. Nothing is ever sent to it }
         password: { type: string }
         displayName: { type: string }
         role: { $ref: '#/components/schemas/Role' }
@@ -702,7 +856,30 @@ components:
       required: [username, password]
       properties:
         username: { type: string, maxLength: 100 }
-        password: { type: string, maxLength: 72 }
+        password: { type: string, maxLength: 72, description: At most 72 bytes in UTF-8 }
+    Credentials:
+      type: object
+      required: [email, password]
+      properties:
+        email: { type: string, maxLength: 254 }
+        password: { type: string, maxLength: 72, description: At most 72 bytes in UTF-8 }
+    Code:
+      type: object
+      required: [code]
+      properties:
+        code: { type: string, pattern: '^[0-9]{6}$' }
+    CodeSent:
+      type: object
+      required: [sentTo, resendAfterSeconds, demoCode]
+      properties:
+        sentTo:
+          type: string
+          description: The address with most of it hidden, for the screen
+          examples: ['n***@example.com']
+        resendAfterSeconds: { type: integer, description: How long to wait before a new code can be asked for }
+        demoCode:
+          type: [string, 'null']
+          description: The code itself, for a demo account only, which gets no email. Null for every other account
     User:
       type: object
       required: [username, displayName, role]
@@ -1169,7 +1346,8 @@ components:
         code:
           type: string
           enum: [INVALID_REQUEST, FILE_REFUSED, REMOVALS_NOT_CONFIRMED, NOT_SIGNED_IN, WRONG_ROLE, NOT_FOUND,
-                 CSRF_TOKEN_MISSING, NOT_A_MISMATCH, RECORDS_CHANGED, KEY_REUSED, TOO_LARGE, DEMO_FULL, BUSY, UNEXPECTED_ERROR]
+                 CSRF_TOKEN_MISSING, NOT_A_MISMATCH, RECORDS_CHANGED, KEY_REUSED, TOO_LARGE, DEMO_FULL, BUSY, UNEXPECTED_ERROR,
+                 TOO_MANY_ATTEMPTS, WRONG_CODE, SIGN_IN_OVER, NO_TRIES_LEFT]
     RemovalsProblem:
       allOf:
         - $ref: '#/components/schemas/Problem'

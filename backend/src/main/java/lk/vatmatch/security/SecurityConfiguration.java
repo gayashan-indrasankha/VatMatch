@@ -34,7 +34,7 @@ import org.springframework.web.servlet.FlashMapManager;
 /**
  * The rules of docs/security.md "Who may do what". The first rule that fits a request decides, and
  * the last one refuses everything, so an endpoint that a later task adds is closed until a rule
- * names it. Sign-in and sign-out are in {@link SignInController}.
+ * names it. Sign-in and sign-out are in {@link CodeSignInController} and {@link SignInController}.
  */
 @Configuration
 @EnableConfigurationProperties(Limits.class)
@@ -181,7 +181,12 @@ class SecurityConfiguration {
                 // Open to everybody
                 .requestMatchers(HttpMethod.GET, "/api/info")
                 .permitAll()
-                .requestMatchers(HttpMethod.POST, "/api/login")
+                .requestMatchers(
+                    HttpMethod.POST,
+                    "/api/login",
+                    "/api/sign-in",
+                    "/api/sign-in/code",
+                    "/api/sign-in/resend")
                 .permitAll()
                 .requestMatchers(
                     HttpMethod.GET,
