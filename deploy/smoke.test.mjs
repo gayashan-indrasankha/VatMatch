@@ -52,6 +52,8 @@ function fake(change = {}) {
       // As the server does: the demo's limit of history events is asked before the refusal is written into the history.
       if (url === '/api/approvals' && change.full) return send(507, { code: 'DEMO_FULL' });
       if (url === '/api/approvals') return role === 'APPROVER' || change.preparerMayApprove ? send(201, {}) : send(403, { code: 'WRONG_ROLE' });
+      // A refused note is not written into the history, so only an approver who got past the role rule meets the limit here.
+      if (url === '/api/records/2147483647/notes' && change.full && change.approverMayWrite) return send(507, { code: 'DEMO_FULL' });
       if (url === '/api/records/2147483647/notes') return role === 'PREPARER' || change.approverMayWrite ? send(201, {}) : send(403, { code: 'WRONG_ROLE' });
       return send(404, { code: 'NOT_FOUND' });
     });
@@ -126,6 +128,12 @@ test('the exit code is 3 when a full demo is the only problem, and 1 as soon as 
   assert.equal(await exitCode({ full: true }), 3);
   assert.equal(await exitCode({ full: true, unhealthy: true }), 1);
   assert.equal(await exitCode({ unhealthy: true }), 1);
+});
+
+test('an approver who meets the limit of a full demo got past the role rule, and that is not taken for a full demo', async () => {
+  const problems = await run({ full: true, approverMayWrite: true });
+  assert.match(problems.join('\n'), /APPROVER on POST \/api\/records\/2147483647\/notes got 507 DEMO_FULL, expected 403 WRONG_ROLE/);
+  assert.equal(await exitCode({ full: true, approverMayWrite: true }), 1);
 });
 
 test('the refused request of the preparer names no record that exists, so it cannot approve one even if the role check is broken', async () => {

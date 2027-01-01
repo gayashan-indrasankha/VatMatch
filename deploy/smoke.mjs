@@ -123,8 +123,9 @@ export async function smoke({ base, commit, wait = 120, say = console.log }) {
     const wrong = await request(jar, method, path, { body, headers });
     const problem = await wrong.json().catch(() => ({}));
     if (wrong.status === 403 && problem.code === 'WRONG_ROLE') ok(`${role} is refused ${method} ${path} with WRONG_ROLE`);
-    // A demo that holds its limit of history events answers 507 before it says who may do this. That proves nothing about the role.
-    else if (wrong.status === 507 && problem.code === 'DEMO_FULL') fail(`${FULL} (507 DEMO_FULL), so it is not proven that ${role} is refused ${method} ${path}. Reset the demo and check again`);
+    // A refused approval is written into the history, so a demo that holds its limit of events answers 507 before it says who may approve.
+    // That proves nothing about the role. A refused note is not written, so an approver who gets 507 was let through, and that is a real problem.
+    else if (role === 'PREPARER' && wrong.status === 507 && problem.code === 'DEMO_FULL') fail(`${FULL} (507 DEMO_FULL), so it is not proven that ${role} is refused ${method} ${path}. Reset the demo and check again`);
     else fail(`${role} on ${method} ${path} got ${wrong.status} ${problem.code ?? ''}, expected 403 WRONG_ROLE`);
     await request(jar, 'POST', '/api/logout');
   }
