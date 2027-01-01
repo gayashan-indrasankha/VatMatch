@@ -18,8 +18,11 @@ COPY backend/mvnw backend/pom.xml ./
 RUN sh mvnw -B -ntp dependency:go-offline
 COPY backend/src src
 COPY --from=screens /build/dist src/main/resources/static
+# The jar is renamed, so that the image builds whatever version pom.xml names (1.0.0-SNAPSHOT or 1.0.0). /api/info reads the version from inside the jar.
 RUN sh mvnw -B -ntp -DskipTests package \
-   && java -Djarmode=tools -jar target/*-SNAPSHOT.jar extract --layers --destination /layers
+   && test "$(ls target/*.jar | wc -l)" = 1 \
+   && mv target/*.jar target/app.jar \
+   && java -Djarmode=tools -jar target/app.jar extract --layers --destination /layers
 
 # 3. What runs: a Java runtime, the application, and a normal user
 FROM eclipse-temurin:21-jre-alpine@sha256:5d7689f47d670aca766b9503a70bccc2d73b4eb9221ae8f714ae958313c4ce70
@@ -45,4 +48,4 @@ LABEL org.opencontainers.image.title="VatMatch" \
 EXPOSE 8080
 HEALTHCHECK --interval=15s --timeout=3s --start-period=60s --retries=3 \
   CMD wget -q -O /dev/null http://127.0.0.1:8080/actuator/health/readiness || exit 1
-ENTRYPOINT ["java", "-jar", "vatmatch-1.0.0-SNAPSHOT.jar"]
+ENTRYPOINT ["java", "-jar", "app.jar"]

@@ -45,8 +45,9 @@ function fake(change = {}) {
       if (url === '/api/me') return role ? send(200, { role: change.wrongRole ?? role }) : send(change.anonymousOk ? 200 : 401, { code: 'NOT_SIGNED_IN' });
       if (url === '/api/logout') return send(204, '');
       if (method === 'POST' && req.headers['x-xsrf-token'] !== 'tok2') return send(403, { code: 'CSRF_TOKEN_MISSING' });
+      if (url === '/api/approvals') { for (const id of JSON.parse(raw).recordIds) if (id >= 1 && id <= 1000000) (change.approved ??= []).push(id); }
       if (url === '/api/approvals') return role === 'APPROVER' || change.preparerMayApprove ? send(201, {}) : send(403, { code: 'WRONG_ROLE' });
-      if (url === '/api/records/1/notes') return role === 'PREPARER' || change.approverMayWrite ? send(201, {}) : send(403, { code: 'WRONG_ROLE' });
+      if (url === '/api/records/2147483647/notes') return role === 'PREPARER' || change.approverMayWrite ? send(201, {}) : send(403, { code: 'WRONG_ROLE' });
       return send(404, { code: 'NOT_FOUND' });
     });
   });
@@ -95,8 +96,14 @@ test('a preparer who may approve is found', async () => {
   assert.match((await run({ preparerMayApprove: true })).join('\n'), /PREPARER on POST \/api\/approvals got 201/);
 });
 
+test('the refused request of the preparer names no record that exists, so it cannot approve one even if the role check is broken', async () => {
+  const change = { preparerMayApprove: true };
+  await run(change);
+  assert.deepEqual(change.approved ?? [], []);
+});
+
 test('an approver who may write a note is found', async () => {
-  assert.match((await run({ approverMayWrite: true })).join('\n'), /APPROVER on POST \/api\/records\/1\/notes got 201/);
+  assert.match((await run({ approverMayWrite: true })).join('\n'), /APPROVER on POST \/api\/records\/2147483647\/notes got 201/);
 });
 
 test('a sign-in that gives the wrong role is found', async () => {
