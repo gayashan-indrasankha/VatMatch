@@ -308,7 +308,7 @@ Those scripts are not in this repository, so their numbers are kept only in [pla
 
 ### Keeping it fast
 
-Never compare every record with every invoice. Look invoices up by supplier and last number group, by supplier and whole rupees of VAT (checking one rupee either side), and by the whole tidied number for the other-supplier check. The slowest case is one supplier with thousands of invoices for the same amount, so the speed tests include it.
+Never compare every record with every invoice. Look invoices up by supplier and last number group, by supplier for the amounts (its invoices sorted by net and by VAT left), by the whole tidied number for the other-supplier check, and by the number with one character left out for a slip. The slowest months are those of one supplier with thousands of invoices, so the speed tests include several of them. The slowest one known has a different long number in every record ([what was measured](learn/matching.md)). The answer to a lookup is one bit for each invoice, not a list for each record, so memory does not grow with records times invoices.
 
 ## Database
 

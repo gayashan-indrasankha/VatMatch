@@ -1,6 +1,6 @@
 # VatMatch: runbook
 
-Draft 1, 26 December 2026, written for VM-29 (staging). VM-33 completes it and VM-34 adds production. Staging exists and has been tried, except what is marked "not tried yet" below.
+How to run VatMatch on a PC and in Azure, and what to do when something breaks. Staging exists and has been tried, except what is marked "not tried yet" below. Production does not exist yet. VM-34 creates it and adds its steps here.
 
 ## What exists
 
@@ -30,11 +30,11 @@ The pages below were read on 26 December 2026, before anything was created. Page
 | Neon Free plan | 100 compute hours a project and month, up to 2 compute units. 1 GB of storage in a branch, 10 branches, suspends after 5 minutes idle. 6 hours of restore history. 5 GB of transfer a month. No card is mentioned for the plan | neon.com, Plans, updated 23 December 2026 | 0.25 compute units for 400 hours, and it sleeps when idle | Nothing without a plan change: when a limit is reached, compute is suspended and requests answer 402 until the next period or an upgrade |
 | Neon region | `aws-ap-southeast-1` (AWS Asia Pacific, Singapore) is listed | neon.com, Regions, updated 21 November 2026. The page does not say which Postgres versions exist, so the console is checked for version 18 when the project is made | The same | The same |
 | GitHub: container registry | Public packages are free. A private package counts against 500 MB on GitHub Free | [delivery.md](delivery.md#the-image) | Free once public | A private image over 500 MB |
-| GitHub: Actions | See [delivery.md, what it costs](delivery.md#what-it-costs). Every merge that changes the image now also builds it and starts staging, which uses minutes while the repository is private | | A merge that changes backend, frontend or the Dockerfile costs about one image build | Running out of the 2,000 monthly minutes |
+| GitHub: Actions | See [delivery.md, what it costs](delivery.md#what-it-costs). Every merge that changes the image now also builds it and starts staging, which uses minutes while the repository is private | Counted on 27 December 2026 from the run list: 187 runs in December used about 1,412 job minutes, each job rounded up to a whole minute. A pull request that changes code used 19 to 20, one that changes only documents 4, and Publish with Staging 5 | A merge that changes the backend, the frontend, the Dockerfile or one of the files that `publish.yml` names under `paths` costs one checks run for each push to its pull request, and one Publish run | From 20:02 UTC on 26 December to the end of 31 December 2026 GitHub started no job: "The job was not started because recent account payments have failed or your spending limit needs to be increased." At 00:04 UTC on 1 January 2027, after the monthly reset, jobs started again. If this message comes back, nothing is merged until checks run again, and Gayashan looks at the billing page |
 
 **Stop rule.** If the portal shows a price for anything on this list, or the Azure CLI asks for a payment method, nothing more is created and Gayashan is told. `bash deploy/azure.sh cleanup` deletes the resource group with everything in it.
 
-**The identity for GitHub.** It gets a custom role, "VatMatch staging deployer" (`deploy/deployer-role.json`), assigned on the one application and on its environment, and nowhere else. Its rights are `containerApps/read`, `containerApps/write`, `containerApps/revisions/read`, `managedEnvironments/read` and `managedEnvironments/join/action`. It has no delete, no `listSecrets`, no wildcard and no `Microsoft.Authorization` action, so it cannot remove the application, read the database password or change roles. The built-in role Container Apps Contributor was not used, because it allows `containerApps/*/delete` and `*/action`, which includes `listSecrets`. `azure.sh identity` reads the role and its assignments back from Azure, and fails unless the actions are exactly those of `deploy/deployer-role.json` (held to the list of five by `deploy/deployer-role.test.mjs`), no other role is assigned, and the assignments are on exactly the application and its environment. The identity phase has been run once; the strict comparison was added after that run and has not been run yet. **Not tried yet:** whether `az containerapp update --image` works with this role, without `listSecrets` (the command may want to read the secrets before it writes them). It cannot be shown with Gayashan's own sign-in. The first run of the job "Staging" in GitHub after VM-29 is merged and DELIVERY is on shows it. If it fails, the error names the missing right, and nothing is added without Gayashan's yes.
+**The identity for GitHub.** It gets a custom role, "VatMatch staging deployer" (`deploy/deployer-role.json`), assigned on the one application and on its environment, and nowhere else. Its rights are `containerApps/read`, `containerApps/write`, `containerApps/revisions/read`, `managedEnvironments/read` and `managedEnvironments/join/action`. It has no delete, no `listSecrets`, no wildcard and no `Microsoft.Authorization` action, so it cannot remove the application, read the database password or change roles. The built-in role Container Apps Contributor was not used, because it allows `containerApps/*/delete` and `*/action`, which includes `listSecrets`. `azure.sh identity` reads the role and its assignments back from Azure, and fails unless the actions are exactly those of `deploy/deployer-role.json` (held to the list of five by `deploy/deployer-role.test.mjs`), no other role is assigned, and the assignments are on exactly the application and its environment. The identity phase has been run once; the strict comparison was added after that run and has not been run yet. **Tried on 26 December 2026:** `az containerapp update --image` works with this role, without `listSecrets`. The job "Staging" of the Publish runs 51935008165 (started by hand) and 51944825509 (started by the merge of VM-58) signed in as this identity and released the new image. No right was added.
 
 ## Staging: the steps in order
 
@@ -72,7 +72,9 @@ If step 18 fails with "AADSTS70021" or a subject that does not match, read the s
 | 14, the identity | The first attempt stopped at a file path error after the identity and the federated credential were made, and before the role. It was run again after the fix. Its read-back is described above |
 | 16, the budget | `vatmatch-monthly-5`: 5 US dollars a month, alerts at 80 and 100 percent of the actual cost. It was read back with `az consumption budget list` |
 | 17, the trial of a bad release | Two runs, below |
-| 15 and 18, delivery on and the first staging job | Not done yet. They wait for the merge of VM-29 |
+| 15, delivery on | `DELIVERY` is `on` since 26 December 2026, after the merge of VM-29 |
+| 18, the first staging job | Publish run 51935008165 on 26 December 2026 (started by hand, with staging) signed in by OIDC as the identity, and `/api/info` showed commit ea274d2. The role was enough |
+| A merge that reaches staging by itself | VM-58 was merged at 12:02:11 UTC on 26 December 2026 as d854ec7. Nothing was started by hand. Its push started Publish run 51944825509 (Publish 12:02:16 to 12:04:47, Staging 12:04:49 to 12:06:37). Asking `/api/info` every 15 seconds from the PC showed d854ec7 at 12:06:36 UTC, 265 seconds after the merge |
 
 ## Why the environment is made in WorkloadProfiles mode
 
@@ -98,7 +100,7 @@ A release starts one image, given by its digest, and waits until `/api/info` sho
 bash deploy/release.sh staging ghcr.io/gayashan-indrasankha/vatmatch@sha256:<digest> [commit]
 ```
 
-Going back is the same command with the digest that was running before. `release.sh` takes that digest from the revision that is answering now (not from the template, which holds a failed image after a failed release), prints it first, and prints the full command to go back when it ends, also when the update itself fails. Azure Container Apps runs one revision at a time and moves traffic to a new revision only when its probes pass, so a revision that does not start does not get the traffic of the old one. The trial below showed that the old revision kept answering while it was awake, within about five minutes of the bad release. **Not tried:** what a visitor gets after the old revision has scaled to zero while the failed revision is the newest one. Staging sleeps most of the time, so after a failed merge the printed image to go back to is the answer, not waiting.
+**Staging:** going back is the same command with the digest that was running before. `release.sh` takes that digest from the revision that is answering now (not from the template, which holds a failed image after a failed release), prints it first, and prints the way back when it ends, also when the update itself fails: the full command for staging, the Release workflow with its inputs for production. Azure Container Apps runs one revision at a time and moves traffic to a new revision only when its probes pass, so a revision that does not start does not get the traffic of the old one. The trial below showed that the old revision kept answering while it was awake, within about five minutes of the bad release. **Not tried:** what a visitor gets after the old revision has scaled to zero while the failed revision is the newest one. Staging sleeps most of the time, so after a failed merge the printed image to go back to is the answer, not waiting.
 
 | Measured | Result |
 |---|---|
@@ -107,11 +109,72 @@ Going back is the same command with the digest that was running before. `release
 | Second run, 26 December 2026, at 2148fb5 | All three checks passed. The revision `vatmatch-staging--0000003` (bad database address) was Unhealthy and Failed after 120 s, with `trafficWeight` 100 (information only). The revision `vatmatch-staging--0000002` stayed active, Healthy and RunningAtMaxScale. Smoke passed 13 of 13. The restore with `release.sh` and the same image passed smoke after 104 s, but with the same image that smoke may have been answered by the old revision. The new revision `vatmatch-staging--0000004` was Healthy at 07:20:28 UTC and was the only revision from 07:21:12 UTC, and smoke passed again then. A release of a new commit is judged by `smoke --commit`, which can tell the versions apart |
 | Limit of check (a) | It also passes for a revision that was never started (a health state of None or Unknown). The recorded runs show Unhealthy and Failed, so Azure did start the bad revision. The check was not changed again |
 
-Production is not created. `.github/workflows/release.yml` is written for it and waits for VM-34. **Before release.yml is started once, VM-34 must limit the deployment branches of the GitHub environment `production` to `main`.** The sign-in name `...:environment:production` has no branch in it, and GitHub creates the environment with no rules if it does not exist. It also needs a second federated credential (`...:environment:production`), and a `production` entry in `deploy/environments.json`. The copy of the production database with `pg_dump` before a release (delivery.md, releasing) is not written yet either.
+**Production:** going back is the Release workflow in GitHub Actions, never a command on a PC, because the workflow waits for Gayashan's approval. Fill in the image and the commit that `release.sh` printed, and tick `going_back`. Without the tick, the workflow refuses every image that staging does not run now. With it, the owner of the image and the commit in its label are still checked. **Not tried yet**, because production does not exist before VM-34.
+
+Production is not created. `.github/workflows/release.yml` is written for it and waits for VM-34. **Before release.yml is started once, VM-34 must limit the deployment branches of the GitHub environment `production` to `main`.** The sign-in name `...:environment:production` has no branch in it, and GitHub creates the environment with no rules if it does not exist. Production also needs its own identity ([decision 28](decisions.md)), with one federated credential (`...:environment:production`) and its own role assignments. The credential is never added to the identity of staging. The client id of the new identity is a variable of the GitHub environment `production`. What is missing too is a `production` entry in `deploy/environments.json`. The copy of the production database with `pg_dump` before a release (delivery.md, releasing) is not written yet either.
 
 ## Checks on a running copy
 
-`node deploy/smoke.mjs staging` signs in with both demo accounts, checks that each is refused what the other role may do, looks at the security headers, and shows the commit. It writes two refusals into the history of the demo, as every refusal is. Its own tests (`node --test deploy/smoke.test.mjs`) run against a fake of the application, and each check has been shown a bad example.
+`node deploy/smoke.mjs staging` signs in with both demo accounts, checks that each is refused what the other role may do, looks at the security headers, and shows the commit. It writes one refusal into the history of the demo, the refused approval. A refused note is not kept. Its own tests (`node --test deploy/smoke.test.mjs`) run against a fake of the application, and each check has been shown a bad example.
+
+## The upload of the High finding, with the limits of staging
+
+Finding 1.1 of the review (docs/status/findings.md) was a purchase file in which every row has the same record number. It was repeated on 27 December 2026 on the PC, in a container started as `deploy/check-image.mjs` starts it: 0.5 CPU, 1 GB of memory and no swap, demo mode, its own PostgreSQL. The file had 10,000 rows with the record number PV-1 and was 560,088 bytes. The preparer uploaded it twice through the API.
+
+| Commit | First upload | Second upload | Afterwards |
+|---|---|---|---|
+| 65c5482, main before VM-32 | No answer after 36.2 s. The memory rose from 250 MiB to 831 MiB, then the JVM stopped with exit code 3 (`-XX:+ExitOnOutOfMemoryError`) | Connection refused | The server was down |
+| 3628816, the branch of VM-32 | 201 in 0.7 s, 10,000 rows refused | 201 in 0.4 s, 10,000 rows refused | Still running, 252 MiB, no restart, `/api/info` answered 200 and a new sign-in worked |
+
+So VM-32 is what keeps the server up. **Not proven yet:** the same upload on staging itself. VM-32 was merged on 1 January 2027, and the upload was not tried there.
+
+## Running it on a PC
+
+[The README](../README.md#start-it-on-your-own-computer) has the commands that start the database, the server and the screens.
+
+| To | Do |
+|---|---|
+| Stop | Ctrl+C in both terminals, then `docker compose stop` in the main folder |
+| Start again | The same commands as in the README. If the last reset is less than 20 hours old, the data is still there. **If it is older, the server empties the data and loads the sample month**, because the PC runs in demo mode too |
+| Begin with an empty database | `docker compose down --volumes`, then start again. **This deletes the local data for good.** The sample month is loaded again |
+
+## Restoring a copy of the database
+
+Neon can go back up to 6 hours by itself. For anything older, a copy made with `pg_dump` is restored into an **empty** database, never over the damaged one. The names `db` and `empty-db` stand for two PostgreSQL 18 containers.
+
+```text
+mkdir -p reports
+docker exec db pg_dump -U vatmatch -d vatmatch --format=custom --no-owner --no-privileges > reports/vatmatch.dump
+docker exec -i empty-db pg_restore -U vatmatch -d vatmatch --no-owner --no-privileges --exit-on-error --single-transaction < reports/vatmatch.dump
+```
+
+Run them in Git Bash in the main folder. Windows PowerShell 5.1 changes the bytes of a file written with `>`, and has no `<`. Git ignores `reports/`, which matters because the copy holds the password hashes. With `--single-transaction`, the restore brings back everything or nothing.
+
+**Do not start the application in demo mode on a copy whose last reset is more than 20 hours old.** It empties the restored data at once and loads the sample month. So check the copy in this order:
+
+1. Compare the number of rows of every table in both databases with SQL, before any application uses the new one.
+2. To look at the data on the screens, start the application with `VATMATCH_DEMO=false`, and with BCrypt hashes in `VATMATCH_PREPARER_HASH` and `VATMATCH_APPROVER_HASH`. Nothing is reset then. The accounts are called `preparer` and `approver`, and they stay in the database.
+3. The public demo has demo mode on, so there an old copy only lives until the next start. Restoring one is useful to look at what happened, not to keep the data in the demo.
+
+| Tried on the PC on 31 December 2026 | Result |
+|---|---|
+| A copy with the sample month, the October samples and one approval of 4 records | 233,931 bytes. All 17 tables had the same number of rows, and the sequences, triggers, constraints and indexes were the same. Started in demo mode a few minutes after the reset, the application showed the 4 approved records with Rs 18,540.00 |
+| The same copy again, into the database that was now filled | Refused with an error, as it should be |
+| The same copy with every time in the history moved back by 21 hours, started in demo mode | The application reset the demo at start. None of the 4 approved records was left |
+| The same old copy, started with `VATMATCH_DEMO=false` and two hashes | No reset. The 4 approved records were there with Rs 18,540.00 |
+
+The application was a local trial merge of main with VM-32, 33, 61, 62, 63 and 65. **Not tried yet:** a copy of a Neon database, with its commands. VM-34 does that once and writes them here.
+
+## The slowest known month, with the limits of staging
+
+Tried on 31 December 2026 on the PC, with the image of the trial merge that is named under "Restoring a copy of the database". The server ran in a container with 1 GB of memory and no swap, demo mode, and its own PostgreSQL without limits. The month was written straight into the tables: 49,988 records and 50,000 invoices of one supplier, in the shape of the last row of [the measured months](learn/matching.md). Then `purchases.csv` with 12 records was uploaded through the API, and once more with one amount changed. Each upload matches everything again.
+
+| Processor limit | Runs | First upload, every result new | Second upload | Processor time of one upload | Highest memory |
+|---|---|---|---|---|---|
+| Half a core, as on staging | 3 | 58.3, 60.3 and 56.8 s | 42.3, 43.4 and 40.2 s | 20.1 to 22.5 s (two runs) | 834 MiB |
+| Four cores | 2 | 63.8 and 35.3 s | 33.2 and 24.7 s | 20.1 and 25.1 s (one run) | 851 MiB |
+
+All uploads answered 201, and the server was never stopped for its memory. The two runs with four cores differ a lot, and the reason is not known. It is also not known why a whole upload needed only 20 to 25 s of processor time, while the matcher alone took about 30 s for numbers of the same shape on 30 December. So the slowest month can take longer than this table shows. **Not tried:** the same on staging itself, where a core may be slower and the database is further away.
 
 ## When something goes wrong
 
