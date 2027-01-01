@@ -123,6 +123,8 @@ class MailIT extends DatabaseTestBase {
     Mail nowhere = new Mail(senderTo(closedPort), "vatmatch@vatmatch.example", Runnable::run);
 
     nowhere.send(MARKER, "A subject", "A text");
+    // The error of an address that cannot be read has the address in its message.
+    nowhere.send("broken " + MARKER, "A subject", "A text");
 
     assertThat(output.getAll())
         .contains("An email could not be sent.")
