@@ -114,14 +114,16 @@ case "$phase" in
     # The application comes first. A credential for one that does not exist would stop every later run of this phase.
     az containerapp show -n "$app" -g "$group" -o none
     # A subject that ends in ":environment:<name>" has no branch in it, so the rules of that GitHub environment are what
-    # protects the identity. They are read before anything is made: a reviewer must approve, and only main may deploy.
+    # protects the identity. They are read before anything is made: a reviewer must approve,
+    # administrators cannot skip that, and only the branch main may deploy.
     github_environment=""
     if [[ "$subject" =~ :environment:([A-Za-z0-9_-]+)$ ]]; then
       github_environment="${BASH_REMATCH[1]}"
-      rules="$(gh api "repos/$repository/environments/$github_environment" --jq '[.protection_rules[].type] | join(" ")' | tr -d '\r')"
+      rules="$(gh api "repos/$repository/environments/$github_environment" --jq '[.protection_rules[].type] + (if .can_admins_bypass == false then [] else ["admins_may_bypass"] end) | join(" ")' | tr -d '\r')"
       [[ " $rules " == *" required_reviewers "* ]] || { echo "FAIL The GitHub environment $github_environment has no required reviewer"; exit 1; }
-      branches="$(gh api "repos/$repository/environments/$github_environment/deployment-branch-policies" --jq '[.branch_policies[].name] | join(" ")' | tr -d '\r')"
-      [[ "$branches" == "main" ]] || { echo "FAIL The GitHub environment $github_environment must allow the branch main and nothing else, not: $branches"; exit 1; }
+      [[ " $rules " != *" admins_may_bypass "* ]] || { echo "FAIL Administrators can skip the approval of the GitHub environment $github_environment. Gayashan clears that in Settings, Environments"; exit 1; }
+      branches="$(gh api "repos/$repository/environments/$github_environment/deployment-branch-policies" --jq '[.branch_policies[] | .type + ":" + .name] | join(" ")' | tr -d '\r')"
+      [[ "$branches" == "branch:main" ]] || { echo "FAIL The GitHub environment $github_environment must allow the branch main and nothing else, not: $branches"; exit 1; }
     fi
     az identity create -n "$identity" -g "$group" -l "$location" -o none
     client_id="$(az identity show -n "$identity" -g "$group" --query clientId -o tsv)"

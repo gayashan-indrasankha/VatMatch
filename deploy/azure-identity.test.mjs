@@ -69,7 +69,7 @@ const afterStaging = () => ({
   apps: [staging.app, production.app],
   identities: { [staging.identity]: own('staging', staging) },
   variables: {},
-  github: { rules: ['required_reviewers', 'branch_policy'], branches: ['main'] },
+  github: { rules: ['required_reviewers', 'branch_policy'], branches: ['branch:main'] },
 });
 const afterBoth = () => {
   const s = afterStaging();
@@ -148,9 +148,11 @@ test('without the application, no identity is made', () => {
   assert.deepEqual(r.state.identities, afterStaging().identities);
 });
 
-test('without a GitHub environment that has a reviewer and allows only main, no identity is made', () => {
-  for (const github of [null, { rules: ['branch_policy'], branches: ['main'] }, { rules: ['required_reviewers'], branches: [] },
-    { rules: ['required_reviewers', 'branch_policy'], branches: ['main', 'other'] }]) {
+test('without a GitHub environment that has a reviewer nobody can bypass and allows only the branch main, no identity is made', () => {
+  for (const github of [null, { rules: ['branch_policy'], branches: ['branch:main'] }, { rules: ['required_reviewers'], branches: [] },
+    { rules: ['required_reviewers', 'branch_policy'], branches: ['tag:main'] },
+    { rules: ['required_reviewers', 'branch_policy', 'admins_may_bypass'], branches: ['branch:main'] },
+    { rules: ['required_reviewers', 'branch_policy'], branches: ['branch:main', 'branch:other'] }]) {
     const r = identity('production', { ...afterStaging(), github });
     assert.notEqual(r.status, 0, JSON.stringify(github));
     assert.deepEqual(r.state.identities, afterStaging().identities, JSON.stringify(github));

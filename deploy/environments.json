@@ -33,7 +33,7 @@
     "oidcSubject": "repo:gayashan-indrasankha@171343211/VatMatch@1508925925:environment:production",
     "url": "https://vatmatch-production.graystone-9cc779eb.southeastasia.azurecontainerapps.io",
     "env": {
-      "SPRING_DATASOURCE_URL": "jdbc:postgresql://ep-gentle-feather-bsuy84f7.c-7.ap-southeast-1.aws.neon.tech:5432/vatmatch?sslmode=require",
+      "SPRING_DATASOURCE_URL": "jdbc:postgresql://ep-dark-mountain-bsj3dmb9.c-7.ap-southeast-1.aws.neon.tech:5432/vatmatch?sslmode=require",
       "SPRING_DATASOURCE_USERNAME": "vatmatch_app",
       "VATMATCH_DEMO": "true",
       "VATMATCH_COMPANY_TIN": "999000001",

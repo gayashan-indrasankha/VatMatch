@@ -24,14 +24,16 @@ case "${1:-}" in
     name="$environment-$(date -u +%Y%m%dT%H%M%SZ)"
     # The terminal of Git Bash (mintty) gives Windows programs no real keyboard without winpty.
     tty=(); if [[ "${TERM_PROGRAM:-}" == mintty ]] && command -v winpty > /dev/null; then tty=(winpty); fi
+    ended=0
     "${tty[@]}" docker run --rm -it -v "$(native_path "$folder"):/backup" -v "$sql:/deploy:ro" \
       -e PGHOST="$host" -e PGPORT="$port" -e PGDATABASE="$database" -e PGUSER="$user" -e PGSSLMODE=require \
       -e DUMP="/backup/$name.dump" -e COUNTS="/backup/$name.counts" "$image" bash -c '
         set -euo pipefail
         read -r -s -p "Database password (not shown, not kept): " PGPASSWORD; echo
         export PGPASSWORD
-        psql -X -q -At --no-password -v ON_ERROR_STOP=1 -v counts="$COUNTS" -f /deploy/dump.sql' || true
-    if [[ ! -s "$folder/$name.dump" || ! -s "$folder/$name.counts" ]]; then
+        psql -X -q -At --no-password -v ON_ERROR_STOP=1 -v counts="$COUNTS" -f /deploy/dump.sql' || ended=$?
+    # A connection that is lost while the rows are counted leaves a whole dump beside half of the counts.
+    if [[ "$ended" != 0 || ! -s "$folder/$name.dump" || ! -s "$folder/$name.counts" ]]; then
       rm -f "${folder:?}/${name:?}.dump" "${folder:?}/${name:?}.counts"
       echo "FAIL No copy was made. Do not release"; exit 1
     fi

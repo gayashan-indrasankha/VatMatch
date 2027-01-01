@@ -10,8 +10,8 @@ import { spawnSync } from 'node:child_process';
 const COUNTS = 'app_user|2\nflyway_schema_history|1\n';
 
 // dump: which files the fake container leaves ('both', 'counts' for a failed pg_dump, 'none').
-// restored: what the counting in the empty database prints. restoreFails: pg_restore ends with an error.
-function backup(args, { dump = 'both', restored = COUNTS, counts = COUNTS, restoreFails = false, url = 'jdbc:postgresql://db.invalid/vatmatch?sslmode=require' } = {}) {
+// dumpEnds: how the container of the dump ends. restored: what the counting in the empty database prints. restoreFails: pg_restore ends with an error.
+function backup(args, { dump = 'both', restored = COUNTS, counts = COUNTS, restoreFails = false, dumpEnds = 0, url = 'jdbc:postgresql://db.invalid/vatmatch?sslmode=require' } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'fake-backup-')).replace(/\\/g, '/');
   try {
     cpSync(new URL('./', import.meta.url), `${dir}/deploy`, { recursive: true });
@@ -30,6 +30,7 @@ if [[ "$1 $2 $3" == "run --rm -it" ]]; then
     [[ "$a" != DUMP=* || ${dump} != both ]] || echo x > "${dir}/copies/\${a##*/}"
     [[ "$a" != COUNTS=* || ${dump} == none ]] || echo x > "${dir}/copies/\${a##*/}"
   done
+  exit ${dumpEnds}
 fi
 case "$*" in
   *" pg_restore "*) exit ${restoreFails ? 1 : 0} ;;
@@ -70,6 +71,13 @@ test('dump: a failed pg_dump, or nothing at all, is a FAIL and leaves no half co
     assert.match(r.stdout, /No copy was made/);
     assert.deepEqual(r.copies, []);
   }
+});
+
+test('dump: a connection that is lost while the rows are counted is a FAIL, although both files exist', () => {
+  const r = backup('dump production', { dumpEnds: 2 });
+  assert.equal(r.status, 1, r.stdout);
+  assert.match(r.stdout, /No copy was made/);
+  assert.deepEqual(r.copies, []);
 });
 
 test('restore: the same counts pass, and the throwaway server has no network and is removed', () => {
