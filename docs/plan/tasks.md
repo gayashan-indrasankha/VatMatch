@@ -83,6 +83,7 @@ Sizes are estimates of the agents' time from start to merge, with checks, review
 | [VM-74](#vm-74-redesign-the-screens) | Redesign the screens | lead | L | 8 | VM-37 | - |
 | [VM-75](#vm-75-plan-version-11) | Plan version 1.1 | lead | M | 9 | VM-74 | - |
 | [VM-76](#vm-76-keep-sessions-in-the-database) | Keep sessions in the database | backend-engineer | M | 9 | VM-75 | - |
+| [VM-95](#vm-95-prepare-the-screens-and-the-design-for-an-administrator) | Prepare the screens and the design for an administrator | lead | S | 9 | VM-76 | - |
 | [VM-77](#vm-77-add-email-addresses-mail-sending-and-access-events) | Add email addresses, mail sending and access events | backend-engineer | L | 9 | VM-76 | R27 |
 | [VM-78](#vm-78-sign-in-with-a-code-by-email) | Sign in with a code by email | backend-engineer | L | 9 | VM-77 | R23, R26, T23, T24 |
 | [VM-93](#vm-93-let-the-browser-tests-use-both-ways-to-sign-in) | Let the browser tests use both ways to sign in | qa-engineer | S | 9 | VM-78 | - |
@@ -1105,6 +1106,18 @@ Sessions live in PostgreSQL through Spring Session JDBC, survive a restart, end 
   - No timer queries the database. Expired sessions are deleted when somebody signs in
   - The migration follows the three rules for going back to 1.0.0 in docs/design.md
 
+## VM-95 Prepare the screens and the design for an administrator
+
+The menu has a word for the role of an administrator, and the design says what happens when the address of the first administrator changes and which access events have a network address.
+
+- **Who and where:** lead, on `feature/VM-95-prepare-the-screens-and-the-design-for-an-administrator`, in `frontend/src/app/AppFrame.tsx`, `docs/design.md`
+- **Read first:** [design.md, accounts and sign in step by step r23 to r27](../design.md#accounts-and-sign-in-step-by-step-r23-to-r27)
+- **Checked with:** `node scripts/check-docs.mjs`, `npm ci --no-audit --no-fund && npm run check`
+- **Accepted when:**
+  - The screens pass their checks before and after VM-77 adds the role to the contract
+  - A mistyped address of an invited administrator can be corrected with the setting
+  - An access event of a demo account has no network address
+
 ## VM-77 Add email addresses, mail sending and access events
 
 Accounts have an email address, a state and the role ADMIN, the package mail sends over SMTP, and every sign-in, failed sign-in and sign-out is kept in access_event.
@@ -1231,6 +1244,7 @@ smoke.mjs signs in with the code and still works with 1.0.0, the mail settings c
   - The database certificate is verified (sslmode=verify-full), proven on staging
   - CodeQL runs for Java and TypeScript, and the running image is scanned every week
   - The runbook says how Gayashan sets up the mail account, step by step
+  - The connection to the mail server must be encrypted and signed in (STARTTLS required), and a server without it is refused
 
 ## VM-83 Remove the old sign-in
 
