@@ -58,6 +58,7 @@ Every planning document from the brief has a place. Many share a file, because s
 | Monitoring and Maintenance Plan | [Watching it run](delivery.md#watching-it-run), [After the release](delivery.md#after-the-release) |
 | Dependency and Risk Register | [risks.md](plan/risks.md), and the versions in [Technology](design.md#technology) |
 | Seven-Day Implementation Roadmap | [roadmap.md](plan/roadmap.md), [tasks.md](plan/tasks.md) |
+| Script of the demo video | [demo-script.md](demo-script.md) |
 | Agent Architecture and Orchestration Guide | [team.md](plan/team.md) |
 | Definition of Ready and Definition of Done | [Ready and done](quality.md#ready-and-done) |
 | Project Progress and Decision Log | `node scripts/task.mjs`, [status/log.md](status/log.md), [decisions.md](decisions.md) |
